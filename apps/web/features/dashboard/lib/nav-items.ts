@@ -163,6 +163,14 @@ export const navItems: readonly DashboardNavItem[] = [
 		section: "Administration",
 		requiredPermission: "audit.logs:read",
 	},
+	{
+		// MIG-1: legacy import batches.
+		label: "Data import",
+		href: "/data-import",
+		icon: File01Icon,
+		section: "Administration",
+		requiredPermission: "migration.imports:manage",
+	},
 ]
 
 export const dashboardRouteTitles: readonly Pick<DashboardNavItem, "href" | "label">[] = [

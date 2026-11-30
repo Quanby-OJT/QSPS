@@ -9,5 +9,6 @@ import { ServicesService } from "./services.service"
 	imports: [ScopeModule],
 	controllers: [ServicesController],
 	providers: [ServicesService],
+	exports: [ServicesService],
 })
 export class ServicesModule {}
