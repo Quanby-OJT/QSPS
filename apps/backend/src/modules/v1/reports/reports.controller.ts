@@ -30,7 +30,7 @@ export class ReportsController {
 	@Implement(v1.reports.exportOperations)
 	async exportOperations(@Session() session?: UserSession) {
 		return implement(v1.reports.exportOperations).handler(async ({ input }) => {
-			const actorId = session?.user?.id ?? ""
+			const actorId = session?.user?.id ?? null
 			const scope = await this.scopeService.resolve(actorId)
 			return this.operationsReports.export(input, scope, actorId)
 		})

@@ -22,6 +22,7 @@ import { ExportService } from "@/common/export/export.service"
 import { scopeCondition, type ResolvedScope } from "@/common/scope/scope-match"
 import { manilaDateOf } from "@/modules/v1/schedules/manila-time"
 
+import { scheduleDailyTotals } from "./operations-report-rules"
 import { reportPeriodBounds } from "./report-period"
 
 type Cell = string | number
@@ -72,7 +73,7 @@ export class OperationsReportsService {
 		}
 	}
 
-	async export(input: OperationsReportExport, scope: ResolvedScope, actorId: string) {
+	async export(input: OperationsReportExport, scope: ResolvedScope, actorId: string | null) {
 		const { format, ...query } = input
 		const report = await this.run(query, scope)
 
@@ -130,9 +131,11 @@ export class OperationsReportsService {
 				)`.mapWith(Number),
 				noShow: sql<number>`count(${bookingItems.id}) filter (
 					where ${bookingItems.status} = 'no_show'
+						or (${bookings.status} = 'cancelled' and ${bookings.cancelReason} = 'no_show')
 				)`.mapWith(Number),
 				cancelled: sql<number>`count(${bookingItems.id}) filter (
 					where ${bookings.status} = 'cancelled'
+						and ${bookings.cancelReason} is distinct from 'no_show'
 				)`.mapWith(Number),
 			})
 			.from(scheduleSlots)
@@ -189,42 +192,12 @@ export class OperationsReportsService {
 			)
 		}
 
-		const daily = new Map<
-			string,
-			Pick<
-				(typeof rows)[number],
-				"location" | "service" | "capacity" | "booked" | "attended" | "noShow" | "cancelled"
-			> & { date: string }
-		>()
-		for (const row of rows) {
-			const date = manilaDateOf(row.startsAt)
-			const key = `${date}:${row.locationId}:${row.serviceId}`
-			const existing = daily.get(key)
-
-			if (existing) {
-				existing.capacity += row.capacity
-				existing.booked += row.booked
-				existing.attended += row.attended
-				existing.noShow += row.noShow
-				existing.cancelled += row.cancelled
-			} else {
-				daily.set(key, {
-					date,
-					location: row.location,
-					service: row.service,
-					capacity: row.capacity,
-					booked: row.booked,
-					attended: row.attended,
-					noShow: row.noShow,
-					cancelled: row.cancelled,
-				})
-			}
-		}
+		const daily = scheduleDailyTotals(rows, manilaDateOf)
 
 		return makeReport(
 			"Schedule utilization by day",
 			[["date", "Date (Manila)"], ...scheduleColumns],
-			[...daily.values()]
+			daily
 		)
 	}
 
