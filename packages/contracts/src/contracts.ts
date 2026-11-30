@@ -648,3 +648,42 @@ export type {
 	OperationsReportExport,
 	OperationsReportQuery,
 } from "./modules/v1/reports/reports.contract.js"
+
+// MIG-1: legacy import batches.
+export {
+	CreateImportBatchSchema,
+	IMPORT_ENTITIES,
+	IMPORT_MAX_BYTES,
+	IMPORT_MAX_ROWS,
+	IMPORT_ROWS_PAGE_SIZE,
+	ImportBatchIdParamSchema,
+	ImportBatchSchema,
+	ImportBatchStatusSchema,
+	ImportEntitySchema,
+	ImportRowSchema,
+	ImportRowsPageSchema,
+	ImportRowStatusSchema,
+	ListImportRowsRequestSchema,
+	type ImportBatch,
+	type ImportBatchStatus,
+	type ImportEntity,
+	type ImportRow,
+	type ImportRowsPage,
+	type ImportRowStatus,
+	type ListImportRowsRequest,
+} from "./modules/v1/migration/imports.schema.js"
+
+// MIG-6: turnover exports.
+export {
+	TURNOVER_LINK_DAYS,
+	TurnoverExportListSchema,
+	TurnoverExportSchema,
+	TurnoverExportStatusSchema,
+	TurnoverManifestFileSchema,
+	TurnoverManifestSchema,
+	type TurnoverExport,
+	type TurnoverExportList,
+	type TurnoverExportStatus,
+	type TurnoverManifest,
+	type TurnoverManifestFile,
+} from "./modules/v1/migration/turnover.schema.js"

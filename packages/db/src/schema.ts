@@ -323,6 +323,8 @@ export const locations = createTable("locations", t => ({
 	 */
 	cardOffsetXMm: t.real("card_offset_x_mm").notNull().default(0),
 	cardOffsetYMm: t.real("card_offset_y_mm").notNull().default(0),
+	/** MIG-1: the id in the legacy system; set only by the legacy import. */
+	legacyId: t.text("legacy_id").unique(),
 	createdAt: t.timestamp("created_at").notNull().defaultNow(),
 	updatedAt: t.timestamp("updated_at").notNull().defaultNow(),
 }))
@@ -360,6 +362,8 @@ export const services = createTable(
 		 */
 		autoIssue: t.boolean("auto_issue").notNull().default(true),
 		isActive: t.boolean("is_active").notNull().default(true),
+		/** MIG-1: the id in the legacy system; set only by the legacy import. */
+		legacyId: t.text("legacy_id").unique(),
 		createdAt: t.timestamp("created_at").notNull().defaultNow(),
 		updatedAt: t.timestamp("updated_at").notNull().defaultNow(),
 	}),
@@ -1025,6 +1029,106 @@ export const archiveBatches = createTable(
 		createdAt: t.timestamp("created_at").notNull().defaultNow(),
 	}),
 	t => [index("archive_batches_class_range_idx").on(t.dataClass, t.rangeFrom, t.rangeTo)]
+)
+// ============================================================================
+// LEGACY IMPORT (MIG-1)
+// ============================================================================
+
+/**
+ * One uploaded staging file (MIG-1, Flow F). Dry-run stores and validates every
+ * row; commit writes the valid rows through the owning services in chunks.
+ */
+export const importBatches = createTable(
+	"import_batches",
+	t => ({
+		id: t.serial("id").primaryKey(),
+		entity: t.text("entity").notNull().$type<"locations" | "services">(),
+		mode: t.text("mode").notNull().default("dry-run").$type<"dry-run" | "commit">(),
+		status: t
+			.text("status")
+			.notNull()
+			.default("validated")
+			.$type<"validated" | "committing" | "committed" | "failed">(),
+		fileName: t.text("file_name").notNull(),
+		fileFormat: t.text("file_format").notNull().$type<"csv" | "jsonl">(),
+		/** sha256 (hex) of the uploaded file. */
+		sourceChecksum: t.text("source_checksum").notNull(),
+		sourceCount: t.integer("source_count").notNull().default(0),
+		validCount: t.integer("valid_count").notNull().default(0),
+		invalidCount: t.integer("invalid_count").notNull().default(0),
+		duplicateCount: t.integer("duplicate_count").notNull().default(0),
+		importedCount: t.integer("imported_count").notNull().default(0),
+		skippedCount: t.integer("skipped_count").notNull().default(0),
+		/** sha256 (hex) over the raw rows that were imported or skipped, in row order. */
+		importedChecksum: t.text("imported_checksum"),
+		error: t.text("error"),
+		createdBy: t.text("created_by"),
+		createdAt: t.timestamp("created_at").notNull().defaultNow(),
+		updatedAt: t.timestamp("updated_at").notNull().defaultNow(),
+		committedAt: t.timestamp("committed_at"),
+	}),
+	t => [index("import_batches_created_idx").on(t.createdAt)]
+)
+
+/** One record of a staging file, as read, with its validation and import result. */
+export const importRows = createTable(
+	"import_rows",
+	t => ({
+		id: t.serial("id").primaryKey(),
+		batchId: t
+			.integer("batch_id")
+			.notNull()
+			.references(() => importBatches.id, { onDelete: "restrict" }),
+		/** 1-based position in the file. */
+		rowNumber: t.integer("row_number").notNull(),
+		legacyId: t.text("legacy_id"),
+		raw: t.jsonb("raw").notNull().$type<Record<string, unknown>>(),
+		status: t
+			.text("status")
+			.notNull()
+			.$type<"valid" | "invalid" | "duplicate" | "imported" | "skipped">(),
+		error: t.text("error"),
+		/** Id of the live record written or matched (as text). */
+		targetId: t.text("target_id"),
+		createdAt: t.timestamp("created_at").notNull().defaultNow(),
+		updatedAt: t.timestamp("updated_at").notNull().defaultNow(),
+	}),
+	t => [
+		uniqueIndex("import_rows_batch_row_idx").on(t.batchId, t.rowNumber),
+		index("import_rows_batch_status_idx").on(t.batchId, t.status),
+	]
+)
+/**
+ * MIG-6: one turnover export (TOR X, XVII, XXII.12). The archive is built in
+ * the background, encrypted with BOQ's key and kept in private storage until
+ * expires_at; only the requester may download it.
+ */
+export const turnoverExports = createTable(
+	"turnover_exports",
+	t => ({
+		id: t.serial("id").primaryKey(),
+		status: t
+			.text("status")
+			.notNull()
+			.default("queued")
+			.$type<"queued" | "running" | "ready" | "failed" | "expired">(),
+		requestedBy: t.text("requested_by").notNull(),
+		/** FileStorage key of the encrypted archive; null until ready. Never overwritten. */
+		storageKey: t.text("storage_key").unique(),
+		sizeBytes: t.integer("size_bytes"),
+		/** sha256 (hex) of the stored encrypted file. */
+		checksum: t.text("checksum"),
+		/** The archive's file list and row counts per table. */
+		manifest: t.jsonb("manifest").$type<Record<string, unknown>>(),
+		error: t.text("error"),
+		expiresAt: t.timestamp("expires_at"),
+		downloadCount: t.integer("download_count").notNull().default(0),
+		lastDownloadedAt: t.timestamp("last_downloaded_at"),
+		createdAt: t.timestamp("created_at").notNull().defaultNow(),
+		updatedAt: t.timestamp("updated_at").notNull().defaultNow(),
+		completedAt: t.timestamp("completed_at"),
+	}),
+	t => [index("turnover_exports_status_idx").on(t.status, t.expiresAt)]
 )
 // NTF-2: persist send limits across instances; the key is a keyed digest.
 export const smsCodeLimits = createTable("sms_code_limits", t => ({

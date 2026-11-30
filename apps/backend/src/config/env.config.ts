@@ -148,6 +148,15 @@ export const env = createEnv({
 			)
 			.optional(),
 		// Database
+		// Turnover exports (MIG-6). The key BOQ supplies to encrypt the turnover
+		// archive (AES-256-GCM): 32 random bytes in base64. Unset: no export starts.
+		TURNOVER_EXPORT_KEY: z
+			.string()
+			.regex(
+				/^[A-Za-z0-9+/]{43}=$/,
+				"TURNOVER_EXPORT_KEY must be 32 random bytes in base64 (openssl rand -base64 32)"
+			)
+			.optional(),
 		DATABASE_URL: z.string(),
 
 		// Redis. Shared state for the throttler and the RBAC permission

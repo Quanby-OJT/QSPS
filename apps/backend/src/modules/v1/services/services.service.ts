@@ -19,6 +19,11 @@ import {
 	scopeCondition,
 	type ResolvedScope,
 } from "@/common/scope/scope-match"
+import type {
+	DbTx,
+	LegacyImportOutcome,
+	LegacyServiceInput,
+} from "@/modules/v1/migration/import-rules"
 
 const AUDIT_DOMAIN_SERVICES = "services"
 
@@ -268,6 +273,60 @@ export class ServicesService {
 		})
 	}
 
+	/**
+	 * MIG-1: writes one legacy Service inside the import job's transaction,
+	 * matched on legacy_id; one already imported is left unchanged. Throws
+	 * CONFLICT when the code, or the name in its category, is taken.
+	 */
+	async importLegacy(
+		tx: DbTx,
+		input: LegacyServiceInput,
+		actorId: string | null
+	): Promise<LegacyImportOutcome> {
+		const [existing] = await tx
+			.select({ id: services.id })
+			.from(services)
+			.where(eq(services.legacyId, input.legacyId))
+		if (existing) return { outcome: "skipped", targetId: String(existing.id) }
+
+		const now = new Date()
+		const [service] = await tx
+			.insert(services)
+			.values({
+				serviceCategoryId: input.serviceCategoryId,
+				code: input.code,
+				name: input.name,
+				feeCentavos: input.feeCentavos,
+				requiresApproval: input.requiresApproval,
+				documentType: null,
+				autoIssue: true,
+				isActive: input.isActive,
+				legacyId: input.legacyId,
+				createdAt: now,
+				updatedAt: now,
+			})
+			.onConflictDoNothing()
+			.returning()
+		if (!service) {
+			throw new ORPCError("CONFLICT", {
+				message: `Service code "${input.code}" or the name "${input.name}" in its category is already in use`,
+			})
+		}
+
+		await this.auditService.record(
+			{
+				domain: AUDIT_DOMAIN_SERVICES,
+				action: "service.import",
+				actorId,
+				targetType: "service",
+				targetId: String(service.id),
+				oldValue: null,
+				newValue: { ...this.auditValue(service), legacyId: input.legacyId },
+			},
+			tx
+		)
+		return { outcome: "imported", targetId: String(service.id) }
+	}
 	/** ADM-2: a service outside the caller's Scope answers like a missing one. */
 	private async requireServiceInScope(
 		service: ServiceRow,

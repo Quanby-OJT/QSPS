@@ -8,6 +8,8 @@ import { formsContract } from "./forms/forms.contract.js"
 import { healthContract } from "./health/health.contract.js"
 import { locationsContract } from "./locations/locations.contract.js"
 import { meContract } from "./me/me.contract.js"
+import { importsContract } from "./migration/imports.contract.js"
+import { turnoverContract } from "./migration/turnover.contract.js"
 import { cashierContract } from "./payments/cashier.contract.js"
 import { paymentExceptionsContract } from "./payments/payment-exceptions.contract.js"
 import { paymentChannelsContract, paymentsContract } from "./payments/payments.contract.js"
@@ -32,6 +34,10 @@ export const v1Contract = oc.prefix("/v1").router(
 		health: healthContract,
 		locations: locationsContract,
 		me: meContract,
+		// MIG-1: legacy import batches.
+		migration: importsContract,
+		// MIG-6: turnover exports.
+		turnover: turnoverContract,
 		forms: formsContract,
 		payments: paymentsContract,
 		paymentChannels: paymentChannelsContract,

@@ -1,0 +1,3 @@
+legacy_id,code,name,address,region,is_active
+LOC-1001,SMP1,Sample Port Office,"Pier 1, Sample City",Region I,true
+LOC-1002,SMP2,Sample Airport Office,Terminal 2 Arrival Area,Region II,true

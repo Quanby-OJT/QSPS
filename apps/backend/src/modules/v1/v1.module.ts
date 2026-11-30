@@ -9,6 +9,7 @@ import { FormsModule } from "./forms/forms.module"
 import { HealthModule } from "./health/health.module"
 import { LocationsModule } from "./locations/locations.module"
 import { MeModule } from "./me/me.module"
+import { MigrationModule } from "./migration/migration.module"
 import { PaymentsModule } from "./payments/payments.module"
 import { PoliciesModule } from "./policies/policies.module"
 import { ProcessingModule } from "./processing/processing.module"
@@ -27,6 +28,8 @@ import { WalkInModule } from "./walk-in/walk-in.module"
 		HealthModule,
 		LocationsModule,
 		MeModule,
+		// MIG-1: legacy import batches.
+		MigrationModule,
 		FormsModule,
 		PaymentsModule,
 		PoliciesModule,
