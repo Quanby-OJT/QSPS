@@ -192,6 +192,55 @@ const ExportTransactionsResponseSchema = z.object({
 	rowCount: z.number().int().nonnegative(),
 })
 
+const StaffActivityFiltersSchema = ReportQuerySchema.extend({
+	locationId: z.coerce.number().int().positive().optional(),
+	serviceCategoryId: z.coerce.number().int().positive().optional(),
+})
+
+const StaffActivityDetailQuerySchema = StaffActivityFiltersSchema.extend({
+	staffId: z.string().trim().min(1).max(255),
+	before: z.coerce.number().int().positive().optional(),
+})
+
+const StaffActivityExportQuerySchema = StaffActivityFiltersSchema.extend({
+	format: z.enum(["csv", "xlsx", "pdf"]),
+})
+
+const StaffActivitySummarySchema = z.object({
+	rows: z.array(
+		z.object({
+			staffId: z.string(),
+			staffName: z.string(),
+			checkIns: z.number().int().nonnegative(),
+			cleared: z.number().int().nonnegative(),
+			returned: z.number().int().nonnegative(),
+			rejected: z.number().int().nonnegative(),
+			documents: z.number().int().nonnegative(),
+			walkIns: z.number().int().nonnegative(),
+			payments: z.number().int().nonnegative(),
+			collectedCentavos: z.number().int().nonnegative(),
+		})
+	),
+})
+
+const StaffActivityDetailSchema = z.object({
+	rows: z.array(
+		z.object({
+			auditId: z.number().int().positive(),
+			action: z.string(),
+			at: z.string(),
+			referenceNumber: z.string(),
+		})
+	),
+	nextBefore: z.number().int().positive().nullable(),
+})
+
+export type StaffActivityFilters = z.output<typeof StaffActivityFiltersSchema>
+export type StaffActivityDetailQuery = z.output<typeof StaffActivityDetailQuerySchema>
+export type StaffActivityExportQuery = z.output<typeof StaffActivityExportQuerySchema>
+export type StaffActivitySummary = z.output<typeof StaffActivitySummarySchema>
+export type StaffActivityDetail = z.output<typeof StaffActivityDetailSchema>
+
 const OperationsReportQuerySchema = ReportQuerySchema.extend({
 	kind: z.enum(["schedule", "vaccinations", "documents"]),
 	locationId: z.coerce.number().int().positive().optional(),
@@ -214,6 +263,36 @@ export type OperationsReportExport = z.output<typeof OperationsReportExportSchem
 export type OperationsReport = z.output<typeof OperationsReportSchema>
 
 export const reportsContract = {
+	staffActivity: oc
+		.route({
+			method: "GET",
+			path: "/reports/staff-activity",
+			summary: "Summarize staff activity within the caller's scope",
+			tags: ["Reports"],
+		})
+		.input(StaffActivityFiltersSchema)
+		.output(StaffActivitySummarySchema),
+
+	staffActivityDetail: oc
+		.route({
+			method: "GET",
+			path: "/reports/staff-activity/detail",
+			summary: "Read the audit-backed activity for one staff member",
+			tags: ["Reports"],
+		})
+		.input(StaffActivityDetailQuerySchema)
+		.output(StaffActivityDetailSchema),
+
+	exportStaffActivity: oc
+		.route({
+			method: "GET",
+			path: "/reports/staff-activity/export",
+			summary: "Export the scoped staff activity summary",
+			tags: ["Reports"],
+		})
+		.input(StaffActivityExportQuerySchema)
+		.output(ExportTransactionsResponseSchema),
+
 	operations: oc
 		.route({
 			method: "GET",

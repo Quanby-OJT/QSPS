@@ -150,6 +150,13 @@ export const navItems: readonly DashboardNavItem[] = [
 		requiredPermission: "settings.policies:manage",
 	},
 	{
+		label: "Staff activity",
+		href: "/staff-activity",
+		icon: File01Icon,
+		section: "Administration",
+		requiredPermission: "reports.operations:read",
+	},
+	{
 		label: "Transaction monitor",
 		href: "/transaction-monitor",
 		icon: File01Icon,
