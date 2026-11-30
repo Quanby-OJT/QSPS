@@ -1,13 +1,14 @@
 import { Injectable } from "@nestjs/common"
 import { ORPCError } from "@orpc/server"
-import { asc, eq } from "drizzle-orm"
+import { and, asc, eq, exists, or } from "drizzle-orm"
 
 import {
+	ADMIN_ROLE,
 	DASHBOARD_COMPONENT_IDS,
 	DEFAULT_DASHBOARD_COMPONENTS,
 	type DashboardComponentId,
 } from "@repo/contracts"
-import { dashboardLayouts, roles, userRoles } from "@repo/db/schema"
+import { dashboardLayouts, permissions, rolePermissions, roles, userRoles } from "@repo/db/schema"
 
 import { AuditService } from "@/common/audit/audit.service"
 import { db } from "@/common/database/database.client"
@@ -15,9 +16,27 @@ import { db } from "@/common/database/database.client"
 const componentIds = new Set<string>(DASHBOARD_COMPONENT_IDS)
 
 function knownComponents(components: string[]): DashboardComponentId[] {
-	return [...new Set(components)].filter(
-		(component): component is DashboardComponentId => componentIds.has(component)
+	return [...new Set(components)].filter((component): component is DashboardComponentId =>
+		componentIds.has(component)
 	)
+}
+
+/** RPT-6: only a role that can read the dashboard can have a default layout. */
+const DASHBOARD_PERMISSION = "reports.dashboard:read"
+
+function holdsDashboardPermission(roleId: typeof roles.id) {
+	return exists(
+		db
+			.select({ roleId: rolePermissions.roleId })
+			.from(rolePermissions)
+			.innerJoin(permissions, eq(permissions.id, rolePermissions.permissionId))
+			.where(and(eq(rolePermissions.roleId, roleId), eq(permissions.name, DASHBOARD_PERMISSION)))
+	)
+}
+
+/** Super Admin holds every permission without rows (ADMIN_ROLE), as in RbacService. */
+function canSeeDashboard(roleId: typeof roles.id) {
+	return or(eq(roles.name, ADMIN_ROLE), holdsDashboardPermission(roleId))
 }
 
 @Injectable()
@@ -69,14 +88,17 @@ export class DashboardLayoutsService {
 					set: { components, updatedAt: new Date() },
 				})
 
-			await this.audit.record({
-				domain: "reports",
-				action: "dashboard_layout.personal.save",
-				actorId: userId,
-				targetType: "dashboard_layout_user",
-				targetId: userId,
-				newValue: { components },
-			}, tx)
+			await this.audit.record(
+				{
+					domain: "reports",
+					action: "dashboard_layout.personal.save",
+					actorId: userId,
+					targetType: "dashboard_layout_user",
+					targetId: userId,
+					newValue: { components },
+				},
+				tx
+			)
 		})
 
 		return { source: "personal" as const, components }
@@ -91,6 +113,7 @@ export class DashboardLayoutsService {
 			})
 			.from(roles)
 			.leftJoin(dashboardLayouts, eq(dashboardLayouts.roleId, roles.id))
+			.where(canSeeDashboard(roles.id))
 			.orderBy(asc(roles.name), asc(roles.id))
 
 		return rows.map(row => ({
@@ -101,8 +124,14 @@ export class DashboardLayoutsService {
 
 	async saveRoleDefault(actorId: string, roleId: number, components: DashboardComponentId[]) {
 		await db.transaction(async tx => {
-			const [role] = await tx.select({ id: roles.id }).from(roles).where(eq(roles.id, roleId))
-			if (!role) throw new ORPCError("NOT_FOUND", { message: "Role not found" })
+			const [role] = await tx
+				.select({ id: roles.id })
+				.from(roles)
+				.where(and(eq(roles.id, roleId), canSeeDashboard(roles.id)))
+			if (!role)
+				throw new ORPCError("NOT_FOUND", {
+					message: "Role not found, or it cannot read the dashboard",
+				})
 
 			await tx
 				.insert(dashboardLayouts)
@@ -112,14 +141,17 @@ export class DashboardLayoutsService {
 					set: { components, updatedAt: new Date() },
 				})
 
-			await this.audit.record({
-				domain: "reports",
-				action: "dashboard_layout.role_default.save",
-				actorId,
-				targetType: "role",
-				targetId: String(roleId),
-				newValue: { components },
-			}, tx)
+			await this.audit.record(
+				{
+					domain: "reports",
+					action: "dashboard_layout.role_default.save",
+					actorId,
+					targetType: "role",
+					targetId: String(roleId),
+					newValue: { components },
+				},
+				tx
+			)
 		})
 
 		return { source: "role" as const, components }

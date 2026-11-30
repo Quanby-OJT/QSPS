@@ -50,13 +50,13 @@ export class DashboardWidgetsService {
 			))
 
 		const queries = {
-			applicants: async () =>
+			"applicants": async () =>
 				(await financial()).locations.map(row => ({
 					label: row.locationName,
 					value: row.applicants,
 				})),
 
-			collections: async () =>
+			"collections": async () =>
 				(await financial()).locations.map(row => ({
 					label: row.locationName,
 					value: row.collectionsCentavos,
@@ -65,7 +65,7 @@ export class DashboardWidgetsService {
 			"bookings-by-status": async () =>
 				db
 					.select({
-						label: bookings.status,
+						label: sql<string>`upper(left(${bookings.status}::text, 1)) || replace(substr(${bookings.status}::text, 2), '_', ' ')`,
 						value: sql<number>`count(*)`.mapWith(Number),
 					})
 					.from(bookings)
@@ -89,7 +89,7 @@ export class DashboardWidgetsService {
 				}
 
 				const measured = attended + noShow
-				return measured === 0 ? [] : [{ label: "No-show rate", value: 100 * noShow / measured }]
+				return measured === 0 ? [] : [{ label: "No-show rate", value: (100 * noShow) / measured }]
 			},
 
 			"payment-channel-mix": async () =>
@@ -112,10 +112,7 @@ export class DashboardWidgetsService {
 					.orderBy(asc(payments.channelCode)),
 
 			"vaccinations-by-vaccine": async () =>
-				this.operations.vaccinationsByVaccine(
-					{ ...operationsQuery, kind: "vaccinations" },
-					scope
-				),
+				this.operations.vaccinationsByVaccine({ ...operationsQuery, kind: "vaccinations" }, scope),
 
 			"documents-by-type": async () => {
 				const totals = new Map<string, number>()
@@ -144,9 +141,9 @@ export class DashboardWidgetsService {
 				return capacity === 0
 					? []
 					: [
-						{ label: "Booked", value: booked },
-						{ label: "Available", value: Math.max(0, capacity - booked) },
-					]
+							{ label: "Booked", value: booked },
+							{ label: "Available", value: Math.max(0, capacity - booked) },
+						]
 			},
 
 			"pending-approvals": async () => {
