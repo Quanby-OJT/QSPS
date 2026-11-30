@@ -42,6 +42,10 @@ import {
 	type FormSubmissionPreparer,
 	type PreparedSubmission,
 } from "@/modules/v1/forms/form-submissions.token"
+import type {
+	LegacyBookingItemInput,
+	LegacyImportOutcome,
+} from "@/modules/v1/migration/import-rules"
 import { loadPoliciesForServices } from "@/modules/v1/policies/policy-document-rules"
 import { manilaDateOf } from "@/modules/v1/schedules/manila-time"
 
@@ -655,7 +659,7 @@ export class BookingService {
 		now: Date = new Date()
 	): Promise<boolean> {
 		const [booking] = await tx
-			.select({ id: bookings.id, status: bookings.status })
+			.select({ id: bookings.id, status: bookings.status, source: bookings.source })
 			.from(bookings)
 			.where(eq(bookings.id, bookingId))
 			.for("update")
@@ -703,7 +707,7 @@ export class BookingService {
 		now: Date = new Date()
 	): Promise<CheckInResult> {
 		const [booking] = await tx
-			.select({ id: bookings.id, status: bookings.status })
+			.select({ id: bookings.id, status: bookings.status, source: bookings.source })
 			.from(bookings)
 			.where(eq(bookings.id, bookingId))
 			.for("update")
@@ -717,6 +721,7 @@ export class BookingService {
 			.where(and(eq(bookingItems.bookingId, bookingId), eq(bookingItems.locationId, locationId)))
 			.orderBy(asc(bookingItems.id))
 			.for("update")
+		this.refuseLegacyHistory(booking)
 		if (items.length === 0) {
 			return { ok: false, reason: "no_items_here" }
 		}
@@ -860,7 +865,7 @@ export class BookingService {
 			throw new ORPCError("NOT_FOUND", { message: notFound })
 		}
 		const [booking] = await tx
-			.select({ id: bookings.id, status: bookings.status })
+			.select({ id: bookings.id, status: bookings.status, source: bookings.source })
 			.from(bookings)
 			.where(eq(bookings.id, found.bookingId))
 			.for("update")
@@ -872,6 +877,7 @@ export class BookingService {
 		if (!booking || !item) {
 			throw new ORPCError("NOT_FOUND", { message: notFound })
 		}
+		this.refuseLegacyHistory(booking)
 		if (!canOverrideItem(item.status, to)) {
 			throw new ORPCError("CONFLICT", {
 				message: `This item is ${item.status.replaceAll("_", " ")}; only a rejected item can be overridden to cleared`,
@@ -938,7 +944,7 @@ export class BookingService {
 		now: Date = new Date()
 	): Promise<boolean> {
 		const [booking] = await tx
-			.select({ id: bookings.id, status: bookings.status })
+			.select({ id: bookings.id, status: bookings.status, source: bookings.source })
 			.from(bookings)
 			.where(eq(bookings.id, bookingId))
 			.for("update")
@@ -1307,7 +1313,7 @@ export class BookingService {
 	): Promise<boolean> {
 		const now = options.now ?? new Date()
 		const [booking] = await tx
-			.select({ id: bookings.id, status: bookings.status })
+			.select({ id: bookings.id, status: bookings.status, source: bookings.source })
 			.from(bookings)
 			.where(eq(bookings.id, bookingId))
 			.for("update")
@@ -1393,6 +1399,214 @@ export class BookingService {
 			)
 			.limit(1)
 		return Boolean(inFlight)
+	}
+
+	/**
+	 * MIG-3: writes one legacy Booking Item inside the import job's transaction.
+	 * The Booking is matched on `legacy_id` and created with its first item, as
+	 * `source = legacy` with its original Reference Number, status and date;
+	 * each item adds its fee to the total. An item already there (same Service
+	 * and start) is left unchanged, so a re-run writes nothing twice. A past item
+	 * goes into the slot at that time, or into a disabled history slot, and takes
+	 * no place. A future paid item must find an open slot with room and takes one
+	 * place. No Notification is sent. A refused write throws CONFLICT, and the
+	 * import marks the row invalid.
+	 */
+	async importLegacy(
+		tx: Transaction,
+		input: LegacyBookingItemInput,
+		actorId: string | null,
+		now: Date = new Date()
+	): Promise<LegacyImportOutcome> {
+		let [booking] = await tx
+			.select({ id: bookings.id })
+			.from(bookings)
+			.where(eq(bookings.legacyId, input.bookingLegacyId))
+			.for("update")
+		if (booking) {
+			const [existing] = await tx
+				.select({ id: bookingItems.id })
+				.from(bookingItems)
+				.innerJoin(scheduleSlots, eq(scheduleSlots.id, bookingItems.scheduleSlotId))
+				.where(
+					and(
+						eq(bookingItems.bookingId, booking.id),
+						eq(bookingItems.serviceId, input.serviceId),
+						eq(scheduleSlots.startsAt, input.startsAt)
+					)
+				)
+				.limit(1)
+			if (existing) return { outcome: "skipped", targetId: String(booking.id) }
+		}
+
+		const slotId = await this.legacySlot(tx, input, now)
+
+		if (!booking) {
+			const [created] = await tx
+				.insert(bookings)
+				.values({
+					referenceNumber: input.referenceNumber,
+					clientId: input.clientId,
+					status: input.status,
+					kind: "regular",
+					totalCentavos: 0,
+					holdExpiresAt: null,
+					source: "legacy",
+					legacyId: input.bookingLegacyId,
+					createdBy: actorId ?? input.clientId,
+					createdAt: input.bookedAt,
+					updatedAt: now,
+				})
+				.onConflictDoNothing()
+				.returning({ id: bookings.id })
+			if (!created) {
+				throw new ORPCError("CONFLICT", {
+					message: `Reference number ${input.referenceNumber} is already used by another booking`,
+				})
+			}
+			booking = created
+			await this.auditService.record(
+				{
+					domain: AUDIT_DOMAIN_BOOKINGS,
+					action: "booking.import",
+					actorId,
+					targetType: "booking",
+					targetId: String(created.id),
+					oldValue: null,
+					newValue: {
+						source: "legacy",
+						legacyId: input.bookingLegacyId,
+						referenceNumber: input.referenceNumber,
+						status: input.status,
+						bookedAt: input.bookedAt.toISOString(),
+					},
+				},
+				tx
+			)
+		}
+
+		const [item] = await tx
+			.insert(bookingItems)
+			.values({
+				bookingId: booking.id,
+				serviceId: input.serviceId,
+				scheduleSlotId: slotId,
+				locationId: input.locationId,
+				feeCentavos: input.feeCentavos,
+				status: input.itemStatus,
+				createdAt: input.bookedAt,
+				updatedAt: now,
+			})
+			.returning({ id: bookingItems.id })
+		if (!item) {
+			throw new ORPCError("INTERNAL_SERVER_ERROR", {
+				message: "The booking item could not be saved",
+			})
+		}
+		await tx
+			.update(bookings)
+			.set({ totalCentavos: sql`${bookings.totalCentavos} + ${input.feeCentavos}`, updatedAt: now })
+			.where(eq(bookings.id, booking.id))
+		await this.auditService.record(
+			{
+				domain: AUDIT_DOMAIN_BOOKINGS,
+				action: "booking_item.import",
+				actorId,
+				targetType: "booking_item",
+				targetId: String(item.id),
+				oldValue: null,
+				newValue: {
+					bookingId: booking.id,
+					legacyId: input.rowLegacyId,
+					serviceId: input.serviceId,
+					locationId: input.locationId,
+					scheduleSlotId: slotId,
+					feeCentavos: input.feeCentavos,
+					status: input.itemStatus,
+				},
+			},
+			tx
+		)
+		return { outcome: "imported", targetId: String(booking.id) }
+	}
+
+	/** MIG-3: the slot a legacy item goes into (see importLegacy). */
+	private async legacySlot(
+		tx: Transaction,
+		input: LegacyBookingItemInput,
+		now: Date
+	): Promise<number> {
+		const at = and(
+			eq(scheduleSlots.serviceId, input.serviceId),
+			eq(scheduleSlots.locationId, input.locationId),
+			eq(scheduleSlots.startsAt, input.startsAt)
+		)
+		if (input.status === "paid") {
+			const [slot] = await tx.select().from(scheduleSlots).where(at).for("update")
+			if (!slot) {
+				throw new ORPCError("CONFLICT", {
+					message: `No schedule slot starts at ${input.startsAt.toISOString()} for this service and location. Create it on Schedules, then resume the import.`,
+				})
+			}
+			if (slot.isDisabled || slot.startsAt.getTime() <= now.getTime()) {
+				throw new ORPCError("CONFLICT", {
+					message: "The schedule slot for this future paid booking is closed or has started",
+				})
+			}
+			if (slot.bookedCount >= slot.capacity) {
+				throw new ORPCError("CONFLICT", {
+					message: "The schedule slot for this future paid booking is full",
+				})
+			}
+			await tx
+				.update(scheduleSlots)
+				.set({ bookedCount: sql`${scheduleSlots.bookedCount} + 1`, updatedAt: now })
+				.where(eq(scheduleSlots.id, slot.id))
+			return slot.id
+		}
+
+		const [existing] = await tx
+			.select({ id: scheduleSlots.id })
+			.from(scheduleSlots)
+			.where(at)
+			.limit(1)
+		if (existing) return existing.id
+		// History takes no place: a disabled slot with no capacity, never offered for booking.
+		const [created] = await tx
+			.insert(scheduleSlots)
+			.values({
+				serviceId: input.serviceId,
+				locationId: input.locationId,
+				startsAt: input.startsAt,
+				endsAt: input.endsAt,
+				capacity: 0,
+				bookedCount: 0,
+				isDisabled: true,
+				createdAt: now,
+				updatedAt: now,
+			})
+			.onConflictDoNothing()
+			.returning({ id: scheduleSlots.id })
+		if (created) return created.id
+		const [raced] = await tx.select({ id: scheduleSlots.id }).from(scheduleSlots).where(at).limit(1)
+		if (!raced) {
+			throw new ORPCError("INTERNAL_SERVER_ERROR", {
+				message: "The history slot could not be saved",
+			})
+		}
+		return raced.id
+	}
+
+	/**
+	 * MIG-3: imported history is read-only. Only a future paid legacy Booking is
+	 * active. Uses the Booking row the caller already locked.
+	 */
+	private refuseLegacyHistory(booking: { status: string; source?: string | null }): void {
+		if (booking.source === "legacy" && booking.status !== "paid") {
+			throw new ORPCError("CONFLICT", {
+				message: "This booking is history from the old system and cannot be changed.",
+			})
+		}
 	}
 
 	private async loadItemsForBookings(
