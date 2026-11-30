@@ -264,6 +264,76 @@ export type OperationsReportQuery = z.output<typeof OperationsReportQuerySchema>
 export type OperationsReportExport = z.output<typeof OperationsReportExportSchema>
 export type OperationsReport = z.output<typeof OperationsReportSchema>
 
+export const DASHBOARD_COMPONENT_IDS = [
+	"applicants",
+	"collections",
+	"bookings-by-status",
+	"no-show-rate",
+	"payment-channel-mix",
+	"vaccinations-by-vaccine",
+	"documents-by-type",
+	"slot-utilisation",
+	"pending-approvals",
+] as const
+
+const DashboardComponentSchema = z.enum(DASHBOARD_COMPONENT_IDS)
+export type DashboardComponentId = z.output<typeof DashboardComponentSchema>
+
+export const DEFAULT_DASHBOARD_COMPONENTS = [
+	"applicants",
+	"collections",
+] as const satisfies readonly DashboardComponentId[]
+
+export const DashboardComponentsSchema = z
+	.array(DashboardComponentSchema)
+	.max(DASHBOARD_COMPONENT_IDS.length)
+	.refine(components => new Set(components).size === components.length, {
+		message: "Each dashboard component can appear only once",
+	})
+
+const DashboardLayoutInputSchema = z.object({
+	components: DashboardComponentsSchema,
+})
+
+const DashboardLayoutResponseSchema = DashboardLayoutInputSchema.extend({
+	source: z.enum(["personal", "role", "built-in"]),
+})
+
+const DashboardRoleDefaultInputSchema = DashboardLayoutInputSchema.extend({
+	roleId: z.number().int().positive(),
+})
+
+const DashboardRoleDefaultsResponseSchema = z.array(
+	z.object({
+		roleId: z.number().int().positive(),
+		roleName: z.string(),
+		components: DashboardComponentsSchema.nullable(),
+	})
+)
+
+const DashboardWidgetQuerySchema = ReportQuerySchema.extend({
+	components: z.string()
+		.transform(value => (value === "" ? [] : value.split(",")))
+		.pipe(DashboardComponentsSchema),
+})
+
+const DashboardWidgetResponseSchema = z.object({
+	widgets: z.array(
+		z.object({
+			component: DashboardComponentSchema,
+			points: z.array(
+				z.object({
+					label: z.string(),
+					value: z.number().nonnegative(),
+				})
+			),
+		})
+	),
+})
+
+export type DashboardWidgetQuery = z.output<typeof DashboardWidgetQuerySchema>
+export type DashboardWidgetResponse = z.output<typeof DashboardWidgetResponseSchema>
+
 export const reportsContract = {
 	staffActivity: oc
 		.route({
@@ -356,4 +426,40 @@ export const reportsContract = {
 		})
 		.input(TransactionIdSchema)
 		.output(TransactionDetailResponseSchema),
+
+		dashboardLayout: oc
+	.route({ method: "GET", path: "/reports/dashboard/layout", tags: ["Reports"] })
+	.output(DashboardLayoutResponseSchema),
+
+	saveDashboardLayout: oc
+		.route({ method: "PUT", path: "/reports/dashboard/layout", tags: ["Reports"] })
+		.input(DashboardLayoutInputSchema)
+		.output(DashboardLayoutResponseSchema),
+
+	dashboardRoleDefaults: oc
+		.route({
+			method: "GET",
+			path: "/reports/dashboard/role-defaults",
+			tags: ["Reports"],
+		})
+		.output(DashboardRoleDefaultsResponseSchema),
+
+	saveDashboardRoleDefault: oc
+		.route({
+			method: "PUT",
+			path: "/reports/dashboard/role-defaults",
+			tags: ["Reports"],
+		})
+		.input(DashboardRoleDefaultInputSchema)
+		.output(DashboardLayoutResponseSchema),
+
+	dashboardWidgets: oc
+		.route({
+			method: "GET",
+			path: "/reports/dashboard/widgets",
+			summary: "Read dashboard widget figures for a period",
+			tags: ["Reports"],
+		})
+	.input(DashboardWidgetQuerySchema)
+	.output(DashboardWidgetResponseSchema),
 }
