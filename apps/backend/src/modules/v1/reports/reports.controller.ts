@@ -7,14 +7,34 @@ import { ScopeService } from "@/common/scope/scope.service"
 import { v1 } from "@/config/api-versions.config"
 import { RequirePermissions } from "@/shared/decorators/require-permissions.decorator"
 
+import { OperationsReportsService } from "./operations-reports.service"
 import { ReportsService } from "./reports.service"
 
 @Controller()
 export class ReportsController {
 	constructor(
 		private readonly reportsService: ReportsService,
-		private readonly scopeService: ScopeService
+		private readonly scopeService: ScopeService,
+		private readonly operationsReports: OperationsReportsService
 	) {}
+	@RequirePermissions("reports.operations:read")
+	@Implement(v1.reports.operations)
+	async operations(@Session() session?: UserSession) {
+		return implement(v1.reports.operations).handler(async ({ input }) => {
+			const scope = await this.scopeService.resolve(session?.user?.id ?? null)
+			return this.operationsReports.run(input, scope)
+		})
+	}
+
+	@RequirePermissions("reports.operations:read")
+	@Implement(v1.reports.exportOperations)
+	async exportOperations(@Session() session?: UserSession) {
+		return implement(v1.reports.exportOperations).handler(async ({ input }) => {
+			const actorId = session?.user?.id ?? null
+			const scope = await this.scopeService.resolve(actorId)
+			return this.operationsReports.export(input, scope, actorId)
+		})
+	}
 
 	@RequirePermissions("reports.dashboard:read")
 	@Implement(v1.reports.dashboard)

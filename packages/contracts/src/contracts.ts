@@ -642,6 +642,13 @@ export {
 	type UpdateBookingItemFormInput,
 } from "./modules/v1/bookings/bookings.schema.js"
 
+// RPT-3: operations reports.
+export type {
+	OperationsReport,
+	OperationsReportExport,
+	OperationsReportQuery,
+} from "./modules/v1/reports/reports.contract.js"
+
 // MIG-1: legacy import batches.
 export {
 	CreateImportBatchSchema,

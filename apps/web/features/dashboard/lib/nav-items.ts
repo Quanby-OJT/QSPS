@@ -157,6 +157,13 @@ export const navItems: readonly DashboardNavItem[] = [
 		requiredPermission: "reports.transactions:read",
 	},
 	{
+		label: "Operations reports",
+		href: "/operations-reports",
+		icon: File01Icon,
+		section: "Administration",
+		requiredPermission: "reports.operations:read",
+	},
+	{
 		label: "Audit log",
 		href: "/audit-log",
 		icon: ShieldKeyIcon,
