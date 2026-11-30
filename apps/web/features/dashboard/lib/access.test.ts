@@ -194,7 +194,7 @@ describe("navItems", () => {
 				roles: [],
 				permissions: ["reports.operations:read"],
 			}).map(item => item.label)
-		).toEqual(["Dashboard", "Staff activity"])
+		).toEqual(["Dashboard", "Staff activity", "Operations reports"])
 		expect(getAccessibleNavItems(noAccess).map(item => item.label)).toEqual(["Dashboard"])
 
 		expect(
@@ -335,7 +335,7 @@ describe("navItems", () => {
 				roles: [],
 				permissions: ["reports.operations:read"],
 			}).map(item => item.label)
-		).toEqual(["Dashboard", "Operations reports"])
+		).toEqual(["Dashboard", "Staff activity", "Operations reports"])
 	})
 
 	it("resolves mobile header titles from dashboard routes", () => {
