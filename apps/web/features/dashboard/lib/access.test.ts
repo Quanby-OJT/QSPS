@@ -313,6 +313,7 @@ describe("navItems", () => {
 			"Transaction monitor",
 			"Audit log",
 			"Data import",
+			"Turnover export",
 		])
 
 		expect(
@@ -332,6 +333,7 @@ describe("navItems", () => {
 		expect(getDashboardRouteTitle("/transaction-monitor")).toBe("Transaction monitor")
 		expect(getDashboardRouteTitle("/audit-log")).toBe("Audit log")
 		expect(getDashboardRouteTitle("/data-import/3")).toBe("Data import")
+		expect(getDashboardRouteTitle("/turnover")).toBe("Turnover export")
 		expect(getDashboardRouteTitle("/policies")).toBe("Policies")
 		expect(getDashboardRouteTitle("/forms/7")).toBe("Forms")
 		expect(getDashboardRouteTitle("/book")).toBe("Book an appointment")
