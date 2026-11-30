@@ -641,3 +641,27 @@ export {
 	type RescheduleBookingItemInput,
 	type UpdateBookingItemFormInput,
 } from "./modules/v1/bookings/bookings.schema.js"
+
+// MIG-1: legacy import batches.
+export {
+	CreateImportBatchSchema,
+	IMPORT_ENTITIES,
+	IMPORT_MAX_BYTES,
+	IMPORT_MAX_ROWS,
+	IMPORT_ROWS_PAGE_SIZE,
+	ImportBatchIdParamSchema,
+	ImportBatchSchema,
+	ImportBatchStatusSchema,
+	ImportEntitySchema,
+	ImportRowSchema,
+	ImportRowsPageSchema,
+	ImportRowStatusSchema,
+	ListImportRowsRequestSchema,
+	type ImportBatch,
+	type ImportBatchStatus,
+	type ImportEntity,
+	type ImportRow,
+	type ImportRowsPage,
+	type ImportRowStatus,
+	type ListImportRowsRequest,
+} from "./modules/v1/migration/imports.schema.js"

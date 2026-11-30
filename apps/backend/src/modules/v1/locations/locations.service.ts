@@ -15,6 +15,11 @@ import {
 	scopeCondition,
 	type ResolvedScope,
 } from "@/common/scope/scope-match"
+import type {
+	DbTx,
+	LegacyImportOutcome,
+	LegacyLocationInput,
+} from "@/modules/v1/migration/import-rules"
 
 const AUDIT_DOMAIN_LOCATIONS = "locations"
 
@@ -207,6 +212,57 @@ export class LocationsService {
 		throw new ORPCError("CONFLICT", { message: reason })
 	}
 
+	/**
+	 * MIG-1: writes one legacy Location inside the import job's transaction,
+	 * matched on legacy_id; one already imported is left unchanged. Throws
+	 * CONFLICT when the code is taken, so the job marks the row invalid.
+	 */
+	async importLegacy(
+		tx: DbTx,
+		input: LegacyLocationInput,
+		actorId: string | null
+	): Promise<LegacyImportOutcome> {
+		const [existing] = await tx
+			.select({ id: locations.id })
+			.from(locations)
+			.where(eq(locations.legacyId, input.legacyId))
+		if (existing) return { outcome: "skipped", targetId: String(existing.id) }
+
+		const now = new Date()
+		const [location] = await tx
+			.insert(locations)
+			.values({
+				code: input.code,
+				name: input.name,
+				address: input.address,
+				region: input.region,
+				isActive: input.isActive,
+				legacyId: input.legacyId,
+				createdAt: now,
+				updatedAt: now,
+			})
+			.onConflictDoNothing()
+			.returning()
+		if (!location) {
+			throw new ORPCError("CONFLICT", {
+				message: `Location code "${input.code}" is already in use`,
+			})
+		}
+
+		await this.auditService.record(
+			{
+				domain: AUDIT_DOMAIN_LOCATIONS,
+				action: "location.import",
+				actorId,
+				targetType: "location",
+				targetId: location.code,
+				oldValue: null,
+				newValue: { ...this.auditValue(location), legacyId: input.legacyId },
+			},
+			tx
+		)
+		return { outcome: "imported", targetId: String(location.id) }
+	}
 	/** ADM-2: a Location outside the caller's Scope answers like a missing one. */
 	private async requireInScope(
 		location: Location,
