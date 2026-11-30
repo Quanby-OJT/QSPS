@@ -53,9 +53,10 @@ type TransactionRow = {
 	bookingId: number
 	referenceNumber: string
 	clientName: string
-	clientEmail: string
+	clientEmail: string | null
 	status: string
 	kind: string
+	source?: string
 	totalCentavos: number
 	createdAt: string
 	serviceCount: number
@@ -71,9 +72,10 @@ type TransactionDetail = {
 		id: number
 		referenceNumber: string
 		clientName: string
-		clientEmail: string
+		clientEmail: string | null
 		status: string
 		kind: string
+		source?: string
 		totalCentavos: number
 		createdAt: string
 		updatedAt: string
@@ -482,10 +484,17 @@ export function TransactionMonitor() {
 										>
 											<td className="px-3 py-2 font-medium whitespace-nowrap">
 												{row.referenceNumber}
+												{row.source === "legacy" ? (
+													<Badge variant="outline" className="ml-2">
+														Legacy
+													</Badge>
+												) : null}
 											</td>
 											<td className="px-3 py-2">
 												<div>{row.clientName}</div>
-												<div className="text-muted-foreground text-xs">{row.clientEmail}</div>
+												<div className="text-muted-foreground text-xs">
+													{row.clientEmail ?? "No email"}
+												</div>
 											</td>
 											<td className="px-3 py-2">
 												<StatusBadge status={row.status} label={bookingLabel(row.status)} />
@@ -578,7 +587,7 @@ export function TransactionMonitor() {
 									<CardDescription>
 										{detailQuery.data.booking.clientName}
 										{DOT}
-										{detailQuery.data.booking.clientEmail}
+										{detailQuery.data.booking.clientEmail ?? "No email"}
 									</CardDescription>
 								) : null}
 							</div>
@@ -652,7 +661,10 @@ function DetailView({ detail }: { detail: TransactionDetail }) {
 				</div>
 				<div>
 					<dt className="text-muted-foreground text-xs">Kind</dt>
-					<dd className="mt-1">{titleCase(booking.kind)}</dd>
+					<dd className="mt-1">
+						{titleCase(booking.kind)}
+						{booking.source === "legacy" ? " (from the old system)" : ""}
+					</dd>
 				</div>
 				<div>
 					<dt className="text-muted-foreground text-xs">Created</dt>
@@ -701,7 +713,12 @@ function DetailView({ detail }: { detail: TransactionDetail }) {
 								className="flex flex-wrap items-start justify-between gap-2 p-3 text-sm"
 							>
 								<div>
-									<div className="font-medium">{payment.receiptNumber ?? "No receipt"}</div>
+									<div className="font-medium">
+										{payment.receiptNumber ??
+											(payment.providerReference
+												? `Old system ref ${payment.providerReference}`
+												: "No receipt")}
+									</div>
 									<div className="text-muted-foreground text-xs">
 										{titleCase(payment.channelCode)}
 										{DOT}

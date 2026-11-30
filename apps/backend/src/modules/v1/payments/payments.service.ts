@@ -28,6 +28,11 @@ import { AuditService } from "@/common/audit/audit.service"
 import { db } from "@/common/database/database.client"
 import { NotificationService } from "@/common/notifications/notification.service"
 import { env } from "@/config/env.config"
+import {
+	LEGACY_PROVIDER_CODE,
+	type LegacyImportOutcome,
+	type LegacyPaymentInput,
+} from "@/modules/v1/migration/import-rules"
 
 import { PAYMENT_REQUERY_MINUTES } from "../bookings/booking-expiry"
 import { BookingService, type Transaction } from "../bookings/bookings.service"
@@ -265,6 +270,81 @@ export class PaymentService {
 			convenienceFeeCentavos,
 			checkoutUrl: session.checkoutUrl,
 		}
+	}
+
+	/**
+	 * MIG-3: writes one legacy Payment inside the import job's transaction,
+	 * matched on `legacy_id`; one already imported is left unchanged. It keeps
+	 * its original reference, channel, amount, status and date under the
+	 * `legacy` provider. No e-Receipt is issued (the legacy reference is the
+	 * record) and no Notification is sent. Its Booking must already be imported.
+	 */
+	async importLegacy(
+		tx: Transaction,
+		input: LegacyPaymentInput,
+		actorId: string | null
+	): Promise<LegacyImportOutcome> {
+		const [existing] = await tx
+			.select({ id: payments.id })
+			.from(payments)
+			.where(eq(payments.legacyId, input.legacyId))
+			.limit(1)
+		if (existing) return { outcome: "skipped", targetId: String(existing.id) }
+
+		const [booking] = await tx
+			.select({ id: bookings.id })
+			.from(bookings)
+			.where(eq(bookings.legacyId, input.bookingLegacyId))
+			.limit(1)
+		if (!booking) {
+			throw new ORPCError("CONFLICT", {
+				message: `Unknown booking_legacy_id "${input.bookingLegacyId}": import its booking first`,
+			})
+		}
+
+		const [row] = await tx
+			.insert(payments)
+			.values({
+				bookingId: booking.id,
+				channelCode: input.channelCode,
+				providerCode: LEGACY_PROVIDER_CODE,
+				providerReference: input.reference,
+				amountCentavos: input.amountCentavos,
+				convenienceFeeCentavos: 0,
+				status: input.status,
+				legacyId: input.legacyId,
+				createdAt: input.paidAt,
+				updatedAt: input.paidAt,
+			})
+			.onConflictDoNothing()
+			.returning({ id: payments.id })
+		if (!row) {
+			throw new ORPCError("CONFLICT", {
+				message: `Payment reference ${input.reference} is already used`,
+			})
+		}
+
+		await this.auditService.record(
+			{
+				domain: AUDIT_DOMAIN_PAYMENTS,
+				action: "payment.import",
+				actorId,
+				targetType: "payment",
+				targetId: String(row.id),
+				oldValue: null,
+				newValue: {
+					legacyId: input.legacyId,
+					bookingId: booking.id,
+					providerCode: LEGACY_PROVIDER_CODE,
+					channelCode: input.channelCode,
+					amountCentavos: input.amountCentavos,
+					status: input.status,
+					paidAt: input.paidAt.toISOString(),
+				},
+			},
+			tx
+		)
+		return { outcome: "imported", targetId: String(row.id) }
 	}
 
 	/** A Payment's status for its owner. Read-only; the return page polls this. */

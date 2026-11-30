@@ -659,6 +659,15 @@ export {
 	type DashboardWidgetResponse,
 } from "./modules/v1/reports/reports.contract.js"
 
+// RPT-5: staff activity.
+export type {
+	StaffActivityDetail,
+	StaffActivityDetailQuery,
+	StaffActivityExportQuery,
+	StaffActivityFilters,
+	StaffActivitySummary,
+} from "./modules/v1/reports/reports.contract.js"
+
 // MIG-1: legacy import batches.
 export {
 	CreateImportBatchSchema,

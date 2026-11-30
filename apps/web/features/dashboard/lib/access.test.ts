@@ -189,6 +189,12 @@ describe("navItems", () => {
 	})
 
 	it("filters visible items from the shared access helper", () => {
+		expect(
+			getAccessibleNavItems({
+				roles: [],
+				permissions: ["reports.operations:read"],
+			}).map(item => item.label)
+		).toEqual(["Dashboard", "Staff activity", "Operations reports"])
 		expect(getAccessibleNavItems(noAccess).map(item => item.label)).toEqual(["Dashboard"])
 
 		expect(
@@ -310,6 +316,7 @@ describe("navItems", () => {
 			"Payment Channels",
 			"Announcements",
 			"Policies",
+			"Staff activity",
 			"Transaction monitor",
 			"Operations reports",
 			"Audit log",
@@ -328,7 +335,7 @@ describe("navItems", () => {
 				roles: [],
 				permissions: ["reports.operations:read"],
 			}).map(item => item.label)
-		).toEqual(["Dashboard", "Operations reports"])
+		).toEqual(["Dashboard", "Staff activity", "Operations reports"])
 	})
 
 	it("resolves mobile header titles from dashboard routes", () => {
@@ -338,6 +345,7 @@ describe("navItems", () => {
 		expect(getDashboardRouteTitle("/services")).toBe("Services")
 		expect(getDashboardRouteTitle("/schedules")).toBe("Schedules")
 		expect(getDashboardRouteTitle("/payment-channels")).toBe("Payment Channels")
+		expect(getDashboardRouteTitle("/staff-activity")).toBe("Staff activity")
 		expect(getDashboardRouteTitle("/transaction-monitor")).toBe("Transaction monitor")
 		expect(getDashboardRouteTitle("/operations-reports")).toBe("Operations reports")
 		expect(getDashboardRouteTitle("/audit-log")).toBe("Audit log")

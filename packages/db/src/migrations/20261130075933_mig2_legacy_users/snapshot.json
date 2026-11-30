@@ -1,7 +1,7 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "0c267120-9c35-4721-987d-358cd5a7adc2",
+  "id": "ad25815c-af78-4b40-8eea-6e033eaf7d81",
   "prevIds": [
     "0cff49ab-c753-45df-9327-d2328734f13b"
   ],
@@ -45,12 +45,6 @@
     {
       "isRlsEnabled": false,
       "name": "bookings",
-      "entityType": "tables",
-      "schema": "public"
-    },
-    {
-      "isRlsEnabled": false,
-      "name": "dashboard_layouts",
       "entityType": "tables",
       "schema": "public"
     },
@@ -1334,84 +1328,6 @@
       "name": "id",
       "entityType": "columns",
       "schema": "public",
-      "table": "dashboard_layouts"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "user_id",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "dashboard_layouts"
-    },
-    {
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "role_id",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "dashboard_layouts"
-    },
-    {
-      "type": "jsonb",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "components",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "dashboard_layouts"
-    },
-    {
-      "type": "timestamp",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "now()",
-      "generated": null,
-      "identity": null,
-      "name": "created_at",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "dashboard_layouts"
-    },
-    {
-      "type": "timestamp",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "now()",
-      "generated": null,
-      "identity": null,
-      "name": "updated_at",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "dashboard_layouts"
-    },
-    {
-      "type": "serial",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "id",
-      "entityType": "columns",
-      "schema": "public",
       "table": "document_sequences"
     },
     {
@@ -2203,6 +2119,19 @@
       "generated": null,
       "identity": null,
       "name": "duplicate_count",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "import_batches"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "name": "review_count",
       "entityType": "columns",
       "schema": "public",
       "table": "import_batches"
@@ -5348,6 +5277,19 @@
       "default": null,
       "generated": null,
       "identity": null,
+      "name": "legacy_id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "users"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
       "name": "id",
       "entityType": "columns",
       "schema": "public",
@@ -5753,48 +5695,6 @@
       "entityType": "indexes",
       "schema": "public",
       "table": "bookings"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "user_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": true,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "concurrently": false,
-      "name": "dashboard_layouts_user_id_idx",
-      "entityType": "indexes",
-      "schema": "public",
-      "table": "dashboard_layouts"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "role_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": true,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "concurrently": false,
-      "name": "dashboard_layouts_role_id_idx",
-      "entityType": "indexes",
-      "schema": "public",
-      "table": "dashboard_layouts"
     },
     {
       "nameExplicit": true,
@@ -7064,40 +6964,6 @@
     {
       "nameExplicit": false,
       "columns": [
-        "user_id"
-      ],
-      "schemaTo": "public",
-      "tableTo": "users",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "CASCADE",
-      "name": "dashboard_layouts_user_id_users_id_fkey",
-      "entityType": "fks",
-      "schema": "public",
-      "table": "dashboard_layouts"
-    },
-    {
-      "nameExplicit": false,
-      "columns": [
-        "role_id"
-      ],
-      "schemaTo": "public",
-      "tableTo": "roles",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "CASCADE",
-      "name": "dashboard_layouts_role_id_roles_id_fkey",
-      "entityType": "fks",
-      "schema": "public",
-      "table": "dashboard_layouts"
-    },
-    {
-      "nameExplicit": false,
-      "columns": [
         "location_id"
       ],
       "schemaTo": "public",
@@ -7997,16 +7863,6 @@
         "id"
       ],
       "nameExplicit": false,
-      "name": "dashboard_layouts_pkey",
-      "schema": "public",
-      "table": "dashboard_layouts",
-      "entityType": "pks"
-    },
-    {
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
       "name": "document_sequences_pkey",
       "schema": "public",
       "table": "document_sequences",
@@ -8521,6 +8377,17 @@
       "entityType": "uniques"
     },
     {
+      "nameExplicit": false,
+      "columns": [
+        "legacy_id"
+      ],
+      "nullsNotDistinct": false,
+      "name": "users_legacy_id_key",
+      "schema": "public",
+      "table": "users",
+      "entityType": "uniques"
+    },
+    {
       "value": "\"fee_centavos\" >= 0",
       "name": "booking_items_fee_nonnegative_chk",
       "entityType": "checks",
@@ -8533,13 +8400,6 @@
       "entityType": "checks",
       "schema": "public",
       "table": "booking_items"
-    },
-    {
-      "value": "(\"user_id\" is null) <> (\"role_id\" is null)",
-      "name": "dashboard_layouts_exactly_one_owner",
-      "entityType": "checks",
-      "schema": "public",
-      "table": "dashboard_layouts"
     }
   ],
   "renames": []

@@ -9,13 +9,16 @@ import { DashboardWidgetsService } from "./dashboard-widgets.service"
 import { OperationsReportsService } from "./operations-reports.service"
 import { ReportsController } from "./reports.controller"
 import { ReportsService } from "./reports.service"
+import { StaffActivityController } from "./staff-activity.controller"
+import { StaffActivityService } from "./staff-activity.service"
 
 @Module({
 	imports: [ScopeModule, ExportModule],
-	controllers: [ReportsController, DashboardLayoutsController],
+	controllers: [ReportsController, StaffActivityController, DashboardLayoutsController],
 	providers: [
 		ReportsService,
 		OperationsReportsService,
+		StaffActivityService,
 		DashboardLayoutsService,
 		DashboardWidgetsService,
 	],

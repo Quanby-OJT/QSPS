@@ -1,6 +1,6 @@
 import { Injectable, Logger, type OnModuleInit } from "@nestjs/common"
 import { ORPCError } from "@orpc/server"
-import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm"
+import { and, asc, desc, eq, inArray, isNotNull, sql, type SQL } from "drizzle-orm"
 
 import {
 	IMPORT_MAX_BYTES,
@@ -12,9 +12,12 @@ import {
 	type ImportRowStatus,
 } from "@repo/contracts"
 import {
+	bookings,
 	importBatches,
 	importRows,
+	legacyCodeMappings,
 	locations,
+	payments,
 	serviceCategories,
 	services,
 	users,
@@ -23,21 +26,32 @@ import {
 import { AuditService } from "@/common/audit/audit.service"
 import { db } from "@/common/database/database.client"
 import { ExportService, type ExportResult } from "@/common/export/export.service"
+import { BookingService } from "@/modules/v1/bookings/bookings.service"
 import { LocationsService } from "@/modules/v1/locations/locations.service"
+import { PaymentService } from "@/modules/v1/payments/payments.service"
 import { ServicesService } from "@/modules/v1/services/services.service"
 
 import {
 	classifyRecords,
 	fileFormatOf,
 	importedChecksum,
+	LEGACY_PROVIDER_CODE,
+	legacyPaymentAmount,
+	mobileKeyOf,
 	parseStagingFile,
+	reconcilePaymentTotals,
 	sha256Hex,
+	totalsByManilaDay,
 	validateRecord,
+	withoutSecrets,
 	type DbTx,
 	type LegacyImportOutcome,
+	type LegacyIndex,
 	type LiveIndex,
 	type ValidRecord,
 } from "./import-rules"
+import { LegacyCodeMappingsService } from "./legacy-code-mappings.service"
+import { LegacyUserReviewError, LegacyUsersService } from "./legacy-users.service"
 
 const AUDIT_DOMAIN_MIGRATION = "migration"
 /** Valid rows written per transaction (Flow F step 3). */
@@ -62,6 +76,7 @@ function toBatch(batch: BatchRow, email: string | null): ImportBatch {
 		validCount: batch.validCount,
 		invalidCount: batch.invalidCount,
 		duplicateCount: batch.duplicateCount,
+		reviewCount: batch.reviewCount,
 		importedCount: batch.importedCount,
 		skippedCount: batch.skippedCount,
 		importedChecksum: batch.importedChecksum,
@@ -87,6 +102,10 @@ export class ImportService implements OnModuleInit {
 		private readonly auditService: AuditService,
 		private readonly locationsService: LocationsService,
 		private readonly servicesService: ServicesService,
+		private readonly legacyUsersService: LegacyUsersService,
+		private readonly legacyCodeMappingsService: LegacyCodeMappingsService,
+		private readonly bookingService: BookingService,
+		private readonly paymentService: PaymentService,
 		private readonly exportService: ExportService
 	) {}
 
@@ -198,7 +217,13 @@ export class ImportService implements OnModuleInit {
 		}
 
 		const { live, categories } = await this.liveIndex(entity)
-		const rows = classifyRecords(entity, parsed.records, live, categories)
+		// MIG-2: credential-like columns are dropped before anything is stored; an unreadable client line is not kept.
+		const records = parsed.records.map(record =>
+			record.parseError && entity === "users"
+				? { raw: {}, parseError: record.parseError }
+				: { ...record, raw: withoutSecrets(record.raw) }
+		)
+		const rows = classifyRecords(entity, records, live, categories)
 		const count = (status: string) => rows.filter(row => row.status === status).length
 		const fileName = file.name.slice(0, 255)
 		const sourceChecksum = sha256Hex(bytes)
@@ -218,6 +243,7 @@ export class ImportService implements OnModuleInit {
 					validCount: count("valid"),
 					invalidCount: count("invalid"),
 					duplicateCount: count("duplicate"),
+					reviewCount: count("review"),
 					createdBy: actorId,
 					createdAt: now,
 					updatedAt: now,
@@ -257,6 +283,7 @@ export class ImportService implements OnModuleInit {
 						valid: batch.validCount,
 						invalid: batch.invalidCount,
 						duplicate: batch.duplicateCount,
+						review: batch.reviewCount,
 					},
 				},
 				tx
@@ -314,7 +341,7 @@ export class ImportService implements OnModuleInit {
 		try {
 			const [batch] = await db.select().from(importBatches).where(eq(importBatches.id, id))
 			if (!batch) return
-			const { categories } = await this.liveIndex(batch.entity)
+			const { categories, live } = await this.liveIndex(batch.entity)
 
 			for (;;) {
 				const chunk = await db
@@ -328,7 +355,7 @@ export class ImportService implements OnModuleInit {
 				await db.transaction(async tx => {
 					for (const row of chunk) {
 						const now = new Date()
-						const checked = validateRecord(batch.entity, row.raw, categories)
+						const checked = validateRecord(batch.entity, row.raw, categories, live)
 						if (!checked.ok) {
 							await tx
 								.update(importRows)
@@ -350,6 +377,13 @@ export class ImportService implements OnModuleInit {
 								})
 								.where(eq(importRows.id, row.id))
 						} catch (error) {
+							if (error instanceof LegacyUserReviewError) {
+								await tx
+									.update(importRows)
+									.set({ status: "review", error: error.message, updatedAt: now })
+									.where(eq(importRows.id, row.id))
+								continue
+							}
 							if (!(error instanceof ORPCError) || error.code !== "CONFLICT") throw error
 							await tx
 								.update(importRows)
@@ -383,7 +417,12 @@ export class ImportService implements OnModuleInit {
 		const problems = await db
 			.select()
 			.from(importRows)
-			.where(and(eq(importRows.batchId, id), inArray(importRows.status, ["invalid", "duplicate"])))
+			.where(
+				and(
+					eq(importRows.batchId, id),
+					inArray(importRows.status, ["invalid", "duplicate", "review"])
+				)
+			)
 			.orderBy(asc(importRows.rowNumber))
 
 		const summary = (item: string, value: string | number | Date | null): ReportLine => ({
@@ -402,6 +441,7 @@ export class ImportService implements OnModuleInit {
 			summary("Valid (not yet written)", batch.validCount),
 			summary("Invalid", batch.invalidCount),
 			summary("Duplicate", batch.duplicateCount),
+			summary("Needs review", batch.reviewCount),
 			summary("Imported", batch.importedCount),
 			summary("Skipped (already imported)", batch.skippedCount),
 			summary("Imported checksum (sha256)", batch.importedChecksum),
@@ -412,6 +452,9 @@ export class ImportService implements OnModuleInit {
 				value: `${row.legacyId ?? "(no legacy_id)"}: ${row.error ?? ""}`,
 			})),
 		]
+
+		// MIG-3: payment counts and amounts per day, in the file and as imported.
+		if (batch.entity === "payments") lines.push(...(await this.paymentReconciliation(id)))
 
 		const file = await this.exportService.exportTable({
 			format: "csv",
@@ -441,9 +484,144 @@ export class ImportService implements OnModuleInit {
 		record: ValidRecord,
 		actorId: string | null
 	): Promise<LegacyImportOutcome> {
-		return record.entity === "locations"
-			? this.locationsService.importLegacy(tx, record.input, actorId)
-			: this.servicesService.importLegacy(tx, record.input, actorId)
+		if (record.entity === "locations") {
+			return this.locationsService.importLegacy(tx, record.input, actorId)
+		}
+		if (record.entity === "services") {
+			return this.servicesService.importLegacy(tx, record.input, actorId)
+		}
+		if (record.entity === "users") {
+			return this.legacyUsersService.importLegacy(tx, record.input, actorId)
+		}
+		if (record.entity === "code_mappings") {
+			return this.legacyCodeMappingsService.importLegacy(tx, record.input, actorId)
+		}
+		if (record.entity === "bookings") {
+			return this.bookingService.importLegacy(tx, record.input, actorId)
+		}
+		return this.paymentService.importLegacy(tx, record.input, actorId)
+	}
+
+	/** MIG-3: the live records legacy code mappings, bookings and payments resolve against. */
+	private async legacyIndex(): Promise<LegacyIndex> {
+		const [serviceRows, locationRows, mappingRows, userRows, bookingRows, paymentRows] =
+			await Promise.all([
+				db
+					.select({ id: services.id, code: services.code, legacyId: services.legacyId })
+					.from(services),
+				db
+					.select({ id: locations.id, code: locations.code, legacyId: locations.legacyId })
+					.from(locations),
+				db
+					.select({
+						kind: legacyCodeMappings.kind,
+						legacyCode: legacyCodeMappings.legacyCode,
+						targetId: legacyCodeMappings.targetId,
+					})
+					.from(legacyCodeMappings),
+				db
+					.select({ id: users.id, legacyId: users.legacyId })
+					.from(users)
+					.where(isNotNull(users.legacyId)),
+				db
+					.select({
+						id: bookings.id,
+						legacyId: bookings.legacyId,
+						referenceNumber: bookings.referenceNumber,
+					})
+					.from(bookings),
+				db
+					.select({ legacyId: payments.legacyId, reference: payments.providerReference })
+					.from(payments)
+					.where(eq(payments.providerCode, LEGACY_PROVIDER_CODE)),
+			])
+
+		// A code mapping wins over a record's own legacy_id.
+		const byLegacyCode = (
+			kind: "service" | "location",
+			rows: { id: number; legacyId: string | null }[]
+		) => {
+			const map = new Map<string, number>()
+			for (const row of rows) if (row.legacyId) map.set(row.legacyId.toUpperCase(), row.id)
+			for (const mapping of mappingRows) {
+				if (mapping.kind === kind) map.set(mapping.legacyCode, mapping.targetId)
+			}
+			return map
+		}
+
+		return {
+			serviceIdByCode: new Map(serviceRows.map(row => [row.code.toUpperCase(), row.id])),
+			locationIdByCode: new Map(locationRows.map(row => [row.code.toUpperCase(), row.id])),
+			mappings: new Map(mappingRows.map(row => [`${row.kind}:${row.legacyCode}`, row.targetId])),
+			serviceIdByLegacyCode: byLegacyCode("service", serviceRows),
+			locationIdByLegacyCode: byLegacyCode("location", locationRows),
+			userIdByLegacyId: new Map(
+				userRows.flatMap(row => (row.legacyId ? [[row.legacyId, row.id] as [string, string]] : []))
+			),
+			bookingIdByLegacyId: new Map(
+				bookingRows.flatMap(row =>
+					row.legacyId ? [[row.legacyId, row.id] as [string, number]] : []
+				)
+			),
+			bookingLegacyIdByReference: new Map(
+				bookingRows.map(row => [row.referenceNumber, row.legacyId] as [string, string | null])
+			),
+			paymentLegacyIds: new Set(paymentRows.flatMap(row => (row.legacyId ? [row.legacyId] : []))),
+			paymentReferences: new Set(
+				paymentRows.flatMap(row => (row.reference ? [row.reference] : []))
+			),
+		}
+	}
+
+	/** MIG-3: per Manila day, the file's payment count and amount against what was imported. */
+	private async paymentReconciliation(batchId: number): Promise<ReportLine[]> {
+		const rows = await db
+			.select({ raw: importRows.raw, legacyId: importRows.legacyId })
+			.from(importRows)
+			.where(eq(importRows.batchId, batchId))
+		const readable = rows.flatMap(row => {
+			const amount = legacyPaymentAmount(row.raw)
+			return amount ? [amount] : []
+		})
+		const legacyIds = rows.flatMap(row => (row.legacyId ? [row.legacyId] : []))
+		const imported =
+			legacyIds.length > 0
+				? await db
+						.select({ amountCentavos: payments.amountCentavos, paidAt: payments.createdAt })
+						.from(payments)
+						.where(inArray(payments.legacyId, legacyIds))
+				: []
+
+		const peso = (centavos: number) => `PHP ${(centavos / 100).toFixed(2)}`
+		const side = (total: { count: number; amountCentavos: number } | null) =>
+			`${total?.count ?? 0} payments, ${peso(total?.amountCentavos ?? 0)}`
+		const days = reconcilePaymentTotals(totalsByManilaDay(readable), totalsByManilaDay(imported))
+		const lines: ReportLine[] = days.map(day => ({
+			section: `Payments ${day.day}`,
+			item: day.equal ? "Equal" : "DIFFERENT",
+			value: `File: ${side(day.source)}. Imported: ${side(day.imported)}.`,
+		}))
+		const sum = (list: { amountCentavos: number }[]) =>
+			list.reduce((total, row) => total + row.amountCentavos, 0)
+		const fileTotal = { count: readable.length, amountCentavos: sum(readable) }
+		const importedTotal = { count: imported.length, amountCentavos: sum(imported) }
+		lines.push({
+			section: "Payments total",
+			item:
+				fileTotal.count === importedTotal.count &&
+				fileTotal.amountCentavos === importedTotal.amountCentavos
+					? "Equal"
+					: "DIFFERENT",
+			value: `File: ${side(fileTotal)}. Imported: ${side(importedTotal)}.`,
+		})
+		if (readable.length < rows.length) {
+			lines.push({
+				section: "Payments total",
+				item: "Unreadable file rows",
+				value: String(rows.length - readable.length),
+			})
+		}
+		return lines
 	}
 
 	private async recount(id: number): Promise<void> {
@@ -459,6 +637,7 @@ export class ImportService implements OnModuleInit {
 				validCount: of("valid"),
 				invalidCount: of("invalid"),
 				duplicateCount: of("duplicate"),
+				reviewCount: of("review"),
 				importedCount: of("imported"),
 				skippedCount: of("skipped"),
 				updatedAt: new Date(),
@@ -494,6 +673,39 @@ export class ImportService implements OnModuleInit {
 			.select({ id: serviceCategories.id, code: serviceCategories.code })
 			.from(serviceCategories)
 		const categories = new Map(categoryRows.map(row => [row.code.toLowerCase(), row.id]))
+
+		if (entity === "code_mappings" || entity === "bookings" || entity === "payments") {
+			return {
+				categories,
+				live: {
+					codes: new Set(),
+					serviceNames: new Set(),
+					legacyIds: new Set(),
+					legacy: await this.legacyIndex(),
+				},
+			}
+		}
+
+		if (entity === "users") {
+			const rows = await db
+				.select({ email: users.email, mobile: users.mobile, legacyId: users.legacyId })
+				.from(users)
+			return {
+				categories,
+				live: {
+					codes: new Set(),
+					serviceNames: new Set(),
+					legacyIds: new Set(rows.flatMap(row => (row.legacyId ? [row.legacyId] : []))),
+					emails: new Set(rows.map(row => row.email.toLowerCase())),
+					mobileKeys: new Set(
+						rows.flatMap(row => {
+							const key = row.mobile ? mobileKeyOf(row.mobile) : null
+							return key ? [key] : []
+						})
+					),
+				},
+			}
+		}
 
 		if (entity === "locations") {
 			const rows = await db

@@ -14,8 +14,6 @@ import { toast } from "sonner"
 
 import type { BookingDetail } from "@repo/contracts"
 
-import { PeResultsDownload } from "@/features/bookings/components/pe-results-download"
-
 import { Badge } from "@/core/components/ui/badge"
 import { Button, buttonVariants } from "@/core/components/ui/button"
 import {
@@ -35,6 +33,7 @@ import {
 	usePayOnsiteMutation,
 } from "@/features/bookings/api/bookings.hooks"
 import { slotDetail } from "@/features/bookings/components/booking-fee-lines"
+import { PeResultsDownload } from "@/features/bookings/components/pe-results-download"
 import { RescheduleItemDialog } from "@/features/bookings/components/reschedule-item-dialog"
 import {
 	cancelReasonLabel,
@@ -85,6 +84,9 @@ export function BookingDetailContent({
 }: BookingDetailContentProps) {
 	const [confirmingCancel, setConfirmingCancel] = useState(false)
 	const busy = paying || choosingOnsite || cancelling
+	// MIG-3: a booking from the old system is read-only history unless it is still an upcoming paid visit.
+	const legacy = booking.source === "legacy"
+	const legacyHistory = legacy && booking.status !== "paid"
 
 	return (
 		<div className="flex flex-col gap-6">
@@ -114,9 +116,7 @@ export function BookingDetailContent({
 							<Badge variant={clientStatusBadgeVariant(booking.clientStatus)}>
 								{booking.clientStatus}
 							</Badge>
-							{booking.status === "refund_requested" ? (
-								<Badge variant="outline">Refund in progress</Badge>
-							) : null}
+							{legacy ? <Badge variant="outline">From the old system</Badge> : null}
 							{booking.status === "refund_requested" ? (
 								<Badge variant="outline">Refund in progress</Badge>
 							) : null}
@@ -133,7 +133,7 @@ export function BookingDetailContent({
 					</div>
 				</CardHeader>
 
-				{booking.clientStatus !== "Cancelled" ? (
+				{booking.clientStatus !== "Cancelled" && !legacyHistory ? (
 					<CardContent className="border-border flex flex-col items-center gap-4 border-t pt-4 sm:flex-row">
 						<div className="rounded-lg bg-white p-3">
 							<QRCodeSVG
@@ -149,6 +149,14 @@ export function BookingDetailContent({
 					</CardContent>
 				) : null}
 
+				{legacyHistory ? (
+					<CardContent className="border-border border-t pt-4">
+						<p className="text-muted-foreground text-sm">
+							This booking is from the old BOQ system and is kept here as history. It can no longer
+							be changed.
+						</p>
+					</CardContent>
+				) : null}
 				{booking.status === "pending_payment" ? (
 					<CardContent className="border-border flex flex-col gap-4 border-t pt-4">
 						{confirmingCancel ? (
@@ -273,7 +281,9 @@ export function BookingDetailContent({
 								<p className="text-muted-foreground text-xs">
 									{slotDetail(item.locationName, item)}
 								</p>
-								{item.serviceName === "Physical Examination" ? <PeResultsDownload itemId={item.id} /> : null}
+								{item.serviceName === "Physical Examination" ? (
+									<PeResultsDownload itemId={item.id} />
+								) : null}
 							</div>
 							<p className="text-sm font-semibold tabular-nums">₱{feeInPesos(item.feeCentavos)}</p>
 						</div>
@@ -339,12 +349,20 @@ export function BookingDetailContent({
 										</dd>
 									</div>
 								) : null}
+								{legacy && booking.payment.providerReference ? (
+									<div>
+										<dt className="text-muted-foreground">Old system receipt</dt>
+										<dd className="mt-0.5 font-mono font-medium">
+											{booking.payment.providerReference}
+										</dd>
+									</div>
+								) : null}
 							</dl>
 
 							{booking.receipt ? (
 								<div className="border-border bg-muted/40 flex flex-col gap-3 rounded-lg border-t p-4 sm:flex-row sm:items-center sm:justify-between">
 									<div className="space-y-1">
-										<p className="text-muted-foreground text-xs font-medium uppercase tracking-wider">
+										<p className="text-muted-foreground text-xs font-medium tracking-wider uppercase">
 											Official e-Receipt
 										</p>
 										<p className="font-mono text-base font-semibold">

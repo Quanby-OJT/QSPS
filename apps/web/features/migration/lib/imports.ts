@@ -5,6 +5,10 @@ type BadgeVariant = "default" | "secondary" | "destructive" | "outline"
 export const ENTITY_LABELS: Record<ImportEntity, string> = {
 	locations: "Locations",
 	services: "Services",
+	users: "Client accounts",
+	code_mappings: "Code mappings",
+	bookings: "Bookings",
+	payments: "Payments",
 }
 
 export const BATCH_STATUS_LABELS: Record<ImportBatchStatus, string> = {
@@ -14,12 +18,20 @@ export const BATCH_STATUS_LABELS: Record<ImportBatchStatus, string> = {
 	failed: "Stopped",
 }
 
-export const ROW_STATUSES = ["valid", "invalid", "duplicate", "imported", "skipped"] as const
+export const ROW_STATUSES = [
+	"valid",
+	"invalid",
+	"duplicate",
+	"review",
+	"imported",
+	"skipped",
+] as const
 
 export const ROW_STATUS_LABELS: Record<ImportRowStatus, string> = {
 	valid: "Valid",
 	invalid: "Invalid",
 	duplicate: "Duplicate",
+	review: "Needs review",
 	imported: "Imported",
 	skipped: "Skipped",
 }
@@ -33,6 +45,7 @@ export function batchStatusVariant(status: ImportBatchStatus): BadgeVariant {
 
 export function rowStatusVariant(status: ImportRowStatus): BadgeVariant {
 	if (status === "invalid" || status === "duplicate") return "destructive"
+	if (status === "review") return "secondary"
 	if (status === "imported") return "default"
 	if (status === "skipped") return "secondary"
 	return "outline"

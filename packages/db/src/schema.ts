@@ -43,6 +43,8 @@ export const users = createTable("users", t => ({
 	 * changed at sign-in.
 	 */
 	passwordChangedAt: t.timestamp("password_changed_at"),
+	/** MIG-2: the client's id in the legacy system; set only by the legacy import. */
+	legacyId: t.text("legacy_id").unique(),
 }))
 
 export const sessions = createTable("sessions", t => ({
@@ -497,6 +499,10 @@ export const bookings = createTable(
 		cancelReason: t.text("cancel_reason").$type<"hold_expired" | "no_show" | "client_cancelled">(),
 		/** BKG-2: when the booking was cancelled; null for any other status. */
 		cancelledAt: t.timestamp("cancelled_at"),
+		/** MIG-3: `legacy` for history imported from the legacy system; read-only unless a future paid booking. */
+		source: t.text("source").notNull().default("qsps").$type<"qsps" | "legacy">(),
+		/** MIG-3: the booking's id in the legacy system; set only by the legacy import. */
+		legacyId: t.text("legacy_id").unique(),
 		/** Who created it: the client, or staff for VIP and walk-in bookings. */
 		createdBy: t
 			.text("created_by")
@@ -746,6 +752,8 @@ export const payments = createTable(
 			.$type<"initiated" | "pending" | "succeeded" | "failed" | "expired" | "refunded">(),
 		/** Set when money arrived for a Booking that can no longer be paid (late payment, D7). */
 		needsReview: t.boolean("needs_review").notNull().default(false),
+		/** MIG-3: the payment's id in the legacy system; set only by the legacy import. */
+		legacyId: t.text("legacy_id").unique(),
 		/** The cashier who took an onsite payment; null for online payments. */
 		collectedBy: t.text("collected_by").references(() => users.id, { onDelete: "restrict" }),
 		/** PAY-4: how an onsite payment was tendered at the cashier; null for online payments. */
@@ -1042,7 +1050,10 @@ export const importBatches = createTable(
 	"import_batches",
 	t => ({
 		id: t.serial("id").primaryKey(),
-		entity: t.text("entity").notNull().$type<"locations" | "services">(),
+		entity: t
+			.text("entity")
+			.notNull()
+			.$type<"locations" | "services" | "users" | "code_mappings" | "bookings" | "payments">(),
 		mode: t.text("mode").notNull().default("dry-run").$type<"dry-run" | "commit">(),
 		status: t
 			.text("status")
@@ -1057,6 +1068,8 @@ export const importBatches = createTable(
 		validCount: t.integer("valid_count").notNull().default(0),
 		invalidCount: t.integer("invalid_count").notNull().default(0),
 		duplicateCount: t.integer("duplicate_count").notNull().default(0),
+		/** MIG-2: rows held for a manual decision (shared or already registered email or mobile). */
+		reviewCount: t.integer("review_count").notNull().default(0),
 		importedCount: t.integer("imported_count").notNull().default(0),
 		skippedCount: t.integer("skipped_count").notNull().default(0),
 		/** sha256 (hex) over the raw rows that were imported or skipped, in row order. */
@@ -1086,7 +1099,7 @@ export const importRows = createTable(
 		status: t
 			.text("status")
 			.notNull()
-			.$type<"valid" | "invalid" | "duplicate" | "imported" | "skipped">(),
+			.$type<"valid" | "invalid" | "duplicate" | "review" | "imported" | "skipped">(),
 		error: t.text("error"),
 		/** Id of the live record written or matched (as text). */
 		targetId: t.text("target_id"),
@@ -1097,6 +1110,27 @@ export const importRows = createTable(
 		uniqueIndex("import_rows_batch_row_idx").on(t.batchId, t.rowNumber),
 		index("import_rows_batch_status_idx").on(t.batchId, t.status),
 	]
+)
+/**
+ * MIG-3: maps a legacy Service or Location code to the QSPS record it means.
+ * Written only by the legacy import (code_mappings files); read when legacy
+ * bookings are validated and written. A code with no mapping falls back to
+ * the record's own legacy_id (MIG-1); anything else is unknown, never guessed.
+ */
+export const legacyCodeMappings = createTable(
+	"legacy_code_mappings",
+	t => ({
+		id: t.serial("id").primaryKey(),
+		kind: t.text("kind").notNull().$type<"service" | "location">(),
+		/** The code as the legacy system wrote it, stored uppercase. */
+		legacyCode: t.text("legacy_code").notNull(),
+		/** services.id or locations.id, by kind. */
+		targetId: t.integer("target_id").notNull(),
+		createdBy: t.text("created_by"),
+		createdAt: t.timestamp("created_at").notNull().defaultNow(),
+		updatedAt: t.timestamp("updated_at").notNull().defaultNow(),
+	}),
+	t => [uniqueIndex("legacy_code_mappings_kind_code_uq").on(t.kind, t.legacyCode)]
 )
 /**
  * MIG-6: one turnover export (TOR X, XVII, XXII.12). The archive is built in

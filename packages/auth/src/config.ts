@@ -33,6 +33,7 @@ import {
 import { CAPTCHA_HEADER, CAPTCHA_PATHS, resolveCaptchaVerifier } from "./captcha.js"
 import { AUTH_CLIENT_ADDRESS_HEADER } from "./client-address.js"
 import { cookieDomainSchema } from "./cookie-domain-schema.js"
+import { unclaimedLegacyEmail } from "./legacy-claim.js"
 import { lockoutKey, lockoutStore } from "./lockout-store.js"
 import { booleanFromEnv } from "./mailer/bool-schema.js"
 import { sendMail } from "./mailer/send-mail.js"
@@ -530,6 +531,12 @@ export function createAuth() {
 			onPasswordReset: async ({ user }) => {
 				// AUTH-3: also stamps password_changed_at and keeps staff password history.
 				await recordPasswordSet(db, user.id)
+				// MIG-2: the reset link reached this address, so the email is now proven.
+				// An imported client whose legacy email was unverified can then sign in.
+				await db
+					.update(users)
+					.set({ emailVerified: true, updatedAt: new Date() })
+					.where(and(eq(users.id, user.id), eq(users.emailVerified, false)))
 			},
 		},
 		/**
@@ -590,7 +597,24 @@ export function createAuth() {
 					const email = (ctx.body as { email?: unknown } | undefined)?.email
 					if (typeof email !== "string") return
 					const secondsLeft = await lockoutStore.lockedFor(lockoutKey(email))
-					if (secondsLeft === null) return
+					if (secondsLeft === null) {
+						// MIG-2: an unclaimed imported client has no password, so this sign-in
+						// fails like any wrong password. The set-password link is sent in the
+						// background, so the answer and its timing are the same for every address.
+						void (async () => {
+							try {
+								const address = await unclaimedLegacyEmail(db, email)
+								if (!address) return
+								await getAuth().api.requestPasswordReset({
+									body: { email: address, redirectTo: `${authEnv.APP_WEB_URL}/reset-password` },
+								})
+							} catch (err) {
+								// eslint-disable-next-line no-console -- logged; the sign-in answer stays generic
+								console.error("[auth] legacy claim link failed:", err)
+							}
+						})()
+						return
+					}
 					const user = await findUserByEmail(db, email)
 					if (user) await emitAuthEvent({ type: "sign_in.locked", userId: user.id })
 					throw accountLockedError(secondsLeft)

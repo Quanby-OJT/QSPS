@@ -1,4 +1,4 @@
-# Legacy import staging format (MIG-1)
+# Legacy import staging format (MIG-1 to MIG-3)
 
 The legacy schema is not available yet (PRD decision B3), so QSPS imports from a
 neutral staging format. MIG-5 maps the real legacy database to the files below.
@@ -22,46 +22,147 @@ Every step needs `migration.imports:manage` and is audited.
 
 ## File rules
 
-* **CSV** (`.csv`, UTF-8, comma-separated, RFC 4180 quoting) with a header row,
+- **CSV** (`.csv`, UTF-8, comma-separated, RFC 4180 quoting) with a header row,
   or **JSON Lines** (`.jsonl` / `.ndjson`, one JSON object per line).
-* Column names are case-insensitive; extra columns are kept in the stored
+- Column names are case-insensitive; extra columns are kept in the stored
   record but ignored.
-* At most 5 MB and 5,000 records per file. Blank lines are skipped.
-* `legacy_id` is the record's id in the legacy system. It must be unique within
+- At most 5 MB and 5,000 records per file. Blank lines are skipped.
+- `legacy_id` is the record's id in the legacy system. It must be unique within
   a file and stable across re-runs.
-* Flags accept `true`/`false`, `1`/`0`, `yes`/`no` (case ignored).
-* A reference that cannot be resolved makes the record invalid. The importer
+- Flags accept `true`/`false`, `1`/`0`, `yes`/`no` (case ignored).
+- A reference that cannot be resolved makes the record invalid. The importer
   never guesses.
 
 ## Locations (`entity = locations`)
 
-| Column | Required | Rule |
-| -- | -- | -- |
-| `legacy_id` | yes | 1 to 100 characters |
-| `code` | yes | 1 to 32 characters; stored uppercase; must not be used by another location |
-| `name` | yes | 1 to 150 characters |
-| `address` | yes | 1 to 500 characters |
-| `region` | yes | 1 to 120 characters |
-| `is_active` | no | flag, default `true` |
+| Column      | Required | Rule                                                                       |
+| ----------- | -------- | -------------------------------------------------------------------------- |
+| `legacy_id` | yes      | 1 to 100 characters                                                        |
+| `code`      | yes      | 1 to 32 characters; stored uppercase; must not be used by another location |
+| `name`      | yes      | 1 to 150 characters                                                        |
+| `address`   | yes      | 1 to 500 characters                                                        |
+| `region`    | yes      | 1 to 120 characters                                                        |
+| `is_active` | no       | flag, default `true`                                                       |
 
 Sample: `samples/locations.sample.csv`.
 
 ## Services (`entity = services`)
 
-| Column | Required | Rule |
-| -- | -- | -- |
-| `legacy_id` | yes | 1 to 100 characters |
-| `category_code` | yes | code of an existing Service Category (case ignored) |
-| `code` | yes | 1 to 32 characters; stored uppercase; must not be used by another service |
-| `name` | yes | 1 to 150 characters; unique within its category |
-| `fee_centavos` | yes | whole number of centavos, 0 or more (PHP 150.00 = `15000`) |
-| `requires_approval` | no | flag, default `false` |
-| `is_active` | no | flag, default `true` |
+| Column              | Required | Rule                                                                      |
+| ------------------- | -------- | ------------------------------------------------------------------------- |
+| `legacy_id`         | yes      | 1 to 100 characters                                                       |
+| `category_code`     | yes      | code of an existing Service Category (case ignored)                       |
+| `code`              | yes      | 1 to 32 characters; stored uppercase; must not be used by another service |
+| `name`              | yes      | 1 to 150 characters; unique within its category                           |
+| `fee_centavos`      | yes      | whole number of centavos, 0 or more (PHP 150.00 = `15000`)                |
+| `requires_approval` | no       | flag, default `false`                                                     |
+| `is_active`         | no       | flag, default `true`                                                      |
 
 Imported services issue no document (`document_type` null); an administrator
 sets it on the Services screen. Sample: `samples/services.sample.jsonl`.
 
-## Later entities
+## Client accounts (`entity = users`)
 
-Users (MIG-2), bookings and payments (MIG-3) and issued documents (MIG-4) add
-their own sections here.
+Legacy **client** accounts only. Staff accounts are not imported: BOQ
+administrators recreate them through User Management (ADM-1).
+
+| Column           | Required               | Rule                                           |
+| ---------------- | ---------------------- | ---------------------------------------------- |
+| `legacy_id`      | yes                    | 1 to 100 characters                            |
+| `name`           | yes                    | 1 to 150 characters                            |
+| `email`          | one of email or mobile | a valid address; stored lowercase              |
+| `email_verified` | no                     | flag, default `false`; kept only with an email |
+| `mobile`         | one of email or mobile | at least 10 digits                             |
+| `birth_date`     | no                     | a past date, `YYYY-MM-DD`                      |
+| `gender`         | no                     | free text, up to 50 characters                 |
+| `nationality`    | no                     | up to 100 characters                           |
+
+- **No password is ever imported.** Any column whose name contains `pass`,
+  `hash`, `salt`, `secret`, `token` or `otp` is dropped before the record is
+  stored, so a legacy password hash never reaches QSPS. An unreadable line of a
+  users file is not stored either.
+- Each account gets the Client role and must set a new password. A client
+  without an email gets the walk-in placeholder (no email) and claims the
+  account at the counter once staff add a real email.
+- **Never merged.** A record whose email or mobile is shared with another
+  record of the file, or already belongs to a QSPS account, is held as
+  **Needs review** with the reason. Correct the legacy data and upload a new
+  file, or leave the record out.
+- **Claiming.** The client opens _Claim my account_ on the sign-in page
+  (`/claim-account`), or simply tries to sign in, and receives the set-password
+  link by email. After setting a password they sign in normally, then complete
+  their profile and accept the Privacy Notice. Announce the claim process to
+  clients before cutover.
+
+Sample: `samples/users.sample.csv` (rows U-1004 and U-1005 share an email and
+are held for review; U-1006 has an impossible date; the `password_hash` column
+is dropped).
+
+## Code mappings (`entity = code_mappings`)
+
+Maps a code the legacy system used to the QSPS Service or Location it means.
+A booking's `service_code` and `location_code` look here first, then at the
+record's own `legacy_id` (from a Locations or Services import).
+
+| Column        | Required | Rule                                                     |
+| ------------- | -------- | -------------------------------------------------------- |
+| `kind`        | yes      | `service` or `location`                                  |
+| `legacy_code` | yes      | the code as the legacy system wrote it; stored uppercase |
+| `qsps_code`   | yes      | the code of an existing QSPS Service or Location         |
+
+The same mapping again is skipped; a code already mapped to something else is
+invalid. Sample: `samples/code-mappings.sample.csv`.
+
+## Bookings (`entity = bookings`)
+
+**One row per booking item.** Rows with the same `booking_legacy_id` form one
+booking and must agree on its reference, client, status and date.
+
+| Column              | Required | Rule                                                                                   |
+| ------------------- | -------- | -------------------------------------------------------------------------------------- |
+| `legacy_id`         | yes      | the item's id in the legacy system; unique in the file                                 |
+| `booking_legacy_id` | yes      | the booking's id in the legacy system                                                  |
+| `reference_number`  | yes      | the original reference, up to 40 characters; unique                                    |
+| `client_legacy_id`  | yes      | `legacy_id` of a client imported first (Client accounts)                               |
+| `status`            | yes      | `completed`, `cancelled`, `refunded`, `forfeited`, `rejected`, or `paid` (future only) |
+| `booked_at`         | yes      | when it was booked                                                                     |
+| `service_code`      | yes      | resolves through the code mappings or a service's `legacy_id`                          |
+| `location_code`     | yes      | resolves the same way                                                                  |
+| `starts_at`         | yes      | the appointment start                                                                  |
+| `ends_at`           | no       | after `starts_at`; default one hour later                                              |
+| `fee_centavos`      | yes      | whole centavos, 0 or more                                                              |
+| `item_status`       | no       | `booked`, `issued`, `rejected` or `no_show`; default from the booking status           |
+
+- Dates and times are `YYYY-MM-DD HH:MM` in Asia/Manila, or ISO 8601 with a zone.
+- Imported bookings are **read-only history**: they cannot be checked in,
+  assessed, paid, rescheduled or cancelled. A **future paid** booking is the
+  exception: it must match an open schedule slot with room (create the slot on
+  Schedules first), takes one place and then works like any booking.
+- A past item goes into the slot at that time, or into a disabled history slot,
+  and never takes a place. No notification is sent.
+
+Sample: `samples/bookings.sample.csv`.
+
+## Payments (`entity = payments`)
+
+Import after the bookings they belong to.
+
+| Column              | Required | Rule                                                     |
+| ------------------- | -------- | -------------------------------------------------------- |
+| `legacy_id`         | yes      | unique                                                   |
+| `booking_legacy_id` | yes      | a booking already imported                               |
+| `reference`         | yes      | the original OR or transaction reference; unique         |
+| `channel`           | yes      | as the legacy system wrote it, e.g. `cash`, `gcash`      |
+| `amount_centavos`   | yes      | whole centavos                                           |
+| `status`            | no       | `succeeded` (default), `refunded`, `failed` or `expired` |
+| `paid_at`           | yes      | when it was paid                                         |
+
+Imported payments get no QSPS e-Receipt; the original reference is the record.
+The reconciliation CSV of a payments batch compares, per Manila day and in
+total, the count and amount in the file with what was imported, and marks each
+line `Equal` or `DIFFERENT`. Sample: `samples/payments.sample.csv`.
+
+## Order of a full import
+
+Locations, Services, Client accounts, Code mappings, Bookings, Payments.
+Issued documents (MIG-4) add their own section here.
