@@ -189,6 +189,12 @@ describe("navItems", () => {
 	})
 
 	it("filters visible items from the shared access helper", () => {
+		expect(
+			getAccessibleNavItems({
+				roles: [],
+				permissions: ["reports.operations:read"],
+			}).map(item => item.label)
+		).toEqual(["Dashboard", "Staff activity"])
 		expect(getAccessibleNavItems(noAccess).map(item => item.label)).toEqual(["Dashboard"])
 
 		expect(
@@ -310,6 +316,7 @@ describe("navItems", () => {
 			"Payment Channels",
 			"Announcements",
 			"Policies",
+			"Staff activity",
 			"Transaction monitor",
 			"Audit log",
 			"Data import",
@@ -329,6 +336,7 @@ describe("navItems", () => {
 		expect(getDashboardRouteTitle("/services")).toBe("Services")
 		expect(getDashboardRouteTitle("/schedules")).toBe("Schedules")
 		expect(getDashboardRouteTitle("/payment-channels")).toBe("Payment Channels")
+		expect(getDashboardRouteTitle("/staff-activity")).toBe("Staff activity")
 		expect(getDashboardRouteTitle("/transaction-monitor")).toBe("Transaction monitor")
 		expect(getDashboardRouteTitle("/audit-log")).toBe("Audit log")
 		expect(getDashboardRouteTitle("/data-import/3")).toBe("Data import")

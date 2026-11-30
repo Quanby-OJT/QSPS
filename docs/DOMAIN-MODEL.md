@@ -257,3 +257,22 @@ Certificates while keeping the parameter results and questionnaires private.
 
 Both Services are seeded inactive with zero fees. BOQ configures the fee,
 activates the Service, and opens appointment slots before it is offered.
+
+
+### RPT-5 staff activity
+
+Staff activity reports use Asia/Manila calendar periods and the timestamp of the
+successful audit action. The report scopes booking items by Location and
+Service Category before computing counts. It attributes check-ins to the
+audit actor, assessments to the recorded staff member, issued documents to
+the issuer, walk-ins to the booking creator, and onsite collections to the
+cashier. Assessment outcomes include recorded approvals and overrides.
+
+Walk-in counts represent bookings. Collection counts represent receipt-backed
+onsite payments. When a payment covers items outside the selected report
+scope, its reported amount is limited to the stored fees of visible items.
+The drill-down exposes only action, time, and booking Reference Number.
+
+The report reads live and verified archived audit entries. Active staff with
+matching assignments can appear with zero activity. Exports use the same
+scoped summary as the screen.
