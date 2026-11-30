@@ -649,6 +649,16 @@ export type {
 	OperationsReportQuery,
 } from "./modules/v1/reports/reports.contract.js"
 
+// RPT-6: dashboard layout components.
+export {
+	DASHBOARD_COMPONENT_IDS,
+	DEFAULT_DASHBOARD_COMPONENTS,
+	DashboardComponentsSchema,
+	type DashboardComponentId,
+	type DashboardWidgetQuery,
+	type DashboardWidgetResponse,
+} from "./modules/v1/reports/reports.contract.js"
+
 // MIG-1: legacy import batches.
 export {
 	CreateImportBatchSchema,

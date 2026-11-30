@@ -1364,6 +1364,26 @@ export const stepResults = createTable(
 	]
 )
 
+export const dashboardLayouts = createTable(
+	"dashboard_layouts",
+	t => ({
+		id: t.serial("id").primaryKey(),
+		userId: t.text("user_id").references(() => users.id, { onDelete: "cascade" }),
+		roleId: t.integer("role_id").references(() => roles.id, { onDelete: "cascade" }),
+		components: t.jsonb("components").$type<string[]>().notNull(),
+		createdAt: t.timestamp("created_at").notNull().defaultNow(),
+		updatedAt: t.timestamp("updated_at").notNull().defaultNow(),
+	}),
+	t => [
+		uniqueIndex("dashboard_layouts_user_id_idx").on(t.userId),
+		uniqueIndex("dashboard_layouts_role_id_idx").on(t.roleId),
+		pgCheck(
+			"dashboard_layouts_exactly_one_owner",
+			sql`(${t.userId} is null) <> (${t.roleId} is null)`
+		),
+	]
+)
+
 // ============================================================================
 // RELATIONS
 // ============================================================================
