@@ -62,10 +62,19 @@ export function useImportBatchesQuery() {
 }
 
 export function useImportBatchQuery(id: number) {
+	const queryClient = useQueryClient()
 	return useQuery({
 		queryKey: importKeys.batch(id),
 		retry: retryUnlessRefused,
-		queryFn: () => apiFetch<ImportBatch>(`/migration/import-batches/${id}`),
+		queryFn: async () => {
+			const before = queryClient.getQueryData<ImportBatch>(importKeys.batch(id))
+			const batch = await apiFetch<ImportBatch>(`/migration/import-batches/${id}`)
+			// MIG-3: rows stop polling when the commit ends, so read them once more for their final status.
+			if (before?.status === "committing" && batch.status !== "committing") {
+				void queryClient.invalidateQueries({ queryKey: [...importKeys.batch(id), "rows"] })
+			}
+			return batch
+		},
 		refetchInterval: query => (query.state.data?.status === "committing" ? LIVE_REFRESH_MS : false),
 	})
 }

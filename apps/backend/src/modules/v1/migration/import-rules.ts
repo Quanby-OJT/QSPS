@@ -53,6 +53,9 @@ export type ValidRecord =
 	| { entity: "locations"; input: LegacyLocationInput }
 	| { entity: "services"; input: LegacyServiceInput }
 	| { entity: "users"; input: LegacyUserInput }
+	| { entity: "code_mappings"; input: LegacyCodeMappingInput }
+	| { entity: "bookings"; input: LegacyBookingItemInput }
+	| { entity: "payments"; input: LegacyPaymentInput }
 
 /** What an owning service's importLegacy did with one record. */
 export interface LegacyImportOutcome {
@@ -72,6 +75,8 @@ export interface LiveIndex {
 	emails?: ReadonlySet<string>
 	/** MIG-2: last ten digits of every account's mobile number. */
 	mobileKeys?: ReadonlySet<string>
+	/** MIG-3: what legacy code mappings, bookings and payments are checked against. */
+	legacy?: LegacyIndex
 }
 
 export interface ClassifiedRow {
@@ -290,8 +295,22 @@ export function validateService(
 export function validateRecord(
 	entity: ImportEntity,
 	raw: RawRecord,
-	categoryIdByCode: ReadonlyMap<string, number>
+	categoryIdByCode: ReadonlyMap<string, number>,
+	live?: LiveIndex,
+	now: Date = new Date()
 ): Check<ValidRecord> {
+	if (entity === "code_mappings") {
+		const mapping = validateCodeMapping(raw, live?.legacy)
+		return mapping.ok ? { ok: true, value: { entity, input: mapping.value } } : mapping
+	}
+	if (entity === "bookings") {
+		const item = validateBookingItem(raw, live?.legacy, now)
+		return item.ok ? { ok: true, value: { entity, input: item.value } } : item
+	}
+	if (entity === "payments") {
+		const payment = validatePayment(raw, live?.legacy)
+		return payment.ok ? { ok: true, value: { entity, input: payment.value } } : payment
+	}
 	if (entity === "users") {
 		const user = validateUser(raw)
 		return user.ok ? { ok: true, value: { entity, input: user.value } } : user
@@ -317,6 +336,8 @@ export function classifyRecords(
 	categoryIdByCode: ReadonlyMap<string, number>
 ): ClassifiedRow[] {
 	if (entity === "users") return classifyUserRecords(records, live)
+	if (entity !== "locations" && entity !== "services")
+		return classifyLegacyRecords(entity, records, live)
 	const seenLegacy = new Map<string, number>()
 	const seenCode = new Map<string, number>()
 	const seenName = new Map<string, number>()
@@ -345,8 +366,8 @@ export function classifyRecords(
 
 		const checked = validateRecord(entity, record.raw, categoryIdByCode)
 		if (!checked.ok) return result("invalid", checked.error)
-		if (checked.value.entity === "users")
-			return result("invalid", "Client accounts are checked separately")
+		if (checked.value.entity !== "locations" && checked.value.entity !== "services")
+			return result("invalid", "This entity is checked separately")
 		const { input } = checked.value
 
 		const codeRow = seenCode.get(input.code)
@@ -526,5 +547,460 @@ export function classifyUserRecords(
 			return review("Mobile number belongs to an existing QSPS account")
 		}
 		return row
+	})
+}
+
+/** MIG-3: payments imported from the legacy system carry this provider code. */
+export const LEGACY_PROVIDER_CODE = "legacy"
+export const LEGACY_BOOKING_STATUSES = [
+	"completed",
+	"cancelled",
+	"refunded",
+	"forfeited",
+	"rejected",
+	"paid",
+] as const
+export const LEGACY_ITEM_STATUSES = ["booked", "issued", "rejected", "no_show"] as const
+export const LEGACY_PAYMENT_STATUSES = ["succeeded", "refunded", "failed", "expired"] as const
+export type LegacyBookingStatus = (typeof LEGACY_BOOKING_STATUSES)[number]
+export type LegacyItemStatus = (typeof LEGACY_ITEM_STATUSES)[number]
+export type LegacyPaymentStatus = (typeof LEGACY_PAYMENT_STATUSES)[number]
+
+/** MIG-3: a legacy Service or Location code and the QSPS record it means. */
+export interface LegacyCodeMappingInput {
+	kind: "service" | "location"
+	/** Stored uppercase. */
+	legacyCode: string
+	targetId: number
+}
+
+/** MIG-3: one item of a legacy Booking; rows of the same booking_legacy_id form one Booking. */
+export interface LegacyBookingItemInput {
+	rowLegacyId: string
+	bookingLegacyId: string
+	referenceNumber: string
+	clientId: string
+	status: LegacyBookingStatus
+	bookedAt: Date
+	serviceId: number
+	locationId: number
+	startsAt: Date
+	endsAt: Date
+	feeCentavos: number
+	itemStatus: LegacyItemStatus
+}
+
+/** MIG-3: one legacy Payment of an imported Booking. */
+export interface LegacyPaymentInput {
+	legacyId: string
+	bookingLegacyId: string
+	reference: string
+	channelCode: string
+	amountCentavos: number
+	status: LegacyPaymentStatus
+	paidAt: Date
+}
+
+/** MIG-3: the live records legacy rows are resolved against. */
+export interface LegacyIndex {
+	serviceIdByCode: ReadonlyMap<string, number>
+	locationIdByCode: ReadonlyMap<string, number>
+	/** `${kind}:${LEGACY_CODE}` to the mapped id. */
+	mappings: ReadonlyMap<string, number>
+	/** Legacy code to id: a code mapping first, then the record's own legacy_id. */
+	serviceIdByLegacyCode: ReadonlyMap<string, number>
+	locationIdByLegacyCode: ReadonlyMap<string, number>
+	userIdByLegacyId: ReadonlyMap<string, string>
+	bookingIdByLegacyId: ReadonlyMap<string, number>
+	/** Every Booking's Reference Number to its legacy_id (null for QSPS bookings). */
+	bookingLegacyIdByReference: ReadonlyMap<string, string | null>
+	paymentLegacyIds: ReadonlySet<string>
+	paymentReferences: ReadonlySet<string>
+}
+
+const MS_PER_HOUR = 3_600_000
+const MANILA_OFFSET_MS = 8 * MS_PER_HOUR
+const LOCAL_DATE_TIME = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(:\d{2})?$/
+const ZONED_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/
+
+/** The Asia/Manila calendar day of an instant. */
+export function manilaDay(date: Date): string {
+	return new Date(date.getTime() + MANILA_OFFSET_MS).toISOString().slice(0, 10)
+}
+
+/** `2025-03-14 09:30` (read as Asia/Manila) or ISO 8601 with a zone; null when not a real date. */
+export function parseLegacyDateTime(value: string): Date | null {
+	const local = LOCAL_DATE_TIME.exec(value)
+	if (local) {
+		const day = local[1] ?? ""
+		const date = new Date(`${day}T${local[2] ?? ""}${local[3] ?? ":00"}+08:00`)
+		return !Number.isNaN(date.getTime()) && manilaDay(date) === day ? date : null
+	}
+	if (!ZONED_DATE_TIME.test(value)) return null
+	const date = new Date(value)
+	return Number.isNaN(date.getTime()) ? null : date
+}
+
+function requiredDateTime(raw: RawRecord, key: string): Check<Date> {
+	const value = textField(raw, key)
+	if (value === "") return { ok: false, error: `${key} is required` }
+	const date = parseLegacyDateTime(value)
+	return date
+		? { ok: true, value: date }
+		: { ok: false, error: `${key} must be a date and time like 2025-03-14 09:30 (Asia/Manila)` }
+}
+
+function wholeCentavos(raw: RawRecord, key: string): Check<number> {
+	const value = textField(raw, key)
+	if (!/^\d+$/.test(value)) {
+		return { ok: false, error: `${key} must be a whole number of centavos, 0 or more` }
+	}
+	const amount = Number(value)
+	return amount > MAX_FEE_CENTAVOS
+		? { ok: false, error: `${key} is too large` }
+		: { ok: true, value: amount }
+}
+
+function oneOf<T extends string>(
+	raw: RawRecord,
+	key: string,
+	allowed: readonly T[],
+	fallback: T | null
+): Check<T> {
+	const value = textField(raw, key).toLowerCase()
+	if (value === "" && fallback !== null) return { ok: true, value: fallback }
+	return (allowed as readonly string[]).includes(value)
+		? { ok: true, value: value as T }
+		: { ok: false, error: `${key} must be one of ${allowed.join(", ")}` }
+}
+
+/** The row key of a code mapping: `${kind}:${LEGACY_CODE}`. */
+export function mappingKeyOf(raw: RawRecord): string | null {
+	const kind = textField(raw, "kind").toLowerCase()
+	const code = textField(raw, "legacy_code").toUpperCase()
+	return kind && code ? `${kind}:${code}` : null
+}
+
+export function validateCodeMapping(
+	raw: RawRecord,
+	legacy: LegacyIndex | undefined
+): Check<LegacyCodeMappingInput> {
+	const kind = textField(raw, "kind").toLowerCase()
+	if (kind !== "service" && kind !== "location") {
+		return { ok: false, error: 'kind must be "service" or "location"' }
+	}
+	const legacyCode = requiredText(raw, "legacy_code", 64)
+	if (!legacyCode.ok) return legacyCode
+	const qspsCode = requiredText(raw, "qsps_code", 32)
+	if (!qspsCode.ok) return qspsCode
+	const targets = kind === "service" ? legacy?.serviceIdByCode : legacy?.locationIdByCode
+	const targetId = targets?.get(qspsCode.value.toUpperCase())
+	if (targetId === undefined) {
+		return { ok: false, error: `Unknown QSPS ${kind} code "${qspsCode.value}"` }
+	}
+	return { ok: true, value: { kind, legacyCode: legacyCode.value.toUpperCase(), targetId } }
+}
+
+export function validateBookingItem(
+	raw: RawRecord,
+	legacy: LegacyIndex | undefined,
+	now: Date
+): Check<LegacyBookingItemInput> {
+	const rowLegacyId = requiredText(raw, "legacy_id", MAX_LEGACY_ID)
+	if (!rowLegacyId.ok) return rowLegacyId
+	const bookingLegacyId = requiredText(raw, "booking_legacy_id", MAX_LEGACY_ID)
+	if (!bookingLegacyId.ok) return bookingLegacyId
+	const referenceNumber = requiredText(raw, "reference_number", 40)
+	if (!referenceNumber.ok) return referenceNumber
+	const clientLegacyId = requiredText(raw, "client_legacy_id", MAX_LEGACY_ID)
+	if (!clientLegacyId.ok) return clientLegacyId
+	const clientId = legacy?.userIdByLegacyId.get(clientLegacyId.value)
+	if (!clientId) {
+		return {
+			ok: false,
+			error: `Unknown client_legacy_id "${clientLegacyId.value}": import the client account first`,
+		}
+	}
+	const status = oneOf(raw, "status", LEGACY_BOOKING_STATUSES, null)
+	if (!status.ok) return status
+	const bookedAt = requiredDateTime(raw, "booked_at")
+	if (!bookedAt.ok) return bookedAt
+	const serviceCode = requiredText(raw, "service_code", 64)
+	if (!serviceCode.ok) return serviceCode
+	const serviceId = legacy?.serviceIdByLegacyCode.get(serviceCode.value.toUpperCase())
+	if (serviceId === undefined) {
+		return {
+			ok: false,
+			error: `Unknown service_code "${serviceCode.value}": add it to the code mappings or import the service first`,
+		}
+	}
+	const locationCode = requiredText(raw, "location_code", 64)
+	if (!locationCode.ok) return locationCode
+	const locationId = legacy?.locationIdByLegacyCode.get(locationCode.value.toUpperCase())
+	if (locationId === undefined) {
+		return {
+			ok: false,
+			error: `Unknown location_code "${locationCode.value}": add it to the code mappings or import the location first`,
+		}
+	}
+	const startsAt = requiredDateTime(raw, "starts_at")
+	if (!startsAt.ok) return startsAt
+	const endsText = textField(raw, "ends_at")
+	const endsAt =
+		endsText === ""
+			? new Date(startsAt.value.getTime() + MS_PER_HOUR)
+			: parseLegacyDateTime(endsText)
+	if (!endsAt || endsAt.getTime() <= startsAt.value.getTime()) {
+		return { ok: false, error: "ends_at must be a date and time after starts_at" }
+	}
+	const fee = wholeCentavos(raw, "fee_centavos")
+	if (!fee.ok) return fee
+	const defaultItemStatus: LegacyItemStatus =
+		status.value === "completed" ? "issued" : status.value === "rejected" ? "rejected" : "booked"
+	const itemStatus = oneOf(raw, "item_status", LEGACY_ITEM_STATUSES, defaultItemStatus)
+	if (!itemStatus.ok) return itemStatus
+	if (status.value === "paid") {
+		if (startsAt.value.getTime() <= now.getTime()) {
+			return {
+				ok: false,
+				error:
+					"A paid booking must be in the future; a past one is completed, cancelled, refunded, forfeited or rejected",
+			}
+		}
+		if (itemStatus.value !== "booked") {
+			return { ok: false, error: "A future paid booking's item_status must be booked" }
+		}
+	}
+	return {
+		ok: true,
+		value: {
+			rowLegacyId: rowLegacyId.value,
+			bookingLegacyId: bookingLegacyId.value,
+			referenceNumber: referenceNumber.value,
+			clientId,
+			status: status.value,
+			bookedAt: bookedAt.value,
+			serviceId,
+			locationId,
+			startsAt: startsAt.value,
+			endsAt,
+			feeCentavos: fee.value,
+			itemStatus: itemStatus.value,
+		},
+	}
+}
+
+export function validatePayment(
+	raw: RawRecord,
+	legacy: LegacyIndex | undefined
+): Check<LegacyPaymentInput> {
+	const legacyId = requiredText(raw, "legacy_id", MAX_LEGACY_ID)
+	if (!legacyId.ok) return legacyId
+	const bookingLegacyId = requiredText(raw, "booking_legacy_id", MAX_LEGACY_ID)
+	if (!bookingLegacyId.ok) return bookingLegacyId
+	if (!legacy?.bookingIdByLegacyId.has(bookingLegacyId.value)) {
+		return {
+			ok: false,
+			error: `Unknown booking_legacy_id "${bookingLegacyId.value}": import its booking first`,
+		}
+	}
+	const reference = requiredText(raw, "reference", 100)
+	if (!reference.ok) return reference
+	const channel = requiredText(raw, "channel", 40)
+	if (!channel.ok) return channel
+	const amount = wholeCentavos(raw, "amount_centavos")
+	if (!amount.ok) return amount
+	const status = oneOf(raw, "status", LEGACY_PAYMENT_STATUSES, "succeeded")
+	if (!status.ok) return status
+	const paidAt = requiredDateTime(raw, "paid_at")
+	if (!paidAt.ok) return paidAt
+	return {
+		ok: true,
+		value: {
+			legacyId: legacyId.value,
+			bookingLegacyId: bookingLegacyId.value,
+			reference: reference.value,
+			channelCode: channel.value.toLowerCase(),
+			amountCentavos: amount.value,
+			status: status.value,
+			paidAt: paidAt.value,
+		},
+	}
+}
+
+/**
+ * MIG-3 dry-run for code mappings, bookings and payments. Unresolved
+ * references are invalid and name what is missing. Rows of one
+ * booking_legacy_id must agree on its reference, client, status and date, and
+ * list each Service once. Reference Numbers and payment references must be
+ * unique, in the file and against QSPS.
+ */
+export function classifyLegacyRecords(
+	entity: Exclude<ImportEntity, "locations" | "services" | "users">,
+	records: readonly ParsedRecord[],
+	live: LiveIndex
+): ClassifiedRow[] {
+	const legacy = live.legacy
+	const now = new Date()
+	const seen = new Map<string, number>()
+	const groups = new Map<
+		string,
+		{ row: number; referenceNumber: string; clientId: string; status: string; bookedAt: number }
+	>()
+	const groupServices = new Map<string, Set<number>>()
+	const referenceOwner = new Map<string, string>()
+
+	return records.map((record, index) => {
+		const rowNumber = index + 1
+		const key = entity === "code_mappings" ? mappingKeyOf(record.raw) : legacyIdOf(record.raw)
+		const result = (
+			status: ClassifiedRow["status"],
+			error: string | null = null
+		): ClassifiedRow => ({
+			rowNumber,
+			legacyId: key,
+			raw: record.raw,
+			status,
+			error,
+		})
+		if (record.parseError) return result("invalid", record.parseError)
+		if (key !== null) {
+			const first = seen.get(key)
+			if (first !== undefined) {
+				return result(
+					"duplicate",
+					entity === "code_mappings"
+						? `Same kind and legacy_code as row ${first}`
+						: `Same legacy_id as row ${first}`
+				)
+			}
+			seen.set(key, rowNumber)
+		}
+
+		const checked = validateRecord(entity, record.raw, new Map(), live, now)
+		if (!checked.ok) return result("invalid", checked.error)
+		const value = checked.value
+
+		if (value.entity === "code_mappings") {
+			const mapped = legacy?.mappings.get(`${value.input.kind}:${value.input.legacyCode}`)
+			if (mapped !== undefined && mapped !== value.input.targetId) {
+				return result(
+					"invalid",
+					`${value.input.legacyCode} is already mapped to another ${value.input.kind}`
+				)
+			}
+			return result("valid")
+		}
+
+		if (value.entity === "bookings") {
+			const input = value.input
+			const group = groups.get(input.bookingLegacyId)
+			if (group) {
+				if (
+					group.referenceNumber !== input.referenceNumber ||
+					group.clientId !== input.clientId ||
+					group.status !== input.status ||
+					group.bookedAt !== input.bookedAt.getTime()
+				) {
+					return result(
+						"invalid",
+						`Row ${group.row} has the same booking_legacy_id with a different reference_number, client, status or booked_at`
+					)
+				}
+			} else {
+				groups.set(input.bookingLegacyId, {
+					row: rowNumber,
+					referenceNumber: input.referenceNumber,
+					clientId: input.clientId,
+					status: input.status,
+					bookedAt: input.bookedAt.getTime(),
+				})
+			}
+			const servicesInBooking = groupServices.get(input.bookingLegacyId) ?? new Set<number>()
+			if (servicesInBooking.has(input.serviceId)) {
+				return result("invalid", "The same service is in this booking twice")
+			}
+			servicesInBooking.add(input.serviceId)
+			groupServices.set(input.bookingLegacyId, servicesInBooking)
+			const owner = referenceOwner.get(input.referenceNumber)
+			if (owner !== undefined && owner !== input.bookingLegacyId) {
+				return result("invalid", `reference_number is also used by booking ${owner} in this file`)
+			}
+			referenceOwner.set(input.referenceNumber, input.bookingLegacyId)
+			const liveOwner = legacy?.bookingLegacyIdByReference.get(input.referenceNumber)
+			if (liveOwner !== undefined && liveOwner !== input.bookingLegacyId) {
+				return result("invalid", "reference_number is already used by another booking in QSPS")
+			}
+			return result("valid")
+		}
+
+		if (value.entity === "payments") {
+			const input = value.input
+			if (legacy?.paymentLegacyIds.has(input.legacyId)) return result("valid")
+			const firstRow = referenceOwner.get(input.reference)
+			if (firstRow !== undefined)
+				return result("invalid", `reference is also used by row ${firstRow}`)
+			referenceOwner.set(input.reference, String(rowNumber))
+			if (legacy?.paymentReferences.has(input.reference)) {
+				return result("invalid", "reference is already used by an imported payment")
+			}
+			return result("valid")
+		}
+		return result("invalid", "Unexpected entity")
+	})
+}
+
+/** A payment row's amount and date as written in the file, for reconciliation; null when unreadable. */
+export function legacyPaymentAmount(
+	raw: RawRecord
+): { amountCentavos: number; paidAt: Date } | null {
+	const amount = wholeCentavos(raw, "amount_centavos")
+	const paidAt = parseLegacyDateTime(textField(raw, "paid_at"))
+	return amount.ok && paidAt ? { amountCentavos: amount.value, paidAt } : null
+}
+
+export interface DayTotal {
+	day: string
+	count: number
+	amountCentavos: number
+}
+
+export function totalsByManilaDay(
+	rows: readonly { amountCentavos: number; paidAt: Date }[]
+): DayTotal[] {
+	const byDay = new Map<string, DayTotal>()
+	for (const row of rows) {
+		const day = manilaDay(row.paidAt)
+		const total = byDay.get(day) ?? { day, count: 0, amountCentavos: 0 }
+		total.count += 1
+		total.amountCentavos += row.amountCentavos
+		byDay.set(day, total)
+	}
+	return [...byDay.values()].sort((a, b) => a.day.localeCompare(b.day))
+}
+
+export interface DayComparison {
+	day: string
+	source: DayTotal | null
+	imported: DayTotal | null
+	equal: boolean
+}
+
+/** MIG-3: payment counts and amounts per Manila day, in the file and as imported. */
+export function reconcilePaymentTotals(
+	source: readonly DayTotal[],
+	imported: readonly DayTotal[]
+): DayComparison[] {
+	const days = [...new Set([...source, ...imported].map(total => total.day))].sort()
+	return days.map(day => {
+		const fromFile = source.find(total => total.day === day) ?? null
+		const fromDb = imported.find(total => total.day === day) ?? null
+		return {
+			day,
+			source: fromFile,
+			imported: fromDb,
+			equal:
+				fromFile?.count === fromDb?.count && fromFile?.amountCentavos === fromDb?.amountCentavos,
+		}
 	})
 }

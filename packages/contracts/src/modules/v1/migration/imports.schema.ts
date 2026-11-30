@@ -5,7 +5,14 @@ const dateField = z
 	.transform(value => (typeof value === "string" ? new Date(value) : value))
 
 /** MIG-1: what a staging file can hold. MIG-2 to MIG-4 add users, bookings and documents. */
-export const IMPORT_ENTITIES = ["locations", "services", "users"] as const
+export const IMPORT_ENTITIES = [
+	"locations",
+	"services",
+	"users",
+	"code_mappings",
+	"bookings",
+	"payments",
+] as const
 export const ImportEntitySchema = z.enum(IMPORT_ENTITIES)
 
 /** Largest staging file accepted, in bytes (5 MB). */

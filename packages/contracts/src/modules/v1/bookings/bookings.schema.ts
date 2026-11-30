@@ -84,9 +84,12 @@ export const BookingItemSchema = z.object({
 
 export const BookingSchema = z.object({
 	id: z.number().int().positive(),
-	referenceNumber: ReferenceNumberSchema,
+	/** QSPS-YYMMDD-XXXXXX, or the original reference of a booking imported from the legacy system (MIG-3). */
+	referenceNumber: z.string().min(1),
 	status: BookingStatusSchema,
 	kind: BookingKindSchema,
+	/** MIG-3: `legacy` for history imported from the legacy system. */
+	source: z.enum(["qsps", "legacy"]).optional(),
 	/** The sum of the items' fees (BKG-3). */
 	totalCentavos: z.number().int().min(0),
 	/** When an unpaid booking stops holding its slot. Null once paid or once onsite payment is chosen. */
@@ -108,9 +111,12 @@ export const BookingSchema = z.object({
  */
 export const BookingSummarySchema = z.object({
 	id: z.number().int().positive(),
-	referenceNumber: ReferenceNumberSchema,
+	/** QSPS-YYMMDD-XXXXXX, or the original reference of a booking imported from the legacy system (MIG-3). */
+	referenceNumber: z.string().min(1),
 	status: BookingStatusSchema,
 	clientStatus: ClientBookingStatusSchema,
+	/** MIG-3: `legacy` for history imported from the legacy system. */
+	source: z.enum(["qsps", "legacy"]).optional(),
 	totalCentavos: z.number().int().min(0),
 	payOnsite: z.boolean(),
 	holdExpiresAt: dateField.nullable(),
@@ -128,6 +134,8 @@ export const BookingPaymentDetailSchema = z.object({
 	amountCentavos: z.number().int().min(0),
 	convenienceFeeCentavos: z.number().int().min(0),
 	providerCode: z.string(),
+	/** MIG-3: the original reference of a legacy payment. */
+	providerReference: z.string().nullable().optional(),
 	channelCode: z.string().nullable(),
 	channelName: z.string().nullable(),
 	status: PaymentStatusSchema,
