@@ -147,6 +147,7 @@ export class BookingService {
 			id: row.id,
 			referenceNumber: row.referenceNumber,
 			status: row.status,
+			source: row.source,
 			clientStatus: toClientBookingStatus(row.status),
 			totalCentavos: row.totalCentavos,
 			payOnsite: row.payOnsite,
@@ -455,6 +456,7 @@ export class BookingService {
 						createdBy: booking.createdBy,
 						status: booking.status,
 						kind: booking.kind,
+						source: booking.source,
 						totalCentavos: booking.totalCentavos,
 						holdExpiresAt: holdExpiresAt.toISOString(),
 						items: items.map(item => ({
@@ -496,6 +498,7 @@ export class BookingService {
 				referenceNumber: booking.referenceNumber,
 				status: booking.status,
 				kind: booking.kind,
+				source: booking.source,
 				totalCentavos: booking.totalCentavos,
 				holdExpiresAt: booking.holdExpiresAt,
 				payOnsite: booking.payOnsite,
@@ -1667,6 +1670,7 @@ export class BookingService {
 				amountCentavos: payments.amountCentavos,
 				convenienceFeeCentavos: payments.convenienceFeeCentavos,
 				providerCode: payments.providerCode,
+				providerReference: payments.providerReference,
 				channelCode: payments.channelCode,
 				channelName: paymentChannels.name,
 				status: payments.status,
@@ -1688,11 +1692,13 @@ export class BookingService {
 			amountCentavos: row.amountCentavos,
 			convenienceFeeCentavos: row.convenienceFeeCentavos,
 			providerCode: row.providerCode,
+			providerReference: row.providerReference,
 			channelCode: row.channelCode,
 			channelName:
 				row.providerCode === "onsite" ? "BOQ cashier" : (row.channelName ?? row.channelCode),
 			status: row.status,
-			paidAt: null,
+			// MIG-3: a legacy payment has no e-Receipt; its own date is when it was paid.
+			paidAt: row.providerCode === "legacy" ? row.createdAt : null,
 			createdAt: row.createdAt,
 		}
 	}
@@ -1808,6 +1814,7 @@ export class BookingService {
 			referenceNumber: booking.referenceNumber,
 			status: booking.status,
 			kind: booking.kind,
+			source: booking.source,
 			totalCentavos: booking.totalCentavos,
 			holdExpiresAt: booking.holdExpiresAt,
 			payOnsite: booking.payOnsite,

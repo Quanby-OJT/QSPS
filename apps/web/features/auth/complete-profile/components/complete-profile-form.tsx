@@ -26,6 +26,8 @@ const FIELDS: Array<{
 	placeholder: string
 	autoComplete: string
 	description?: string
+	/** Longest text the field takes; the schema checks the rest. */
+	maxLength?: number
 }> = [
 	{
 		name: "name",
@@ -40,6 +42,7 @@ const FIELDS: Array<{
 		type: "tel",
 		placeholder: "0917 123 4567",
 		autoComplete: "tel",
+		maxLength: 20,
 		description: "Philippine or international number.",
 	},
 	{ name: "birthDate", label: "Birth date", type: "date", placeholder: "", autoComplete: "bday" },
@@ -76,6 +79,7 @@ export function CompleteProfileForm({ defaultName }: { defaultName: string }) {
 			gender: "",
 		},
 		validators: {
+			onBlur: UpdateClientProfileSchema,
 			onSubmit: UpdateClientProfileSchema,
 		},
 		onSubmit: async ({ value }) => {
@@ -122,7 +126,15 @@ export function CompleteProfileForm({ defaultName }: { defaultName: string }) {
 												type={config.type}
 												value={field.state.value}
 												onBlur={field.handleBlur}
-												onChange={e => field.handleChange(e.target.value)}
+												onChange={e =>
+													field.handleChange(
+														config.name === "mobile"
+															? e.target.value.replace(/[^\d+\-() ]/g, "")
+															: e.target.value
+													)
+												}
+												maxLength={config.maxLength}
+												inputMode={config.name === "mobile" ? "tel" : undefined}
 												aria-invalid={isInvalid}
 												placeholder={config.placeholder}
 												autoComplete={config.autoComplete}

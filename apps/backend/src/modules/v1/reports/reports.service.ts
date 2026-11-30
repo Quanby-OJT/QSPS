@@ -1,19 +1,6 @@
 import { Injectable } from "@nestjs/common"
 import { ORPCError } from "@orpc/server"
-import {
-	and,
-	asc,
-	desc,
-	eq,
-	exists,
-	gte,
-	ilike,
-	inArray,
-	lt,
-	or,
-	sql,
-	type SQL,
-} from "drizzle-orm"
+import { and, asc, desc, eq, exists, gte, ilike, inArray, lt, or, sql, type SQL } from "drizzle-orm"
 import { alias } from "drizzle-orm/pg-core"
 
 import {
@@ -33,8 +20,9 @@ import {
 import { AuditService } from "@/common/audit/audit.service"
 import { db } from "@/common/database/database.client"
 import { ExportService } from "@/common/export/export.service"
-import { ScopeService } from "@/common/scope/scope.service"
 import { inScope, scopeCondition, type ResolvedScope } from "@/common/scope/scope-match"
+import { ScopeService } from "@/common/scope/scope.service"
+import { displayEmail, NO_EMAIL_LABEL } from "@/common/users/placeholder-email"
 
 import { aggregateReport } from "./report-aggregation"
 import { reportPeriodBounds, type ReportPeriod } from "./report-period"
@@ -141,6 +129,7 @@ export class ReportsService {
 				clientEmail: users.email,
 				status: bookings.status,
 				kind: bookings.kind,
+				source: bookings.source,
 				totalCentavos: bookings.totalCentavos,
 				createdAt: bookings.createdAt,
 				updatedAt: bookings.updatedAt,
@@ -226,9 +215,10 @@ export class ReportsService {
 					bookingId: row.bookingId,
 					referenceNumber: row.referenceNumber,
 					clientName: row.clientName,
-					clientEmail: row.clientEmail,
+					clientEmail: displayEmail(row.clientEmail),
 					status: row.status,
 					kind: row.kind,
+					source: row.source,
 					totalCentavos: row.totalCentavos,
 					createdAt: row.createdAt.toISOString(),
 					serviceCount: itemCounts.get(row.bookingId) ?? 0,
@@ -251,6 +241,7 @@ export class ReportsService {
 				clientEmail: users.email,
 				status: bookings.status,
 				kind: bookings.kind,
+				source: bookings.source,
 				totalCentavos: bookings.totalCentavos,
 				createdAt: bookings.createdAt,
 				updatedAt: bookings.updatedAt,
@@ -358,10 +349,7 @@ export class ReportsService {
 		]
 		if (itemTargetIds.length > 0) {
 			targetConditions.push(
-				and(
-					eq(auditLog.targetType, "booking_item"),
-					inArray(auditLog.targetId, itemTargetIds)
-				)!
+				and(eq(auditLog.targetType, "booking_item"), inArray(auditLog.targetId, itemTargetIds))!
 			)
 		}
 		if (paymentIds.length > 0) {
@@ -415,6 +403,7 @@ export class ReportsService {
 				...booking,
 				createdAt: booking.createdAt.toISOString(),
 				updatedAt: booking.updatedAt.toISOString(),
+				clientEmail: displayEmail(booking.clientEmail),
 			},
 			items: visibleItems.map(item => ({
 				id: item.id,
@@ -451,7 +440,11 @@ export class ReportsService {
 		}
 	}
 
-	async exportTransactions(filters: TransactionExportFilters,scope: ResolvedScope,actorId: string) {
+	async exportTransactions(
+		filters: TransactionExportFilters,
+		scope: ResolvedScope,
+		actorId: string
+	) {
 		const conditions = await this.transactionConditions(filters, scope)
 		const rows = await db
 			.select({
@@ -460,6 +453,7 @@ export class ReportsService {
 				clientEmail: users.email,
 				status: bookings.status,
 				kind: bookings.kind,
+				source: bookings.source,
 				totalCentavos: bookings.totalCentavos,
 				createdAt: bookings.createdAt,
 			})
@@ -481,7 +475,10 @@ export class ReportsService {
 				{ key: "totalCentavos", header: "Total (centavos)" },
 				{ key: "createdAt", header: "Created At (UTC)" },
 			],
-			rows,
+			rows: rows.map(row => ({
+				...row,
+				clientEmail: displayEmail(row.clientEmail) ?? NO_EMAIL_LABEL,
+			})),
 		})
 
 		await this.auditService.record({
@@ -536,12 +533,7 @@ export class ReportsService {
 					.select({ id: receipts.id })
 					.from(receipts)
 					.innerJoin(payments, eq(payments.id, receipts.paymentId))
-					.where(
-						and(
-							eq(payments.bookingId, bookings.id),
-							ilike(receipts.receiptNumber, pattern)
-						)
-					)
+					.where(and(eq(payments.bookingId, bookings.id), ilike(receipts.receiptNumber, pattern)))
 			)
 			const match = or(
 				ilike(bookings.referenceNumber, pattern),
@@ -567,19 +559,13 @@ export class ReportsService {
 					.where(
 						and(
 							eq(payments.bookingId, bookings.id),
-							eq(
-								payments.status,
-								filters.status as (typeof payments.$inferSelect)["status"]
-							)
+							eq(payments.status, filters.status as (typeof payments.$inferSelect)["status"])
 						)
 					)
 			)
 
 			const statusMatch = or(
-				eq(
-					bookings.status,
-					filters.status as (typeof bookings.$inferSelect)["status"]
-				),
+				eq(bookings.status, filters.status as (typeof bookings.$inferSelect)["status"]),
 				paymentStatusMatch
 			)
 			if (statusMatch) conditions.push(statusMatch)
@@ -592,10 +578,7 @@ export class ReportsService {
 						.select({ id: payments.id })
 						.from(payments)
 						.where(
-							and(
-								eq(payments.bookingId, bookings.id),
-								eq(payments.channelCode, filters.channel)
-							)
+							and(eq(payments.bookingId, bookings.id), eq(payments.channelCode, filters.channel))
 						)
 				)
 			)
@@ -622,14 +605,10 @@ export class ReportsService {
 					.where(inArray(auditLog.actorId, actorIds))
 
 				const bookingIds = positiveIds(
-					events
-						.filter(row => row.targetType === "booking")
-						.map(row => row.targetId)
+					events.filter(row => row.targetType === "booking").map(row => row.targetId)
 				)
 				const itemIds = positiveIds(
-					events
-						.filter(row => row.targetType === "booking_item")
-						.map(row => row.targetId)
+					events.filter(row => row.targetType === "booking_item").map(row => row.targetId)
 				)
 				const paymentIds = positiveIds(
 					events.filter(row => row.targetType === "payment").map(row => row.targetId)

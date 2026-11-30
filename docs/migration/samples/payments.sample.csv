@@ -1,0 +1,6 @@
+legacy_id,booking_legacy_id,reference,channel,amount_centavos,status,paid_at
+P-5001,B-5001,OR-0001001,cash,150000,succeeded,2024-05-02 10:30
+P-5002,B-5002,OR-0001002,gcash,230000,succeeded,2024-06-01 08:10
+P-5003,B-5004,OR-0001003,cash,150000,succeeded,2026-11-20 10:05
+P-5004,B-5003,OR-0001004,cash,150000,refunded,2024-07-01 11:10
+P-5005,B-9999,OR-0001005,cash,50000,succeeded,2024-08-01 09:00

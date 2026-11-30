@@ -6,6 +6,9 @@ export const ENTITY_LABELS: Record<ImportEntity, string> = {
 	locations: "Locations",
 	services: "Services",
 	users: "Client accounts",
+	code_mappings: "Code mappings",
+	bookings: "Bookings",
+	payments: "Payments",
 }
 
 export const BATCH_STATUS_LABELS: Record<ImportBatchStatus, string> = {

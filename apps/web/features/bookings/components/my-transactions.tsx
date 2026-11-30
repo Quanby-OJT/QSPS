@@ -98,6 +98,9 @@ export function TransactionCard({
 						<Badge variant={clientStatusBadgeVariant(booking.clientStatus)}>
 							{booking.clientStatus}
 						</Badge>
+						{booking.source === "legacy" ? (
+							<Badge variant="outline">From the old system</Badge>
+						) : null}
 						{booking.status === "refund_requested" ? (
 							<Badge variant="outline">Refund in progress</Badge>
 						) : null}

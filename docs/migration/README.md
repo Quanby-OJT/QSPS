@@ -1,4 +1,4 @@
-# Legacy import staging format (MIG-1, MIG-2)
+# Legacy import staging format (MIG-1 to MIG-3)
 
 The legacy schema is not available yet (PRD decision B3), so QSPS imports from a
 neutral staging format. MIG-5 maps the real legacy database to the files below.
@@ -98,7 +98,71 @@ Sample: `samples/users.sample.csv` (rows U-1004 and U-1005 share an email and
 are held for review; U-1006 has an impossible date; the `password_hash` column
 is dropped).
 
-## Later entities
+## Code mappings (`entity = code_mappings`)
 
-Bookings and payments (MIG-3) and issued documents (MIG-4) add their own
-sections here.
+Maps a code the legacy system used to the QSPS Service or Location it means.
+A booking's `service_code` and `location_code` look here first, then at the
+record's own `legacy_id` (from a Locations or Services import).
+
+| Column        | Required | Rule                                                     |
+| ------------- | -------- | -------------------------------------------------------- |
+| `kind`        | yes      | `service` or `location`                                  |
+| `legacy_code` | yes      | the code as the legacy system wrote it; stored uppercase |
+| `qsps_code`   | yes      | the code of an existing QSPS Service or Location         |
+
+The same mapping again is skipped; a code already mapped to something else is
+invalid. Sample: `samples/code-mappings.sample.csv`.
+
+## Bookings (`entity = bookings`)
+
+**One row per booking item.** Rows with the same `booking_legacy_id` form one
+booking and must agree on its reference, client, status and date.
+
+| Column              | Required | Rule                                                                                   |
+| ------------------- | -------- | -------------------------------------------------------------------------------------- |
+| `legacy_id`         | yes      | the item's id in the legacy system; unique in the file                                 |
+| `booking_legacy_id` | yes      | the booking's id in the legacy system                                                  |
+| `reference_number`  | yes      | the original reference, up to 40 characters; unique                                    |
+| `client_legacy_id`  | yes      | `legacy_id` of a client imported first (Client accounts)                               |
+| `status`            | yes      | `completed`, `cancelled`, `refunded`, `forfeited`, `rejected`, or `paid` (future only) |
+| `booked_at`         | yes      | when it was booked                                                                     |
+| `service_code`      | yes      | resolves through the code mappings or a service's `legacy_id`                          |
+| `location_code`     | yes      | resolves the same way                                                                  |
+| `starts_at`         | yes      | the appointment start                                                                  |
+| `ends_at`           | no       | after `starts_at`; default one hour later                                              |
+| `fee_centavos`      | yes      | whole centavos, 0 or more                                                              |
+| `item_status`       | no       | `booked`, `issued`, `rejected` or `no_show`; default from the booking status           |
+
+- Dates and times are `YYYY-MM-DD HH:MM` in Asia/Manila, or ISO 8601 with a zone.
+- Imported bookings are **read-only history**: they cannot be checked in,
+  assessed, paid, rescheduled or cancelled. A **future paid** booking is the
+  exception: it must match an open schedule slot with room (create the slot on
+  Schedules first), takes one place and then works like any booking.
+- A past item goes into the slot at that time, or into a disabled history slot,
+  and never takes a place. No notification is sent.
+
+Sample: `samples/bookings.sample.csv`.
+
+## Payments (`entity = payments`)
+
+Import after the bookings they belong to.
+
+| Column              | Required | Rule                                                     |
+| ------------------- | -------- | -------------------------------------------------------- |
+| `legacy_id`         | yes      | unique                                                   |
+| `booking_legacy_id` | yes      | a booking already imported                               |
+| `reference`         | yes      | the original OR or transaction reference; unique         |
+| `channel`           | yes      | as the legacy system wrote it, e.g. `cash`, `gcash`      |
+| `amount_centavos`   | yes      | whole centavos                                           |
+| `status`            | no       | `succeeded` (default), `refunded`, `failed` or `expired` |
+| `paid_at`           | yes      | when it was paid                                         |
+
+Imported payments get no QSPS e-Receipt; the original reference is the record.
+The reconciliation CSV of a payments batch compares, per Manila day and in
+total, the count and amount in the file with what was imported, and marks each
+line `Equal` or `DIFFERENT`. Sample: `samples/payments.sample.csv`.
+
+## Order of a full import
+
+Locations, Services, Client accounts, Code mappings, Bookings, Payments.
+Issued documents (MIG-4) add their own section here.
