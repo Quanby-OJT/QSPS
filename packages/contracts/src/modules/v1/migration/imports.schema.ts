@@ -5,7 +5,7 @@ const dateField = z
 	.transform(value => (typeof value === "string" ? new Date(value) : value))
 
 /** MIG-1: what a staging file can hold. MIG-2 to MIG-4 add users, bookings and documents. */
-export const IMPORT_ENTITIES = ["locations", "services"] as const
+export const IMPORT_ENTITIES = ["locations", "services", "users"] as const
 export const ImportEntitySchema = z.enum(IMPORT_ENTITIES)
 
 /** Largest staging file accepted, in bytes (5 MB). */
@@ -20,6 +20,7 @@ export const ImportRowStatusSchema = z.enum([
 	"valid",
 	"invalid",
 	"duplicate",
+	"review",
 	"imported",
 	"skipped",
 ])
@@ -37,6 +38,8 @@ export const ImportBatchSchema = z.object({
 	validCount: z.number().int().min(0),
 	invalidCount: z.number().int().min(0),
 	duplicateCount: z.number().int().min(0),
+	/** MIG-2: rows held for a manual decision. */
+	reviewCount: z.number().int().min(0),
 	importedCount: z.number().int().min(0),
 	skippedCount: z.number().int().min(0),
 	/** sha256 (hex) over the imported and skipped rows, in row order; null until committed. */

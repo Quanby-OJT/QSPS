@@ -23,7 +23,17 @@ import { RateLimitBanner } from "@/features/auth/components/rate-limit-banner"
 import { useForgotPasswordMutation } from "../api/forgot-password.hooks"
 import { ForgotPasswordSchema } from "../api/forgot-password.schema"
 
-export function ForgotPasswordForm({ className, ...props }: React.ComponentProps<"div">) {
+interface ForgotPasswordFormProps extends React.ComponentProps<"div"> {
+	/** MIG-2: `claim` is the same request, worded for clients imported from the legacy system. */
+	variant?: "forgot" | "claim"
+}
+
+export function ForgotPasswordForm({
+	className,
+	variant = "forgot",
+	...props
+}: ForgotPasswordFormProps) {
+	const isClaim = variant === "claim"
 	const [isSubmitted, setIsSubmitted] = useState(false)
 	const { mutateAsync: forgotPassword, isPending, isError, error } = useForgotPasswordMutation()
 	const captcha = useCaptcha()
@@ -61,7 +71,9 @@ export function ForgotPasswordForm({ className, ...props }: React.ComponentProps
 						<FieldGroup className="text-center">
 							<h1 className="text-2xl font-bold">Check your email</h1>
 							<p className="text-muted-foreground text-balance">
-								If an account exists for this email, we&apos;ve sent a reset link.
+								{isClaim
+									? "If an account exists for this email, we've sent a link to set your password."
+									: "If an account exists for this email, we've sent a reset link."}
 							</p>
 							<Link
 								replace
@@ -80,9 +92,13 @@ export function ForgotPasswordForm({ className, ...props }: React.ComponentProps
 						>
 							<FieldGroup>
 								<div className="flex flex-col items-center gap-2 text-center">
-									<h1 className="text-2xl font-bold">Forgot password</h1>
+									<h1 className="text-2xl font-bold">
+										{isClaim ? "Claim your account" : "Forgot password"}
+									</h1>
 									<p className="text-muted-foreground text-balance">
-										Enter your email and we&apos;ll send you a reset link
+										{isClaim
+											? "Had an account in the old BOQ system? Enter the email you used there and we'll send you a link to set a new password."
+											: "Enter your email and we'll send you a reset link"}
 									</p>
 								</div>
 
@@ -133,7 +149,9 @@ export function ForgotPasswordForm({ className, ...props }: React.ComponentProps
 											? `Try again in ${secondsLeft}s`
 											: isPending
 												? "Sending..."
-												: "Send reset link"}
+												: isClaim
+													? "Send link"
+													: "Send reset link"}
 									</Button>
 								</Field>
 

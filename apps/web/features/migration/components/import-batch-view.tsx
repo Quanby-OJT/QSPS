@@ -118,6 +118,7 @@ function SummaryCard({ batch }: { batch: ImportBatch }) {
 		["Valid, not yet written", batch.validCount],
 		["Invalid", batch.invalidCount],
 		["Duplicate", batch.duplicateCount],
+		["Needs review", batch.reviewCount],
 		["Imported", batch.importedCount],
 		["Skipped, already imported", batch.skippedCount],
 	]
@@ -139,7 +140,7 @@ function SummaryCard({ batch }: { batch: ImportBatch }) {
 				) : null}
 			</div>
 
-			<dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+			<dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-7">
 				{stats.map(([label, value]) => (
 					<div key={label} className="rounded-lg border p-3">
 						<dt className="text-muted-foreground text-xs">{label}</dt>
@@ -181,6 +182,27 @@ function SummaryCard({ batch }: { batch: ImportBatch }) {
 					<p className="font-medium">The import stopped</p>
 					<p className="text-muted-foreground mt-1">{batch.error}</p>
 				</div>
+			) : null}
+
+			{batch.reviewCount > 0 ? (
+				<div className="border-gold/50 bg-gold/10 mt-4 rounded-lg border p-3 text-sm" role="status">
+					<p className="font-medium">
+						{batch.reviewCount} record{batch.reviewCount === 1 ? " needs" : "s need"} a manual
+						decision
+					</p>
+					<p className="text-muted-foreground mt-1">
+						They share an email or mobile number with another record or with an existing QSPS
+						account, so they are neither imported nor merged. Choose Needs review under Records to
+						see why. Correct the legacy data and upload a new file, or leave them out.
+					</p>
+				</div>
+			) : null}
+
+			{batch.entity === "users" ? (
+				<p className="text-muted-foreground mt-4 text-sm">
+					Imported clients have no password. They claim their account with Claim my account on the
+					sign-in page, or by trying to sign in, and set a new password from the emailed link.
+				</p>
 			) : null}
 
 			<div className="mt-4 flex flex-wrap gap-2">

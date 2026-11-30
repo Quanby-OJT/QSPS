@@ -43,6 +43,8 @@ export const users = createTable("users", t => ({
 	 * changed at sign-in.
 	 */
 	passwordChangedAt: t.timestamp("password_changed_at"),
+	/** MIG-2: the client's id in the legacy system; set only by the legacy import. */
+	legacyId: t.text("legacy_id").unique(),
 }))
 
 export const sessions = createTable("sessions", t => ({
@@ -1042,7 +1044,7 @@ export const importBatches = createTable(
 	"import_batches",
 	t => ({
 		id: t.serial("id").primaryKey(),
-		entity: t.text("entity").notNull().$type<"locations" | "services">(),
+		entity: t.text("entity").notNull().$type<"locations" | "services" | "users">(),
 		mode: t.text("mode").notNull().default("dry-run").$type<"dry-run" | "commit">(),
 		status: t
 			.text("status")
@@ -1057,6 +1059,8 @@ export const importBatches = createTable(
 		validCount: t.integer("valid_count").notNull().default(0),
 		invalidCount: t.integer("invalid_count").notNull().default(0),
 		duplicateCount: t.integer("duplicate_count").notNull().default(0),
+		/** MIG-2: rows held for a manual decision (shared or already registered email or mobile). */
+		reviewCount: t.integer("review_count").notNull().default(0),
 		importedCount: t.integer("imported_count").notNull().default(0),
 		skippedCount: t.integer("skipped_count").notNull().default(0),
 		/** sha256 (hex) over the raw rows that were imported or skipped, in row order. */
@@ -1086,7 +1090,7 @@ export const importRows = createTable(
 		status: t
 			.text("status")
 			.notNull()
-			.$type<"valid" | "invalid" | "duplicate" | "imported" | "skipped">(),
+			.$type<"valid" | "invalid" | "duplicate" | "review" | "imported" | "skipped">(),
 		error: t.text("error"),
 		/** Id of the live record written or matched (as text). */
 		targetId: t.text("target_id"),

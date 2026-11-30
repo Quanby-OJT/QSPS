@@ -30,14 +30,17 @@ import {
 	classifyRecords,
 	fileFormatOf,
 	importedChecksum,
+	mobileKeyOf,
 	parseStagingFile,
 	sha256Hex,
 	validateRecord,
+	withoutSecrets,
 	type DbTx,
 	type LegacyImportOutcome,
 	type LiveIndex,
 	type ValidRecord,
 } from "./import-rules"
+import { LegacyUserReviewError, LegacyUsersService } from "./legacy-users.service"
 
 const AUDIT_DOMAIN_MIGRATION = "migration"
 /** Valid rows written per transaction (Flow F step 3). */
@@ -62,6 +65,7 @@ function toBatch(batch: BatchRow, email: string | null): ImportBatch {
 		validCount: batch.validCount,
 		invalidCount: batch.invalidCount,
 		duplicateCount: batch.duplicateCount,
+		reviewCount: batch.reviewCount,
 		importedCount: batch.importedCount,
 		skippedCount: batch.skippedCount,
 		importedChecksum: batch.importedChecksum,
@@ -87,6 +91,7 @@ export class ImportService implements OnModuleInit {
 		private readonly auditService: AuditService,
 		private readonly locationsService: LocationsService,
 		private readonly servicesService: ServicesService,
+		private readonly legacyUsersService: LegacyUsersService,
 		private readonly exportService: ExportService
 	) {}
 
@@ -198,7 +203,13 @@ export class ImportService implements OnModuleInit {
 		}
 
 		const { live, categories } = await this.liveIndex(entity)
-		const rows = classifyRecords(entity, parsed.records, live, categories)
+		// MIG-2: credential-like columns are dropped before anything is stored; an unreadable client line is not kept.
+		const records = parsed.records.map(record =>
+			record.parseError && entity === "users"
+				? { raw: {}, parseError: record.parseError }
+				: { ...record, raw: withoutSecrets(record.raw) }
+		)
+		const rows = classifyRecords(entity, records, live, categories)
 		const count = (status: string) => rows.filter(row => row.status === status).length
 		const fileName = file.name.slice(0, 255)
 		const sourceChecksum = sha256Hex(bytes)
@@ -218,6 +229,7 @@ export class ImportService implements OnModuleInit {
 					validCount: count("valid"),
 					invalidCount: count("invalid"),
 					duplicateCount: count("duplicate"),
+					reviewCount: count("review"),
 					createdBy: actorId,
 					createdAt: now,
 					updatedAt: now,
@@ -257,6 +269,7 @@ export class ImportService implements OnModuleInit {
 						valid: batch.validCount,
 						invalid: batch.invalidCount,
 						duplicate: batch.duplicateCount,
+						review: batch.reviewCount,
 					},
 				},
 				tx
@@ -350,6 +363,13 @@ export class ImportService implements OnModuleInit {
 								})
 								.where(eq(importRows.id, row.id))
 						} catch (error) {
+							if (error instanceof LegacyUserReviewError) {
+								await tx
+									.update(importRows)
+									.set({ status: "review", error: error.message, updatedAt: now })
+									.where(eq(importRows.id, row.id))
+								continue
+							}
 							if (!(error instanceof ORPCError) || error.code !== "CONFLICT") throw error
 							await tx
 								.update(importRows)
@@ -383,7 +403,12 @@ export class ImportService implements OnModuleInit {
 		const problems = await db
 			.select()
 			.from(importRows)
-			.where(and(eq(importRows.batchId, id), inArray(importRows.status, ["invalid", "duplicate"])))
+			.where(
+				and(
+					eq(importRows.batchId, id),
+					inArray(importRows.status, ["invalid", "duplicate", "review"])
+				)
+			)
 			.orderBy(asc(importRows.rowNumber))
 
 		const summary = (item: string, value: string | number | Date | null): ReportLine => ({
@@ -402,6 +427,7 @@ export class ImportService implements OnModuleInit {
 			summary("Valid (not yet written)", batch.validCount),
 			summary("Invalid", batch.invalidCount),
 			summary("Duplicate", batch.duplicateCount),
+			summary("Needs review", batch.reviewCount),
 			summary("Imported", batch.importedCount),
 			summary("Skipped (already imported)", batch.skippedCount),
 			summary("Imported checksum (sha256)", batch.importedChecksum),
@@ -441,9 +467,13 @@ export class ImportService implements OnModuleInit {
 		record: ValidRecord,
 		actorId: string | null
 	): Promise<LegacyImportOutcome> {
-		return record.entity === "locations"
-			? this.locationsService.importLegacy(tx, record.input, actorId)
-			: this.servicesService.importLegacy(tx, record.input, actorId)
+		if (record.entity === "locations") {
+			return this.locationsService.importLegacy(tx, record.input, actorId)
+		}
+		if (record.entity === "services") {
+			return this.servicesService.importLegacy(tx, record.input, actorId)
+		}
+		return this.legacyUsersService.importLegacy(tx, record.input, actorId)
 	}
 
 	private async recount(id: number): Promise<void> {
@@ -459,6 +489,7 @@ export class ImportService implements OnModuleInit {
 				validCount: of("valid"),
 				invalidCount: of("invalid"),
 				duplicateCount: of("duplicate"),
+				reviewCount: of("review"),
 				importedCount: of("imported"),
 				skippedCount: of("skipped"),
 				updatedAt: new Date(),
@@ -494,6 +525,27 @@ export class ImportService implements OnModuleInit {
 			.select({ id: serviceCategories.id, code: serviceCategories.code })
 			.from(serviceCategories)
 		const categories = new Map(categoryRows.map(row => [row.code.toLowerCase(), row.id]))
+
+		if (entity === "users") {
+			const rows = await db
+				.select({ email: users.email, mobile: users.mobile, legacyId: users.legacyId })
+				.from(users)
+			return {
+				categories,
+				live: {
+					codes: new Set(),
+					serviceNames: new Set(),
+					legacyIds: new Set(rows.flatMap(row => (row.legacyId ? [row.legacyId] : []))),
+					emails: new Set(rows.map(row => row.email.toLowerCase())),
+					mobileKeys: new Set(
+						rows.flatMap(row => {
+							const key = row.mobile ? mobileKeyOf(row.mobile) : null
+							return key ? [key] : []
+						})
+					),
+				},
+			}
+		}
 
 		if (entity === "locations") {
 			const rows = await db
