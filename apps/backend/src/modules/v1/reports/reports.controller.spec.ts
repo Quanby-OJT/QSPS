@@ -21,8 +21,14 @@ jest.mock("@/config/api-versions.config", () => ({
 			listTransactions: {},
 			transactionDetail: {},
 			exportTransactions: {},
+			exportOperations: {},
+			operations: {},
 		},
 	},
+}))
+
+jest.mock("./operations-reports.service", () => ({
+	OperationsReportsService: jest.fn(),
 }))
 
 jest.mock("@/common/scope/scope.service", () => ({
@@ -34,6 +40,14 @@ jest.mock("./reports.service", () => ({
 }))
 
 describe("ReportsController permissions", () => {
+	it.each(["operations", "exportOperations"] as const)(
+		"requires reports.operations:read for %s",
+		method => {
+			expect(
+				Reflect.getMetadata(REQUIRED_PERMISSIONS_KEY, ReportsController.prototype[method])
+			).toEqual(["reports.operations:read"])
+		}
+	)
 	it("requires reports.dashboard:read for the dashboard", () => {
 		expect(
 			Reflect.getMetadata(REQUIRED_PERMISSIONS_KEY, ReportsController.prototype.dashboard)
@@ -42,28 +56,19 @@ describe("ReportsController permissions", () => {
 
 	it("requires reports.transactions:read for the transaction list", () => {
 		expect(
-			Reflect.getMetadata(
-				REQUIRED_PERMISSIONS_KEY,
-				ReportsController.prototype.listTransactions
-			)
+			Reflect.getMetadata(REQUIRED_PERMISSIONS_KEY, ReportsController.prototype.listTransactions)
 		).toEqual(["reports.transactions:read"])
 	})
 
 	it("requires reports.transactions:read and bookings.all:read for transaction detail", () => {
 		expect(
-			Reflect.getMetadata(
-				REQUIRED_PERMISSIONS_KEY,
-				ReportsController.prototype.transactionDetail
-			)
+			Reflect.getMetadata(REQUIRED_PERMISSIONS_KEY, ReportsController.prototype.transactionDetail)
 		).toEqual(["reports.transactions:read", "bookings.all:read"])
 	})
 
 	it("requires reports.transactions:read for transaction export", () => {
 		expect(
-			Reflect.getMetadata(
-				REQUIRED_PERMISSIONS_KEY,
-				ReportsController.prototype.exportTransactions
-			)
+			Reflect.getMetadata(REQUIRED_PERMISSIONS_KEY, ReportsController.prototype.exportTransactions)
 		).toEqual(["reports.transactions:read"])
 	})
 })
