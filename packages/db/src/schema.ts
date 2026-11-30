@@ -1098,6 +1098,38 @@ export const importRows = createTable(
 		index("import_rows_batch_status_idx").on(t.batchId, t.status),
 	]
 )
+/**
+ * MIG-6: one turnover export (TOR X, XVII, XXII.12). The archive is built in
+ * the background, encrypted with BOQ's key and kept in private storage until
+ * expires_at; only the requester may download it.
+ */
+export const turnoverExports = createTable(
+	"turnover_exports",
+	t => ({
+		id: t.serial("id").primaryKey(),
+		status: t
+			.text("status")
+			.notNull()
+			.default("queued")
+			.$type<"queued" | "running" | "ready" | "failed" | "expired">(),
+		requestedBy: t.text("requested_by").notNull(),
+		/** FileStorage key of the encrypted archive; null until ready. Never overwritten. */
+		storageKey: t.text("storage_key").unique(),
+		sizeBytes: t.integer("size_bytes"),
+		/** sha256 (hex) of the stored encrypted file. */
+		checksum: t.text("checksum"),
+		/** The archive's file list and row counts per table. */
+		manifest: t.jsonb("manifest").$type<Record<string, unknown>>(),
+		error: t.text("error"),
+		expiresAt: t.timestamp("expires_at"),
+		downloadCount: t.integer("download_count").notNull().default(0),
+		lastDownloadedAt: t.timestamp("last_downloaded_at"),
+		createdAt: t.timestamp("created_at").notNull().defaultNow(),
+		updatedAt: t.timestamp("updated_at").notNull().defaultNow(),
+		completedAt: t.timestamp("completed_at"),
+	}),
+	t => [index("turnover_exports_status_idx").on(t.status, t.expiresAt)]
+)
 // NTF-2: persist send limits across instances; the key is a keyed digest.
 export const smsCodeLimits = createTable("sms_code_limits", t => ({
 	key: t.text("key").primaryKey(),

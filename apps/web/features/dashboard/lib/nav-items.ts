@@ -171,6 +171,14 @@ export const navItems: readonly DashboardNavItem[] = [
 		section: "Administration",
 		requiredPermission: "migration.imports:manage",
 	},
+	{
+		// MIG-6: turnover exports.
+		label: "Turnover export",
+		href: "/turnover",
+		icon: File01Icon,
+		section: "Administration",
+		requiredPermission: "migration.exports:create",
+	},
 ]
 
 export const dashboardRouteTitles: readonly Pick<DashboardNavItem, "href" | "label">[] = [
