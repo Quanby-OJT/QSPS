@@ -1,6 +1,8 @@
 import { oc } from "@orpc/contract"
 import { z } from "zod"
 
+import { SalesReportQuerySchema, SalesReportSchema } from "./sales-report.schema.js"
+
 const ReportPeriodSchema = z.enum(["day", "week", "month", "year"])
 
 const ReportDateSchema = z.string().refine(value => {
@@ -265,6 +267,10 @@ export type OperationsReportExport = z.output<typeof OperationsReportExportSchem
 export type OperationsReport = z.output<typeof OperationsReportSchema>
 
 export const reportsContract = {
+	sales: oc
+		.route({ method: "GET", path: "/reports/sales", tags: ["Reports"] })
+		.input(SalesReportQuerySchema)
+		.output(SalesReportSchema),
 	staffActivity: oc
 		.route({
 			method: "GET",

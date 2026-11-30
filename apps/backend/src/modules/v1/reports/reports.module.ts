@@ -6,12 +6,21 @@ import { ScopeModule } from "@/common/scope/scope.module"
 import { OperationsReportsService } from "./operations-reports.service"
 import { ReportsController } from "./reports.controller"
 import { ReportsService } from "./reports.service"
+import { SalesReportExportService } from "./sales-report-export.service"
+import { SalesReportController } from "./sales-report.controller"
+import { SalesReportService } from "./sales-report.service"
 import { StaffActivityController } from "./staff-activity.controller"
 import { StaffActivityService } from "./staff-activity.service"
 
 @Module({
 	imports: [ScopeModule, ExportModule],
-	controllers: [ReportsController, StaffActivityController],
-	providers: [ReportsService, OperationsReportsService, StaffActivityService],
+	controllers: [ReportsController, StaffActivityController, SalesReportController],
+	providers: [
+		ReportsService,
+		OperationsReportsService,
+		StaffActivityService,
+		SalesReportService,
+		SalesReportExportService,
+	],
 })
 export class ReportsModule {}

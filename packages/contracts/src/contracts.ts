@@ -642,6 +642,17 @@ export {
 	type UpdateBookingItemFormInput,
 } from "./modules/v1/bookings/bookings.schema.js"
 
+export {
+	SalesReportExportSchema,
+	SalesReportQuerySchema,
+	type SalesReport,
+	type SalesReportExport,
+	type SalesReportFilters,
+	type SalesReportQuery,
+	type SalesReportRow,
+	type SalesReportTotals,
+} from "./modules/v1/reports/sales-report.schema.js"
+
 // RPT-3: operations reports.
 export type {
 	OperationsReport,
