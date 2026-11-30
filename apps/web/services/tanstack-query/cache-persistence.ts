@@ -85,7 +85,9 @@ export function persistedCacheKeyFor(identity: string): string {
  * off disk. `shouldDehydrateMutation` keeps paused mutations.
  */
 export const persistedQueryCacheOptions = {
-	shouldDehydrateQuery: shouldPersistQuery,
+	// Only settled data can be saved: a pending query's promise does not survive JSON, and a refused query must not be replayed.
+	shouldDehydrateQuery: (query: Parameters<typeof shouldPersistQuery>[0]) =>
+		query.state.status === "success" && shouldPersistQuery(query),
 	shouldDehydrateMutation,
 	serializeData: serializeQueryData,
 	buster: PERSISTED_CACHE_BUSTER,
