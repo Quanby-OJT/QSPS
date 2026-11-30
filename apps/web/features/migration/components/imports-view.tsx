@@ -127,7 +127,7 @@ function UploadCard() {
 		try {
 			const batch = await create.mutateAsync({ entity, file })
 			toast.success(
-				`Batch #${batch.id} checked: ${batch.validCount} valid, ${batch.invalidCount} invalid, ${batch.duplicateCount} duplicate`
+				`Batch #${batch.id} checked: ${batch.validCount} valid, ${batch.invalidCount} invalid, ${batch.duplicateCount} duplicate, ${batch.reviewCount} need review`
 			)
 			router.push(`/data-import/${batch.id}`)
 		} catch (caught) {
@@ -207,7 +207,7 @@ function BatchesTable({ batches }: { batches: ImportBatch[] }) {
 						<th className="py-2 pr-3 font-medium">File</th>
 						<th className="py-2 pr-3 font-medium">Status</th>
 						<th className="py-2 pr-3 font-medium">Records</th>
-						<th className="py-2 pr-3 font-medium">Valid / invalid / duplicate</th>
+						<th className="py-2 pr-3 font-medium">Valid / invalid / duplicate / review</th>
 						<th className="py-2 pr-3 font-medium">Imported / skipped</th>
 						<th className="py-2 font-medium">Uploaded</th>
 					</tr>
@@ -234,7 +234,8 @@ function BatchesTable({ batches }: { batches: ImportBatch[] }) {
 							</td>
 							<td className="py-2 pr-3">{batch.sourceCount}</td>
 							<td className="py-2 pr-3">
-								{batch.validCount} / {batch.invalidCount} / {batch.duplicateCount}
+								{batch.validCount} / {batch.invalidCount} / {batch.duplicateCount} /{" "}
+								{batch.reviewCount}
 							</td>
 							<td className="py-2 pr-3">
 								{batch.importedCount} / {batch.skippedCount}

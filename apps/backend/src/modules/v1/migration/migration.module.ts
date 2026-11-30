@@ -8,6 +8,7 @@ import { ServicesModule } from "@/modules/v1/services/services.module"
 import { ImportReportController } from "./import-report.controller"
 import { ImportService } from "./import.service"
 import { ImportsController } from "./imports.controller"
+import { LegacyUsersService } from "./legacy-users.service"
 import { TurnoverController, TurnoverDownloadController } from "./turnover.controller"
 import { TurnoverService } from "./turnover.service"
 
@@ -20,6 +21,6 @@ import { TurnoverService } from "./turnover.service"
 		TurnoverController,
 		TurnoverDownloadController,
 	],
-	providers: [ImportService, TurnoverService],
+	providers: [ImportService, LegacyUsersService, TurnoverService],
 })
 export class MigrationModule {}

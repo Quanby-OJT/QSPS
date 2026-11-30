@@ -17,8 +17,8 @@ import { Input } from "@/core/components/ui/input"
 import { useRateLimitCountdown } from "@/core/hooks/use-rate-limit-countdown"
 import { parseRateLimitError } from "@/core/lib/rate-limit-utils"
 import { cn } from "@/core/lib/utils"
-import { PasswordInput } from "@/features/auth/components/password-input"
 import { useCaptcha } from "@/features/auth/captcha/captcha"
+import { PasswordInput } from "@/features/auth/components/password-input"
 import { RateLimitBanner } from "@/features/auth/components/rate-limit-banner"
 import { ResendVerificationForm } from "@/features/auth/verify-email/components/resend-verification-form"
 
@@ -211,6 +211,18 @@ export function LoginForm({ className, variant = "public", ...props }: LoginForm
 										href="/register"
 									>
 										Create an account
+									</Link>
+								</FieldDescription>
+							)}
+							{isStaff ? null : (
+								<FieldDescription className="text-center">
+									Had an account in the old BOQ system?{" "}
+									<Link
+										className={cn(buttonVariants({ variant: "link" }), "h-auto px-0 font-semibold")}
+										replace
+										href="/claim-account"
+									>
+										Claim it
 									</Link>
 								</FieldDescription>
 							)}

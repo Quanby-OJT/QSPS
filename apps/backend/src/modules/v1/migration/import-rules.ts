@@ -35,9 +35,24 @@ export interface LegacyServiceInput {
 	isActive: boolean
 }
 
+/** MIG-2: one legacy client account. No password is ever read from the legacy record. */
+export interface LegacyUserInput {
+	legacyId: string
+	name: string
+	/** Lowercased; null when the client has only a mobile number. */
+	email: string | null
+	/** The legacy system marked the email verified (only kept with an email). */
+	emailVerified: boolean
+	mobile: string | null
+	birthDate: string | null
+	gender: string | null
+	nationality: string | null
+}
+
 export type ValidRecord =
 	| { entity: "locations"; input: LegacyLocationInput }
 	| { entity: "services"; input: LegacyServiceInput }
+	| { entity: "users"; input: LegacyUserInput }
 
 /** What an owning service's importLegacy did with one record. */
 export interface LegacyImportOutcome {
@@ -53,13 +68,17 @@ export interface LiveIndex {
 	codes: ReadonlySet<string>
 	/** `${serviceCategoryId}:${name}` of every live service. */
 	serviceNames: ReadonlySet<string>
+	/** MIG-2: lowercased emails of every account. */
+	emails?: ReadonlySet<string>
+	/** MIG-2: last ten digits of every account's mobile number. */
+	mobileKeys?: ReadonlySet<string>
 }
 
 export interface ClassifiedRow {
 	rowNumber: number
 	legacyId: string | null
 	raw: RawRecord
-	status: "valid" | "invalid" | "duplicate"
+	status: "valid" | "invalid" | "duplicate" | "review"
 	error: string | null
 }
 
@@ -273,6 +292,10 @@ export function validateRecord(
 	raw: RawRecord,
 	categoryIdByCode: ReadonlyMap<string, number>
 ): Check<ValidRecord> {
+	if (entity === "users") {
+		const user = validateUser(raw)
+		return user.ok ? { ok: true, value: { entity, input: user.value } } : user
+	}
 	if (entity === "locations") {
 		const checked = validateLocation(raw)
 		return checked.ok ? { ok: true, value: { entity, input: checked.value } } : checked
@@ -293,6 +316,7 @@ export function classifyRecords(
 	live: LiveIndex,
 	categoryIdByCode: ReadonlyMap<string, number>
 ): ClassifiedRow[] {
+	if (entity === "users") return classifyUserRecords(records, live)
 	const seenLegacy = new Map<string, number>()
 	const seenCode = new Map<string, number>()
 	const seenName = new Map<string, number>()
@@ -321,6 +345,8 @@ export function classifyRecords(
 
 		const checked = validateRecord(entity, record.raw, categoryIdByCode)
 		if (!checked.ok) return result("invalid", checked.error)
+		if (checked.value.entity === "users")
+			return result("invalid", "Client accounts are checked separately")
 		const { input } = checked.value
 
 		const codeRow = seenCode.get(input.code)
@@ -357,4 +383,148 @@ export function classifyRecords(
 /** sha256 over the imported and skipped records, one JSON line each, in row order. */
 export function importedChecksum(raws: readonly RawRecord[]): string {
 	return sha256Hex(raws.map(raw => JSON.stringify(raw)).join("\n"))
+}
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
+/** Column names that look like credentials. Never kept from a legacy record (MIG-2). */
+const SECRET_COLUMN = /pass|hash|salt|secret|token|otp/i
+
+/** The record without any credential-like column, so no legacy password hash is ever stored. */
+export function withoutSecrets(raw: RawRecord): RawRecord {
+	return Object.fromEntries(Object.entries(raw).filter(([key]) => !SECRET_COLUMN.test(key)))
+}
+
+/** The last ten digits of a mobile number, so 0917..., 917... and +63917... match. Null when too short. */
+export function mobileKeyOf(mobile: string): string | null {
+	const digits = mobile.replace(/\D/g, "")
+	return digits.length >= 10 ? digits.slice(-10) : null
+}
+
+function optionalText(raw: RawRecord, key: string, max: number): Check<string | null> {
+	const value = textField(raw, key)
+	if (value === "") return { ok: true, value: null }
+	if (value.length > max) return { ok: false, error: `${key} must be ${max} characters or fewer` }
+	return { ok: true, value }
+}
+
+function isPastCalendarDate(value: string): boolean {
+	if (!DATE_PATTERN.test(value)) return false
+	const date = new Date(`${value}T00:00:00Z`)
+	return (
+		!Number.isNaN(date.getTime()) &&
+		date.toISOString().slice(0, 10) === value &&
+		date.getTime() <= Date.now()
+	)
+}
+
+/** MIG-2: one legacy client. Needs an email or a mobile number; any password column is ignored. */
+export function validateUser(raw: RawRecord): Check<LegacyUserInput> {
+	const legacyId = requiredText(raw, "legacy_id", MAX_LEGACY_ID)
+	if (!legacyId.ok) return legacyId
+	const name = requiredText(raw, "name", 150)
+	if (!name.ok) return name
+	const email = optionalText(raw, "email", 254)
+	if (!email.ok) return email
+	const address = email.value === null ? null : email.value.toLowerCase()
+	if (address !== null && (!EMAIL_PATTERN.test(address) || address.endsWith(".invalid"))) {
+		return { ok: false, error: "email is not a valid address" }
+	}
+	const emailVerified = flagField(raw, "email_verified", false)
+	if (emailVerified === null) return { ok: false, error: "email_verified must be true or false" }
+	const mobile = optionalText(raw, "mobile", 20)
+	if (!mobile.ok) return mobile
+	if (mobile.value !== null && mobileKeyOf(mobile.value) === null) {
+		return { ok: false, error: "mobile must have at least 10 digits" }
+	}
+	if (address === null && mobile.value === null) {
+		return { ok: false, error: "A client needs an email or a mobile number" }
+	}
+	const birthDate = optionalText(raw, "birth_date", 32)
+	if (!birthDate.ok) return birthDate
+	if (birthDate.value !== null && !isPastCalendarDate(birthDate.value)) {
+		return { ok: false, error: "birth_date must be a past date in YYYY-MM-DD form" }
+	}
+	const gender = optionalText(raw, "gender", 50)
+	if (!gender.ok) return gender
+	const nationality = optionalText(raw, "nationality", 100)
+	if (!nationality.ok) return nationality
+	return {
+		ok: true,
+		value: {
+			legacyId: legacyId.value,
+			name: name.value,
+			email: address,
+			emailVerified: address !== null && emailVerified,
+			mobile: mobile.value,
+			birthDate: birthDate.value,
+			gender: gender.value,
+			nationality: nationality.value,
+		},
+	}
+}
+
+/**
+ * MIG-2 dry-run for client accounts. Rows are never merged: every row that
+ * shares an email or mobile number with another row, and every row whose
+ * email or mobile already belongs to a QSPS account, is held as `review` for
+ * a manual decision. A legacy_id already imported stays valid: commit skips it.
+ */
+export function classifyUserRecords(
+	records: readonly ParsedRecord[],
+	live: LiveIndex
+): ClassifiedRow[] {
+	const seenLegacy = new Map<string, number>()
+	const drafts = records.map((record, index) => {
+		const rowNumber = index + 1
+		const legacyId = legacyIdOf(record.raw)
+		const row = (status: ClassifiedRow["status"], error: string | null = null): ClassifiedRow => ({
+			rowNumber,
+			legacyId,
+			raw: record.raw,
+			status,
+			error,
+		})
+		if (record.parseError) return { row: row("invalid", record.parseError), input: null }
+		if (legacyId !== null) {
+			const earlier = seenLegacy.get(legacyId)
+			if (earlier !== undefined) {
+				return { row: row("duplicate", `Same legacy_id as row ${earlier}`), input: null }
+			}
+			seenLegacy.set(legacyId, rowNumber)
+		}
+		const checked = validateUser(record.raw)
+		if (!checked.ok) return { row: row("invalid", checked.error), input: null }
+		return { row: row("valid"), input: checked.value }
+	})
+
+	const byEmail = new Map<string, number[]>()
+	const byMobile = new Map<string, number[]>()
+	const add = (map: Map<string, number[]>, key: string, rowNumber: number) => {
+		map.set(key, [...(map.get(key) ?? []), rowNumber])
+	}
+	for (const { row, input } of drafts) {
+		if (!input || live.legacyIds.has(input.legacyId)) continue
+		if (input.email) add(byEmail, input.email, row.rowNumber)
+		const key = input.mobile ? mobileKeyOf(input.mobile) : null
+		if (key) add(byMobile, key, row.rowNumber)
+	}
+
+	return drafts.map(({ row, input }) => {
+		if (!input || live.legacyIds.has(input.legacyId)) return row
+		const review = (error: string): ClassifiedRow => ({ ...row, status: "review", error })
+		const others = (rows: number[] | undefined) => (rows ?? []).filter(n => n !== row.rowNumber)
+		const key = input.mobile ? mobileKeyOf(input.mobile) : null
+		const sameEmail = input.email ? others(byEmail.get(input.email)) : []
+		if (sameEmail.length > 0) return review(`Same email as row ${sameEmail.join(", ")}`)
+		const sameMobile = key ? others(byMobile.get(key)) : []
+		if (sameMobile.length > 0) return review(`Same mobile number as row ${sameMobile.join(", ")}`)
+		if (input.email && live.emails?.has(input.email)) {
+			return review("Email belongs to an existing QSPS account")
+		}
+		if (key && live.mobileKeys?.has(key)) {
+			return review("Mobile number belongs to an existing QSPS account")
+		}
+		return row
+	})
 }
