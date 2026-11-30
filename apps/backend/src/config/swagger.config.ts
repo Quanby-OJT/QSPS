@@ -17,7 +17,7 @@ const logger = new Logger("SwaggerConfig")
  * This ensures paths, summaries, descriptions, tags, and response schemas are all
  * derived from the contract definitions — no NestJS route scanning needed.
  */
-async function generateOpenAPIDocument(version: VersionKey) {
+export async function generateOpenAPIDocument(version: VersionKey) {
 	const generator = new OpenAPIGenerator({
 		schemaConverters: [new ZodToJsonSchemaConverter()],
 	})

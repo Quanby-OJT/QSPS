@@ -6,6 +6,7 @@
 	"private": true,
 	"license": "UNLICENSED",
 	"scripts": {
+		"turnover:decrypt": "tsx src/scripts/turnover-decrypt.ts",
 		"build": "nest build",
 		"dev": "nest start --watch",
 		"format": "prettier --check \"src/**/*.ts\"",

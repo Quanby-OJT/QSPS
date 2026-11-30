@@ -241,6 +241,27 @@ export type StaffActivityExportQuery = z.output<typeof StaffActivityExportQueryS
 export type StaffActivitySummary = z.output<typeof StaffActivitySummarySchema>
 export type StaffActivityDetail = z.output<typeof StaffActivityDetailSchema>
 
+const OperationsReportQuerySchema = ReportQuerySchema.extend({
+	kind: z.enum(["schedule", "vaccinations", "documents"]),
+	locationId: z.coerce.number().int().positive().optional(),
+	serviceCategoryId: z.coerce.number().int().positive().optional(),
+	groupBy: z.enum(["slot", "day"]).default("slot"),
+})
+
+const OperationsReportExportSchema = OperationsReportQuerySchema.extend({
+	format: z.enum(["csv", "xlsx", "pdf"]),
+})
+
+const OperationsReportSchema = z.object({
+	title: z.string(),
+	columns: z.array(z.string()),
+	rows: z.array(z.array(z.union([z.string(), z.number()]))),
+})
+
+export type OperationsReportQuery = z.output<typeof OperationsReportQuerySchema>
+export type OperationsReportExport = z.output<typeof OperationsReportExportSchema>
+export type OperationsReport = z.output<typeof OperationsReportSchema>
+
 export const reportsContract = {
 	staffActivity: oc
 		.route({
@@ -270,6 +291,26 @@ export const reportsContract = {
 			tags: ["Reports"],
 		})
 		.input(StaffActivityExportQuerySchema)
+		.output(ExportTransactionsResponseSchema),
+
+	operations: oc
+		.route({
+			method: "GET",
+			path: "/reports/operations",
+			summary: "Read an aggregate operations report",
+			tags: ["Reports"],
+		})
+		.input(OperationsReportQuerySchema)
+		.output(OperationsReportSchema),
+
+	exportOperations: oc
+		.route({
+			method: "GET",
+			path: "/reports/operations/export",
+			summary: "Export an aggregate operations report",
+			tags: ["Reports"],
+		})
+		.input(OperationsReportExportSchema)
 		.output(ExportTransactionsResponseSchema),
 
 	dashboard: oc

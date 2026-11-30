@@ -642,6 +642,13 @@ export {
 	type UpdateBookingItemFormInput,
 } from "./modules/v1/bookings/bookings.schema.js"
 
+// RPT-3: operations reports.
+export type {
+	OperationsReport,
+	OperationsReportExport,
+	OperationsReportQuery,
+} from "./modules/v1/reports/reports.contract.js"
+
 // MIG-1: legacy import batches.
 export {
 	CreateImportBatchSchema,
@@ -665,3 +672,18 @@ export {
 	type ImportRowStatus,
 	type ListImportRowsRequest,
 } from "./modules/v1/migration/imports.schema.js"
+
+// MIG-6: turnover exports.
+export {
+	TURNOVER_LINK_DAYS,
+	TurnoverExportListSchema,
+	TurnoverExportSchema,
+	TurnoverExportStatusSchema,
+	TurnoverManifestFileSchema,
+	TurnoverManifestSchema,
+	type TurnoverExport,
+	type TurnoverExportList,
+	type TurnoverExportStatus,
+	type TurnoverManifest,
+	type TurnoverManifestFile,
+} from "./modules/v1/migration/turnover.schema.js"

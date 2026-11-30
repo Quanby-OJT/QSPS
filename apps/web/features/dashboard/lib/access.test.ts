@@ -318,8 +318,10 @@ describe("navItems", () => {
 			"Policies",
 			"Staff activity",
 			"Transaction monitor",
+			"Operations reports",
 			"Audit log",
 			"Data import",
+			"Turnover export",
 		])
 
 		expect(
@@ -327,6 +329,13 @@ describe("navItems", () => {
 				item => item.label
 			)
 		).toEqual(["Dashboard", "Payment Channels"])
+
+		expect(
+			getAccessibleNavItems({
+				roles: [],
+				permissions: ["reports.operations:read"],
+			}).map(item => item.label)
+		).toEqual(["Dashboard", "Operations reports"])
 	})
 
 	it("resolves mobile header titles from dashboard routes", () => {
@@ -338,8 +347,10 @@ describe("navItems", () => {
 		expect(getDashboardRouteTitle("/payment-channels")).toBe("Payment Channels")
 		expect(getDashboardRouteTitle("/staff-activity")).toBe("Staff activity")
 		expect(getDashboardRouteTitle("/transaction-monitor")).toBe("Transaction monitor")
+		expect(getDashboardRouteTitle("/operations-reports")).toBe("Operations reports")
 		expect(getDashboardRouteTitle("/audit-log")).toBe("Audit log")
 		expect(getDashboardRouteTitle("/data-import/3")).toBe("Data import")
+		expect(getDashboardRouteTitle("/turnover")).toBe("Turnover export")
 		expect(getDashboardRouteTitle("/policies")).toBe("Policies")
 		expect(getDashboardRouteTitle("/forms/7")).toBe("Forms")
 		expect(getDashboardRouteTitle("/book")).toBe("Book an appointment")

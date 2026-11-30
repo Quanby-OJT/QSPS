@@ -164,6 +164,13 @@ export const navItems: readonly DashboardNavItem[] = [
 		requiredPermission: "reports.transactions:read",
 	},
 	{
+		label: "Operations reports",
+		href: "/operations-reports",
+		icon: File01Icon,
+		section: "Administration",
+		requiredPermission: "reports.operations:read",
+	},
+	{
 		label: "Audit log",
 		href: "/audit-log",
 		icon: ShieldKeyIcon,
@@ -177,6 +184,14 @@ export const navItems: readonly DashboardNavItem[] = [
 		icon: File01Icon,
 		section: "Administration",
 		requiredPermission: "migration.imports:manage",
+	},
+	{
+		// MIG-6: turnover exports.
+		label: "Turnover export",
+		href: "/turnover",
+		icon: File01Icon,
+		section: "Administration",
+		requiredPermission: "migration.exports:create",
 	},
 ]
 
