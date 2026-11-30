@@ -22,6 +22,7 @@ import {
 } from "@/core/components/ui/empty"
 import { Label } from "@/core/components/ui/label"
 import { Skeleton } from "@/core/components/ui/skeleton"
+import { useHydrated } from "@/core/hooks/use-hydrated"
 import { ApiError } from "@/core/lib/api-error"
 import { useLocationsQuery } from "@/features/locations/api/locations.hooks"
 import { useServiceCategoriesQuery } from "@/features/services/api/services.hooks"
@@ -93,6 +94,7 @@ async function download(input: OperationsReportExport) {
 export function OperationsReports() {
 	const [kind, setKind] = useState<OperationsReportQuery["kind"]>("schedule")
 	const [applied, setApplied] = useState<OperationsReportQuery | null>(null)
+	const hydrated = useHydrated()
 	const locations = useLocationsQuery()
 	const categories = useServiceCategoriesQuery()
 
@@ -189,22 +191,24 @@ export function OperationsReports() {
 								<Label htmlFor="operations-location">Location</Label>
 								<select id="operations-location" className={field} name="locationId">
 									<option value="">All locations in scope</option>
-									{locations.data?.map(location => (
-										<option key={location.id} value={location.id}>
-											{location.name}
-										</option>
-									))}
+									{hydrated &&
+										locations.data?.map(location => (
+											<option key={location.id} value={location.id}>
+												{location.name}
+											</option>
+										))}
 								</select>
 							</div>
 							<div className="flex flex-col gap-1.5">
 								<Label htmlFor="operations-category">Service category</Label>
 								<select id="operations-category" className={field} name="serviceCategoryId">
 									<option value="">All categories in scope</option>
-									{categories.data?.map(category => (
-										<option key={category.id} value={category.id}>
-											{category.name}
-										</option>
-									))}
+									{hydrated &&
+										categories.data?.map(category => (
+											<option key={category.id} value={category.id}>
+												{category.name}
+											</option>
+										))}
 								</select>
 							</div>
 							{kind === "schedule" ? (
