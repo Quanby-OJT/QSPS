@@ -11,6 +11,8 @@ export type NotificationTemplate =
 	| "payment_received"
 	| "payment_received_review"
 	| "payment_duplicate_review"
+	| "refund_settled"
+	| "booking_forfeited"
 	| "booking_cancelled"
 	| "booking_rescheduled"
 	| "expedite_decision"

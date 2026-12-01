@@ -356,3 +356,16 @@ Exceptions: a success for a Booking that was already closed is a **late payment*
 | --- | --- | --- |
 | `GET /v1/payment-exceptions` | `payments.transactions:read` | Open exceptions at the caller's Locations |
 | `POST /v1/payment-exceptions/{paymentId}/resolve` | `bookings.all:override` | `{ resolution: rebooked \| refund_requested, note, rebookedReferenceNumber? }`. Records how, why, who and when on the Payment; `refund_requested` opens a `refund_requests` row (PAY-7 decides it). Audited as `payment.review.resolve` without the note. Once per Payment |
+
+## Refunds and forfeitures (PAY-7)
+
+`RefundRequestService` (`src/modules/v1/payments/`) tracks Refund Requests; the money itself moves outside QSPS (TOR VIII.3, PRD D13). Booking moves go through `BookingService.moveForRefund`, the Payment move through `PaymentService.markRefunded`, each audited in the same transaction.
+
+| Route | Permission | What it does |
+| --- | --- | --- |
+| `GET /v1/refund-requests?status=` | `payments.transactions:read` | Requests at the caller's Locations, newest first |
+| `POST /v1/refund-requests` | `payments.refunds:request` | `{ referenceNumber, kind: refund \| forfeiture, reason }` against a `paid` Booking. A refund must be within `payment.refund_window_days` of payment and moves the Booking to `refund_requested`; a forfeiture needs `payment.forfeit_on_no_show` on and every item `no_show`. One open request per Booking |
+| `POST /v1/refund-requests/{id}/decide` | `payments.refunds:approve` | `{ decision: approve \| reject, note? }` (note required to reject). An approved forfeiture makes the Booking `forfeited`; a rejected refund makes it `paid` again |
+| `POST /v1/refund-requests/{id}/settle` | `payments.refunds:approve` | `{ settlementReference }` for an approved refund: Payment and Booking `refunded`, places released, client notified (`refund_settled`) |
+
+Segregation of duties: the user who filed a request gets 403 (audited, reason `segregation_of_duties`) when they try to decide or settle it. A refund opened from a payment exception (PAY-6) refunds that Payment only and leaves the Booking as it is. The screen is `/refunds` in the admin portal.

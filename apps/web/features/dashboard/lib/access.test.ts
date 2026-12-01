@@ -137,6 +137,11 @@ describe("navItems", () => {
 					requiredPermission: "payments.transactions:read",
 				}),
 				expect.objectContaining({
+					label: "Refunds",
+					href: "/refunds",
+					requiredPermission: ["payments.refunds:request", "payments.refunds:approve"],
+				}),
+				expect.objectContaining({
 					label: "User Management",
 					href: "/user-management",
 					section: "Administration",
@@ -194,7 +199,7 @@ describe("navItems", () => {
 				roles: [],
 				permissions: ["reports.operations:read"],
 			}).map(item => item.label)
-		).toEqual(["Dashboard", "Staff activity", "Operations reports"])
+		).toEqual(["Dashboard", "Staff activity", "Custom reports", "Operations reports"])
 		expect(getAccessibleNavItems(noAccess).map(item => item.label)).toEqual(["Dashboard"])
 
 		expect(
@@ -277,6 +282,7 @@ describe("navItems", () => {
 		).toEqual(["Dashboard", "Seminars"])
 
 		// PAY-4: the Cashier role sees the Cashier link and nothing that edits clients or schedules.
+		// PAY-7: payments.refunds:request adds Refunds.
 		expect(
 			getAccessibleNavItems({
 				roles: ["Cashier"],
@@ -288,7 +294,7 @@ describe("navItems", () => {
 					"reports.dashboard:read",
 				],
 			}).map(item => item.label)
-		).toEqual(["Dashboard", "Cashier", "Payment exceptions"])
+		).toEqual(["Dashboard", "Cashier", "Payment exceptions", "Refunds"])
 
 		// ADM-3: the Audit log link needs audit.logs:read.
 		expect(
@@ -308,6 +314,7 @@ describe("navItems", () => {
 			"Seminars",
 			"Cashier",
 			"Payment exceptions",
+			"Refunds",
 			"User Management",
 			"Locations",
 			"Services",
@@ -318,6 +325,8 @@ describe("navItems", () => {
 			"Policies",
 			"Staff activity",
 			"Transaction monitor",
+			"Sales and collections",
+			"Custom reports",
 			"Operations reports",
 			"Audit log",
 			"Data import",
@@ -335,7 +344,7 @@ describe("navItems", () => {
 				roles: [],
 				permissions: ["reports.operations:read"],
 			}).map(item => item.label)
-		).toEqual(["Dashboard", "Staff activity", "Operations reports"])
+		).toEqual(["Dashboard", "Staff activity", "Custom reports", "Operations reports"])
 	})
 
 	it("resolves mobile header titles from dashboard routes", () => {
@@ -347,6 +356,13 @@ describe("navItems", () => {
 		expect(getDashboardRouteTitle("/payment-channels")).toBe("Payment Channels")
 		expect(getDashboardRouteTitle("/staff-activity")).toBe("Staff activity")
 		expect(getDashboardRouteTitle("/transaction-monitor")).toBe("Transaction monitor")
+		expect(
+			getAccessibleNavItems({ roles: [], permissions: ["reports.sales:read"] }).map(
+				item => item.label
+			)
+		).toEqual(["Dashboard", "Sales and collections"])
+		expect(getDashboardRouteTitle("/sales-reports")).toBe("Sales and collections")
+		expect(getDashboardRouteTitle("/custom-reports")).toBe("Custom reports")
 		expect(getDashboardRouteTitle("/operations-reports")).toBe("Operations reports")
 		expect(getDashboardRouteTitle("/audit-log")).toBe("Audit log")
 		expect(getDashboardRouteTitle("/data-import/3")).toBe("Data import")
@@ -362,6 +378,7 @@ describe("navItems", () => {
 		expect(getDashboardRouteTitle("/account")).toBe("Account")
 		expect(getDashboardRouteTitle("/cashier")).toBe("Cashier")
 		expect(getDashboardRouteTitle("/payment-exceptions")).toBe("Payment exceptions")
+		expect(getDashboardRouteTitle("/refunds")).toBe("Refunds")
 		expect(getDashboardRouteTitle("/seminars")).toBe("Seminars")
 	})
 

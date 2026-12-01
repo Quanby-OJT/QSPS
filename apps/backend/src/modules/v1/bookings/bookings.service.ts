@@ -1381,6 +1381,94 @@ export class BookingService {
 	}
 
 	/**
+	 * PAY-7: move a Booking along the refund and forfeiture arrows of state
+	 * machine 5.1 for a Refund Request. RefundRequestService calls it in its
+	 * transaction, after its own checks:
+	 *
+	 * - `refund_requested`: a refund was filed against a `paid` Booking
+	 * - `paid`: that refund was rejected, so the Booking is given back
+	 * - `refunded`: the refund was settled; each place still held by a
+	 *   `booked` item is released, like a cancellation
+	 * - `forfeited`: a forfeiture was approved after a no-show
+	 *
+	 * Throws CONFLICT, changing nothing, when the Booking is not in a status
+	 * that allows the move. Audited in the same transaction.
+	 */
+	async moveForRefund(
+		tx: Transaction,
+		bookingId: number,
+		to: Extract<BookingStatus, "refund_requested" | "paid" | "refunded" | "forfeited">,
+		options: { actorId: string; refundRequestId: number; now?: Date }
+	): Promise<void> {
+		const now = options.now ?? new Date()
+		const [booking] = await tx
+			.select({ id: bookings.id, status: bookings.status, source: bookings.source })
+			.from(bookings)
+			.where(eq(bookings.id, bookingId))
+			.for("update")
+		if (!booking) {
+			throw new ORPCError("NOT_FOUND", { message: `Booking "${bookingId}" was not found` })
+		}
+		this.refuseLegacyHistory(booking)
+		// Back to paid only from refund_requested: markPaid is the only other way in.
+		// PAY-7 (Sir Sean, 1 Dec): an all-no-show Booking auto-completes; a forfeiture may still end it. The caller checks every item is no_show.
+		const allowed =
+			to === "paid"
+				? booking.status === "refund_requested"
+				: (to === "forfeited" && booking.status === "completed") ||
+					canTransition(booking.status, to)
+		if (!allowed) {
+			throw new ORPCError("CONFLICT", {
+				message: `This booking is ${booking.status.replaceAll("_", " ")} and cannot become ${to.replaceAll("_", " ")}.`,
+			})
+		}
+
+		const released: number[] = []
+		if (to === "refunded") {
+			const items = await tx
+				.select({ id: bookingItems.id, scheduleSlotId: bookingItems.scheduleSlotId })
+				.from(bookingItems)
+				.where(and(eq(bookingItems.bookingId, bookingId), eq(bookingItems.status, "booked")))
+				.orderBy(asc(bookingItems.scheduleSlotId), asc(bookingItems.id))
+			// Slot order, as in cancel, so two releases lock slots in the same order.
+			for (const item of items) {
+				await tx
+					.update(scheduleSlots)
+					.set({
+						bookedCount: sql`greatest(${scheduleSlots.bookedCount} - 1, 0)`,
+						updatedAt: now,
+					})
+					.where(eq(scheduleSlots.id, item.scheduleSlotId))
+				released.push(item.scheduleSlotId)
+			}
+		}
+
+		await tx.update(bookings).set({ status: to, updatedAt: now }).where(eq(bookings.id, bookingId))
+		const actions = {
+			refund_requested: "booking.refund_requested",
+			paid: "booking.refund_withdrawn",
+			refunded: "booking.refunded",
+			forfeited: "booking.forfeited",
+		} as const
+		await this.auditService.record(
+			{
+				domain: AUDIT_DOMAIN_BOOKINGS,
+				action: actions[to],
+				actorId: options.actorId,
+				targetType: "booking",
+				targetId: String(bookingId),
+				oldValue: { status: booking.status },
+				newValue: {
+					status: to,
+					refundRequestId: options.refundRequestId,
+					...(to === "refunded" ? { releasedScheduleSlotIds: released } : {}),
+				},
+			},
+			tx
+		)
+	}
+
+	/**
 	 * Whether the Booking has a Payment that may still succeed: `initiated` or
 	 * `pending`, heard from within the payment timeout, and not older than the
 	 * deferral limit (PAY-6). While it does, the Booking is neither expired nor

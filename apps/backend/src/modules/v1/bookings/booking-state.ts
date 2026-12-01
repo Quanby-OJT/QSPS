@@ -10,13 +10,15 @@ import type { BookingKind, BookingStatus, ClientBookingStatus } from "@repo/cont
  *                              ▼              └─► refund_requested ─► refunded
  *                          cancelled
  *
+ * PAY-7: a rejected Refund Request takes `refund_requested` back to `paid`.
+ *
  * Only `BookingService` changes a Booking's status, and only along these arrows.
  */
 const TRANSITIONS: Record<BookingStatus, readonly BookingStatus[]> = {
 	pending_approval: ["pending_payment", "rejected"],
 	pending_payment: ["paid", "cancelled"],
 	paid: ["completed", "forfeited", "refund_requested"],
-	refund_requested: ["refunded"],
+	refund_requested: ["refunded", "paid"],
 	completed: [],
 	cancelled: [],
 	rejected: [],

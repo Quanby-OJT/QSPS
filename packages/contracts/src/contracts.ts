@@ -158,6 +158,33 @@ export type {
 	ResolvePaymentReviewResult,
 } from "./modules/v1/payments/payment-exceptions.schema.js"
 
+// Refund and forfeiture request contracts + schemas (PAY-7)
+export { refundRequestsContract } from "./modules/v1/payments/refund-requests.contract.js"
+export {
+	REFUND_REQUEST_KINDS,
+	RefundRequestKindSchema,
+	REFUND_REQUEST_STATUSES,
+	RefundRequestStatusSchema,
+	RefundRequestSchema,
+	RefundRequestListSchema,
+	ListRefundRequestsSchema,
+	FileRefundRequestSchema,
+	DecideRefundRequestSchema,
+	SettleRefundRequestSchema,
+	RefundRequestActionResultSchema,
+} from "./modules/v1/payments/refund-requests.schema.js"
+export type {
+	RefundRequestKind,
+	RefundRequestStatus,
+	RefundRequest,
+	RefundRequestList,
+	ListRefundRequestsInput,
+	FileRefundRequestInput,
+	DecideRefundRequestInput,
+	SettleRefundRequestInput,
+	RefundRequestActionResult,
+} from "./modules/v1/payments/refund-requests.schema.js"
+
 // Cashier contracts + schemas (PAY-4)
 export { cashierContract } from "./modules/v1/payments/cashier.contract.js"
 export {
@@ -641,6 +668,19 @@ export {
 	type RescheduleBookingItemInput,
 	type UpdateBookingItemFormInput,
 } from "./modules/v1/bookings/bookings.schema.js"
+
+export {
+	SalesReportExportSchema,
+	SalesReportQuerySchema,
+	type SalesReport,
+	type SalesReportExport,
+	type SalesReportFilters,
+	type SalesReportQuery,
+	type SalesReportRow,
+	type SalesReportTotals,
+} from "./modules/v1/reports/sales-report.schema.js"
+
+export * from "./modules/v1/reports/custom-reports.schema.js"
 
 // RPT-3: operations reports.
 export type {

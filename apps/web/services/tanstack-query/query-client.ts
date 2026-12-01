@@ -43,7 +43,9 @@ export const NON_PERSISTED_QUERY_ROOTS = [
 	"payments",
 	"certificates",
 	"walk-in",
+	"sales-report",
 	"dashboard-reports",
+	"custom-reports",
 ] as const
 
 const PERSISTED_WALK_IN_SUBKEYS = new Set(["slots", "form", "policies"])

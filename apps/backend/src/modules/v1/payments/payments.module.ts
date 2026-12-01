@@ -17,6 +17,8 @@ import { PAYMENT_PROVIDERS } from "./providers/payment-provider"
 import { buildPaymentProviders, PaymentProviderRegistry } from "./providers/provider-registry"
 import { ReceiptsController } from "./receipts.controller"
 import { ReceiptService } from "./receipts.service"
+import { RefundRequestsController } from "./refund-requests.controller"
+import { RefundRequestService } from "./refund-requests.service"
 
 @Module({
 	imports: [BookingsModule, PdfModule, ScopeModule],
@@ -27,6 +29,7 @@ import { ReceiptService } from "./receipts.service"
 		PaymentChannelsController,
 		CashierController,
 		PaymentExceptionsController,
+		RefundRequestsController,
 	],
 	providers: [
 		PaymentService,
@@ -34,6 +37,7 @@ import { ReceiptService } from "./receipts.service"
 		ReceiptService,
 		CashierService,
 		PaymentExceptionsService,
+		RefundRequestService,
 		PaymentProviderRegistry,
 		{ provide: PAYMENT_PROVIDERS, useFactory: buildPaymentProviders },
 	],
