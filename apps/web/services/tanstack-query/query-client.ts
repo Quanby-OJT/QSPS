@@ -56,6 +56,7 @@ export const NON_PERSISTED_QUERY_ROOTS = [
 	"certificates",
 	"walk-in",
 	"sales-report",
+	"dashboard-reports",
 ] as const
 
 /**

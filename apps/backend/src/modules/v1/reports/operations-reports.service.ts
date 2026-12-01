@@ -55,6 +55,8 @@ const manilaDateTime = new Intl.DateTimeFormat("en-PH", {
 	timeStyle: "short",
 })
 
+const vaccine = sql<string>`coalesce(nullif(${documents.payload}->>'vaccine', ''), ${services.name})`
+
 @Injectable()
 export class OperationsReportsService {
 	constructor(
@@ -109,7 +111,7 @@ export class OperationsReportsService {
 		}
 	}
 
-	private async schedule(input: OperationsReportQuery, scope: ResolvedScope) {
+	async scheduleRows(input: OperationsReportQuery, scope: ResolvedScope) {
 		const { start, end } = reportPeriodBounds(input.period, input.date)
 
 		const rows = await db
@@ -162,6 +164,12 @@ export class OperationsReportsService {
 			.groupBy(scheduleSlots.id, locations.id, services.id)
 			.orderBy(asc(scheduleSlots.startsAt), asc(scheduleSlots.id))
 
+		return rows
+	}
+
+	private async schedule(input: OperationsReportQuery, scope: ResolvedScope) {
+		const rows = await this.scheduleRows(input, scope)
+
 		if (input.groupBy === "slot") {
 			return makeReport(
 				"Schedule utilization",
@@ -201,11 +209,47 @@ export class OperationsReportsService {
 		)
 	}
 
-	private async vaccinations(input: OperationsReportQuery, scope: ResolvedScope) {
+	private vaccinationFilter(input: OperationsReportQuery, scope: ResolvedScope) {
 		const { start, end } = reportPeriodBounds(input.period, input.date)
 		const previous = alias(documents, "previous_vaccination_document")
 
-		const vaccine = sql<string>`coalesce(nullif(${documents.payload}->>'vaccine', ''), ${services.name})`
+		return and(
+			eq(documents.documentType, "icv-record"),
+			eq(documents.source, "qsps"),
+			gte(documents.issuedAt, start),
+			lt(documents.issuedAt, end),
+			notExists(
+				db.select({ id: previous.id }).from(previous).where(eq(previous.supersededBy, documents.id))
+			),
+			scopeCondition(scope, {
+				locationId: documents.issuingLocationId,
+				serviceCategoryId: services.serviceCategoryId,
+			}),
+			input.locationId === undefined
+				? undefined
+				: eq(documents.issuingLocationId, input.locationId),
+			input.serviceCategoryId === undefined
+				? undefined
+				: eq(services.serviceCategoryId, input.serviceCategoryId)
+		)
+	}
+
+	vaccinationsByVaccine(input: OperationsReportQuery, scope: ResolvedScope) {
+		return db
+			.select({
+				label: vaccine,
+				value: sql<number>`count(distinct ${bookings.clientId})`.mapWith(Number),
+			})
+			.from(documents)
+			.innerJoin(bookingItems, eq(bookingItems.id, documents.bookingItemId))
+			.innerJoin(bookings, eq(bookings.id, bookingItems.bookingId))
+			.innerJoin(services, eq(services.id, bookingItems.serviceId))
+			.where(this.vaccinationFilter(input, scope))
+			.groupBy(vaccine)
+			.orderBy(asc(vaccine))
+	}
+
+	private async vaccinations(input: OperationsReportQuery, scope: ResolvedScope) {
 		const sex = sql<string>`coalesce(nullif(trim(${documents.payload}->'holder'->>'sex'), ''), 'Unknown')`
 		const nationality = sql<string>`coalesce(nullif(trim(${documents.payload}->'holder'->>'nationality'), ''), 'Unknown')`
 		const years = sql`extract(year from age(
@@ -235,30 +279,7 @@ export class OperationsReportsService {
 			.innerJoin(bookings, eq(bookings.id, bookingItems.bookingId))
 			.innerJoin(services, eq(services.id, bookingItems.serviceId))
 			.innerJoin(locations, eq(locations.id, documents.issuingLocationId))
-			.where(
-				and(
-					eq(documents.documentType, "icv-record"),
-					eq(documents.source, "qsps"),
-					gte(documents.issuedAt, start),
-					lt(documents.issuedAt, end),
-					notExists(
-						db
-							.select({ id: previous.id })
-							.from(previous)
-							.where(eq(previous.supersededBy, documents.id))
-					),
-					scopeCondition(scope, {
-						locationId: documents.issuingLocationId,
-						serviceCategoryId: services.serviceCategoryId,
-					}),
-					input.locationId === undefined
-						? undefined
-						: eq(documents.issuingLocationId, input.locationId),
-					input.serviceCategoryId === undefined
-						? undefined
-						: eq(services.serviceCategoryId, input.serviceCategoryId)
-				)
-			)
+			.where(this.vaccinationFilter(input, scope))
 			.groupBy(locations.id, vaccine, sex, ageGroup, nationality)
 			.orderBy(
 				asc(locations.name),
@@ -283,7 +304,7 @@ export class OperationsReportsService {
 		)
 	}
 
-	private async documentsIssued(input: OperationsReportQuery, scope: ResolvedScope) {
+	async documentRows(input: OperationsReportQuery, scope: ResolvedScope) {
 		const { start, end } = reportPeriodBounds(input.period, input.date)
 		const status = sql<string>`case
 			when ${documents.status} = 'valid'
@@ -321,6 +342,12 @@ export class OperationsReportsService {
 			)
 			.groupBy(locations.id, documents.documentType, status)
 			.orderBy(asc(locations.name), asc(locations.id), asc(documents.documentType), asc(status))
+
+		return rows
+	}
+
+	private async documentsIssued(input: OperationsReportQuery, scope: ResolvedScope) {
+		const rows = await this.documentRows(input, scope)
 
 		return makeReport(
 			"Documents issued",
