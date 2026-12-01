@@ -17,6 +17,7 @@ const result: Report = {
 	collections: [],
 	adjustments: [],
 	pageSize: 50,
+	collected: { count: 1, feeCentavos: 2000, convenienceFeeCentavos: 100, totalCentavos: 2100 },
 	net: { count: 1, feeCentavos: 2000, convenienceFeeCentavos: 100, totalCentavos: 2100 },
 	channelSubtotals: [],
 	refunds: { count: 0, feeCentavos: 0, convenienceFeeCentavos: 0, totalCentavos: 0 },
@@ -45,7 +46,7 @@ describe("Sales and collections screen", () => {
 		fireEvent.change(screen.getByLabelText("Cashier name"), { target: { value: "Cashier A" } })
 		fireEvent.click(screen.getByRole("button", { name: "Run report" }))
 
-		expect(await screen.findByText("Net collections")).toBeInTheDocument()
+		expect(await screen.findByText("Total collected")).toBeInTheDocument()
 		expect(fetchReport).toHaveBeenCalledWith(
 			expect.stringContaining("locationId=10&cashier=Cashier+A"),
 			expect.objectContaining({ credentials: "include", cache: "no-store" })

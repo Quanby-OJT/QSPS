@@ -359,6 +359,8 @@ export class ExportService {
 	 */
 	private toSafeSpreadsheetText(value: unknown): string {
 		const text = this.formatCellValue(value)
+		// A plain number (a negative amount such as -300.00) is not a formula; keep it numeric.
+		if (/^-?\d+(\.\d+)?$/.test(text)) return text
 		return /^[=+\-@\t\r]/.test(text) ? `'${text}` : text
 	}
 

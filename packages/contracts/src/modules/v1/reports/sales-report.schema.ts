@@ -47,6 +47,8 @@ const row = z.object({
 	...amounts,
 	paymentId: z.number().int(),
 	receivedAt: z.string(),
+	/** RPT-2: when a refund or forfeiture was settled (it counts in that range); null for a collection. */
+	adjustedAt: z.string().nullable(),
 	receiptNumber: z.string().nullable(),
 	referenceNumber: z.string(),
 	client: z.string(),
@@ -60,6 +62,9 @@ export const SalesReportSchema = z.object({
 	collections: z.array(row),
 	adjustments: z.array(row),
 	pageSize: z.number().int().positive(),
+	/** Every payment received in the range, including ones refunded or forfeited later. */
+	collected: totals,
+	/** Collected, less the refunds and forfeitures settled in the range. */
 	net: totals,
 	refunds: totals,
 	forfeitures: totals,

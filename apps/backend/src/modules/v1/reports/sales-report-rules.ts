@@ -12,10 +12,9 @@ type Item = {
 	serviceName: string
 }
 
-export type SalesPayment = Omit<SalesReportRow, "feeCentavos" | "services" | "section"> & {
+/** A payment as read for the report, before Scope and filters pick its visible service lines. */
+export type SalesPayment = Omit<SalesReportRow, "feeCentavos" | "services"> & {
 	bookingId: number
-	refunded: boolean
-	forfeited: boolean
 }
 
 export function salesRow(
@@ -35,8 +34,7 @@ export function salesRow(
 
 	// Allocate the two money components independently before applying Scope or filters.
 	// A viewer who can see one line of a mixed booking receives only that line's share.
-	const { bookingId, refunded, forfeited, totalCentavos, convenienceFeeCentavos, ...details } =
-		payment
+	const { bookingId, totalCentavos, convenienceFeeCentavos, ...details } = payment
 	const allocationRows = items.map(item => ({
 		paymentId: payment.paymentId,
 		bookingId,
@@ -67,7 +65,6 @@ export function salesRow(
 		convenienceFeeCentavos: convenienceFee,
 		totalCentavos: fee + convenienceFee,
 		services: visible.map(item => item.serviceName),
-		section: refunded ? "refund" : forfeited ? "forfeiture" : "collection",
 	}
 }
 
@@ -82,8 +79,13 @@ function add(totals: SalesReportTotals, row: SalesReportRow) {
 	totals.totalCentavos += row.totalCentavos
 }
 
+/**
+ * RPT-2 (Sir Sean, 1 Dec 2026): every payment received in the range is collected, even if it was
+ * refunded or forfeited later, so a closed period never changes. Refunds and forfeitures count in
+ * the range they were settled, and net collections subtract them there.
+ */
 export class SalesTotals {
-	readonly net = emptyTotals()
+	readonly collected = emptyTotals()
 	readonly refunds = emptyTotals()
 	readonly forfeitures = emptyTotals()
 	private readonly channels = new Map<string, SalesReportTotals>()
@@ -93,13 +95,25 @@ export class SalesTotals {
 			add(row.section === "refund" ? this.refunds : this.forfeitures, row)
 			return
 		}
-		add(this.net, row)
+		add(this.collected, row)
 		let subtotal = this.channels.get(row.channel)
 		if (!subtotal) {
 			subtotal = emptyTotals()
 			this.channels.set(row.channel, subtotal)
 		}
 		add(subtotal, row)
+	}
+
+	/** Collected in the range, less the refunds and forfeitures settled in it. */
+	get net(): SalesReportTotals {
+		const less = (key: "feeCentavos" | "convenienceFeeCentavos" | "totalCentavos") =>
+			this.collected[key] - this.refunds[key] - this.forfeitures[key]
+		return {
+			count: this.collected.count,
+			feeCentavos: less("feeCentavos"),
+			convenienceFeeCentavos: less("convenienceFeeCentavos"),
+			totalCentavos: less("totalCentavos"),
+		}
 	}
 
 	get channelSubtotals() {
