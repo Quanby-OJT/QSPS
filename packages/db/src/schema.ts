@@ -570,6 +570,57 @@ export const bookingItems = createTable(
 	]
 )
 
+/**
+ * BKG-6: what a client asked for in an Expedite Booking, one row per
+ * `kind = expedite` Booking. While the Booking is `pending_approval` it has
+ * no Booking Item and takes no place in any slot; the requested Service,
+ * Location and date live here. Approving adds the item in the slot staff
+ * assign (even a full one) and moves the Booking to `pending_payment`;
+ * rejecting moves it to `rejected`. Both go through `BookingService`, which
+ * also sets the decision columns. The questionnaire answers wait here until
+ * approval, when they become the item's Form Submission.
+ */
+export const expediteRequests = createTable(
+	"expedite_requests",
+	t => ({
+		bookingId: t
+			.integer("booking_id")
+			.primaryKey()
+			.references(() => bookings.id, { onDelete: "restrict" }),
+		serviceId: t
+			.integer("service_id")
+			.notNull()
+			.references(() => services.id, { onDelete: "restrict" }),
+		locationId: t
+			.integer("location_id")
+			.notNull()
+			.references(() => locations.id, { onDelete: "restrict" }),
+		/** The Manila date the client asked for (a date with no open slot). */
+		requestedDate: t.date("requested_date").notNull(),
+		/** Why the client needs it, e.g. the flight. */
+		reason: t.text("reason").notNull(),
+		/** Optional travel document in FileStorage (FRM-2 uploads), private to staff with the approve permission. */
+		travelDocumentKey: t.text("travel_document_key"),
+		travelDocumentName: t.text("travel_document_name"),
+		/** FRM-2: the questionnaire answers, checked at request time; copied to `form_submissions` on approval. */
+		formTemplateId: t.integer("form_template_id").references(() => formTemplates.id, {
+			onDelete: "restrict",
+		}),
+		formAnswers: t.jsonb("form_answers").$type<Record<string, unknown>>(),
+		/** Set when staff approve or reject. */
+		decidedBy: t.text("decided_by").references(() => users.id, { onDelete: "restrict" }),
+		decidedAt: t.timestamp("decided_at"),
+		/** Required when rejecting; shown to the client. */
+		rejectionReason: t.text("rejection_reason"),
+		createdAt: t.timestamp("created_at").notNull().defaultNow(),
+		updatedAt: t.timestamp("updated_at").notNull().defaultNow(),
+	}),
+	t => [
+		index("expedite_requests_location_idx").on(t.locationId),
+		index("expedite_requests_service_idx").on(t.serviceId),
+	]
+)
+
 // ============================================================================
 // PROCESSING (PRC-1)
 // ============================================================================

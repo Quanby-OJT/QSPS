@@ -117,6 +117,16 @@ describe("navItems", () => {
 					requiredPermission: "processing.queue:read",
 				}),
 				expect.objectContaining({
+					label: "Expedite request",
+					href: "/book/expedite",
+					requiredPermission: "bookings.expedite:request",
+				}),
+				expect.objectContaining({
+					label: "Expedite requests",
+					href: "/expedite-requests",
+					requiredPermission: "bookings.expedite:approve",
+				}),
+				expect.objectContaining({
 					label: "Walk-in",
 					href: "/processing/walk-in",
 					requiredPermission: "bookings.walk-in:create",
@@ -240,6 +250,19 @@ describe("navItems", () => {
 			}).map(item => item.label)
 		).toEqual(["Dashboard", "Processing", "Walk-in"])
 
+		// BKG-6: clients request expedite bookings; Module Admins approve them.
+		expect(
+			getAccessibleNavItems({
+				roles: [],
+				permissions: ["bookings.own:create", "bookings.expedite:request"],
+			}).map(item => item.label)
+		).toEqual(["Dashboard", "Book an appointment", "Expedite request"])
+		expect(
+			getAccessibleNavItems({ roles: [], permissions: ["bookings.expedite:approve"] }).map(
+				item => item.label
+			)
+		).toEqual(["Dashboard", "Expedite requests"])
+
 		// PRC-3: Approvals needs processing.assessments:approve (Module Admin), not the officer keys.
 		expect(
 			getAccessibleNavItems({
@@ -306,10 +329,12 @@ describe("navItems", () => {
 		).toEqual([
 			"Dashboard",
 			"Book an appointment",
+			"Expedite request",
 			"My transactions",
 			"My documents",
 			"Processing",
 			"Walk-in",
+			"Expedite requests",
 			"Approvals",
 			"Seminars",
 			"Cashier",
@@ -375,6 +400,8 @@ describe("navItems", () => {
 		expect(getDashboardRouteTitle("/processing/44")).toBe("Processing")
 		expect(getDashboardRouteTitle("/processing/approvals")).toBe("Approvals")
 		expect(getDashboardRouteTitle("/processing/walk-in")).toBe("Walk-in")
+		expect(getDashboardRouteTitle("/book/expedite")).toBe("Expedite request")
+		expect(getDashboardRouteTitle("/expedite-requests")).toBe("Expedite requests")
 		expect(getDashboardRouteTitle("/account")).toBe("Account")
 		expect(getDashboardRouteTitle("/cashier")).toBe("Cashier")
 		expect(getDashboardRouteTitle("/payment-exceptions")).toBe("Payment exceptions")

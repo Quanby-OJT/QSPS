@@ -5,6 +5,7 @@ import { env } from "@/config/env.config"
 import { AnnouncementsModule } from "./announcements/announcements.module"
 import { BookingsModule } from "./bookings/bookings.module"
 import { DiagnosticsModule } from "./diagnostics/diagnostics.module"
+import { ExpediteModule } from "./expedite/expedite.module"
 import { FormsModule } from "./forms/forms.module"
 import { HealthModule } from "./health/health.module"
 import { LocationsModule } from "./locations/locations.module"
@@ -25,6 +26,8 @@ import { WalkInModule } from "./walk-in/walk-in.module"
 		// AUTH-4: the Gender and Development flash screen.
 		AnnouncementsModule,
 		BookingsModule,
+		// BKG-6: expedite requests and their approval.
+		ExpediteModule,
 		HealthModule,
 		LocationsModule,
 		MeModule,
