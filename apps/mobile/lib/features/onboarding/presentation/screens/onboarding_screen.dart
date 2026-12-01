@@ -17,21 +17,21 @@ class OnboardingScreen extends ConsumerWidget {
       pages: [
         _buildPage(
           theme: theme,
-          icon: CupertinoIcons.rocket_fill,
+          icon: CupertinoIcons.shield_fill,
           gradientColors: [colorScheme.primary, colorScheme.tertiary],
-          title: 'Welcome to Turbo',
+          title: 'Welcome to QSPS',
           body:
-              'Your all-in-one productivity companion.\n'
-              'Manage tasks, stay organized, and get things done.',
+              'The Bureau of Quarantine service portal,\n'
+              'now in your pocket.',
         ),
         _buildPage(
           theme: theme,
           icon: CupertinoIcons.checkmark_seal_fill,
           gradientColors: [colorScheme.tertiary, colorScheme.secondary],
-          title: 'Stay Organized',
+          title: 'Your Account',
           body:
-              'Create, track, and complete todos across\n'
-              'all your devices — seamlessly synced.',
+              'Register once, verify your email, and keep\n'
+              'your profile up to date.',
         ),
         _buildPage(
           theme: theme,

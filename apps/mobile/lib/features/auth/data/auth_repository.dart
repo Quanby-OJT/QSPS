@@ -12,6 +12,18 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'auth_repository.g.dart';
 
+/// Thrown by [AuthRepository.signIn] when the password was right but the
+/// account has two-step verification on.
+///
+/// There is no session yet. The server has set a short-lived challenge
+/// cookie, and the code screen finishes the sign-in with it.
+class TwoFactorRequiredException implements Exception {
+  const TwoFactorRequiredException();
+
+  @override
+  String toString() => 'TwoFactorRequiredException';
+}
+
 /// Repository that communicates with the Better Auth backend endpoints.
 ///
 /// Better Auth uses cookie-based sessions. The Dio cookie interceptor
@@ -85,6 +97,11 @@ class AuthRepository {
 
     final body = _parseJsonBody(response);
     if (response.statusCode == 200 && body != null) {
+      // Right password, but the account asks for a second step. The answer
+      // has no token or user, so it must not reach the session parser.
+      if (body['twoFactorRedirect'] == true) {
+        throw const TwoFactorRequiredException();
+      }
       final session = SessionModel.fromAuthResponse(body);
       await _storage.setSessionToken(session.session.token);
       return session;
@@ -100,10 +117,17 @@ class AuthRepository {
     required String password,
     required String name,
     String? captchaToken,
+    String? privacyNoticeVersion,
   }) async {
     final response = await _dio.post(
       ApiConstants.signUp,
-      data: {'email': email, 'password': password, 'name': name},
+      data: {
+        'email': email,
+        'password': password,
+        'name': name,
+        if (privacyNoticeVersion != null)
+          'privacyNoticeVersion': privacyNoticeVersion,
+      },
       options: _captchaOptions(captchaToken),
     );
 
@@ -114,11 +138,26 @@ class AuthRepository {
 
     final body = _parseJsonBody(response);
     if (response.statusCode == 200 && body != null) {
+      // When email verification is required, Better Auth answers with the
+      // new user but no token: there is no session until the emailed link
+      // is opened. Returning null is how the caller tells that case apart
+      // from a failure (a failure throws).
+      if (body['token'] is! String &&
+          body['session'] is! Map<String, dynamic>) {
+        return null;
+      }
       final session = SessionModel.fromAuthResponse(body);
       await _storage.setSessionToken(session.session.token);
       return session;
     }
     return null;
+  }
+
+  /// Sends the verification email again.
+  ///
+  /// Better Auth answers the same whether or not the address has an account.
+  Future<void> resendVerificationEmail({required String email}) async {
+    await _dio.post(ApiConstants.sendVerificationEmail, data: {'email': email});
   }
 
   /// Signs out and clears every stored credential on the device.

@@ -5,6 +5,7 @@ import 'package:mobile/core/constants/sentry_constants.dart';
 import 'package:mobile/features/auth/data/auth_repository.dart';
 import 'package:mobile/features/auth/data/models/session_model.dart';
 import 'package:mobile/features/auth/data/models/user_model.dart';
+import 'package:mobile/features/auth/data/two_factor_repository.dart';
 import 'package:mobile/services/analytics/analytics_identity_marker.dart';
 import 'package:posthog_flutter/posthog_flutter.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
@@ -114,11 +115,30 @@ class AuthState extends _$AuthState {
     _syncIdentity(state.hasValue ? state.value : null);
   }
 
+  /// Finishes a sign-in that stopped at the second step (MFA).
+  ///
+  /// Same identity transition as [signIn]: a valid code gives an
+  /// authenticated session, a wrong one leaves the user signed out.
+  Future<void> verifyTwoFactor({
+    required String code,
+    required TwoFactorMethod method,
+  }) async {
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(
+      () => ref
+          .read(twoFactorRepositoryProvider)
+          .verify(code: code, method: method),
+    );
+
+    _syncIdentity(state.hasValue ? state.value : null);
+  }
+
   Future<void> signUp({
     required String email,
     required String password,
     required String name,
     String? captchaToken,
+    String? privacyNoticeVersion,
   }) async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(
@@ -129,6 +149,7 @@ class AuthState extends _$AuthState {
             password: password,
             name: name,
             captchaToken: captchaToken,
+            privacyNoticeVersion: privacyNoticeVersion,
           ),
     );
 

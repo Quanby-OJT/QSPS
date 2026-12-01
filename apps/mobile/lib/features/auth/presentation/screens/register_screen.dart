@@ -7,6 +7,8 @@ import 'package:go_router/go_router.dart';
 import 'package:mobile/features/auth/presentation/providers/auth_provider.dart';
 import 'package:mobile/features/auth/presentation/widgets/turnstile_captcha.dart';
 import 'package:mobile/core/constants/captcha_constants.dart';
+import 'package:mobile/core/constants/privacy_notice_constants.dart';
+import 'package:mobile/core/navigation/app_router.dart';
 import 'package:mobile/shared/widgets/app_text_field.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
 
@@ -25,6 +27,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _confirmPasswordController = TextEditingController();
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
+
+  /// The Privacy Notice box. The backend refuses a sign-up without the
+  /// notice version, so the form does not submit until it is ticked.
+  bool _acceptedPrivacy = false;
+  bool _showPrivacyError = false;
 
   /// AUTH-3: the current CAPTCHA token, and a key that is bumped to load a
   /// fresh challenge after every attempt (a token works once).
@@ -52,7 +59,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   }
 
   Future<void> _handleSignUp() async {
-    if (!_formKey.currentState!.validate()) return;
+    final formValid = _formKey.currentState!.validate();
+    if (!_acceptedPrivacy) setState(() => _showPrivacyError = true);
+    if (!formValid || !_acceptedPrivacy) return;
     if (!_captchaReady) return;
 
     await ref
@@ -62,6 +71,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           password: _passwordController.text,
           name: _nameController.text.trim(),
           captchaToken: _captchaToken,
+          privacyNoticeVersion: PrivacyNoticeConstants.version,
         );
 
     if (!mounted) return;
@@ -84,6 +94,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             ),
           ),
         );
+    } else if (authState.hasValue && authState.value == null) {
+      // No session and no error: the account must verify its email first.
+      // The address travels as route data, not in the route's address, so
+      // it never lands in navigation logs or analytics.
+      if (!context.mounted) return;
+      context.push(AppRoutes.checkEmail, extra: _emailController.text.trim());
     } else if (authState.hasValue && authState.value != null) {
       // Sign up succeeded â€“ go_router redirect will handle navigation.
       if (!context.mounted) return;
@@ -102,6 +118,24 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           ),
         );
     }
+  }
+
+  void _showPrivacyNotice() {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Privacy Notice'),
+        content: const SingleChildScrollView(
+          child: Text(PrivacyNoticeConstants.text),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -232,6 +266,39 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     },
                     onFieldSubmitted: (_) => _handleSignUp(),
                   ),
+                  const SizedBox(height: 16),
+                  CheckboxListTile(
+                    value: _acceptedPrivacy,
+                    onChanged: isLoading
+                        ? null
+                        : (value) => setState(() {
+                            _acceptedPrivacy = value ?? false;
+                            if (_acceptedPrivacy) _showPrivacyError = false;
+                          }),
+                    controlAffinity: ListTileControlAffinity.leading,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      'I have read and accept the Privacy Notice',
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                  ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: AppTextButton(
+                      onPressed: _showPrivacyNotice,
+                      child: const Text('Read the Privacy Notice'),
+                    ),
+                  ),
+                  if (_showPrivacyError)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        'Please accept the Privacy Notice to create an account.',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: theme.colorScheme.error,
+                        ),
+                      ),
+                    ),
                   if (CaptchaConstants.isEnabled) ...[
                     const SizedBox(height: 16),
                     TurnstileCaptcha(

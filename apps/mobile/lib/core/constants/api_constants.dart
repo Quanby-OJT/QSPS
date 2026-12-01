@@ -73,5 +73,22 @@ class ApiConstants {
   static String get signUp => '$versionedUrl/auth/sign-up/email';
   static String get signOut => '$versionedUrl/auth/sign-out';
   static String get getSession => '$versionedUrl/auth/get-session';
+  static String get sendVerificationEmail =>
+      '$versionedUrl/auth/send-verification-email';
+  static String get requestPasswordReset =>
+      '$versionedUrl/auth/request-password-reset';
+  static String get twoFactorVerifyTotp =>
+      '$versionedUrl/auth/two-factor/verify-totp';
+  static String get twoFactorVerifyBackupCode =>
+      '$versionedUrl/auth/two-factor/verify-backup-code';
+  static String get twoFactorSendOtp =>
+      '$versionedUrl/auth/two-factor/send-otp';
+  static String get twoFactorVerifyOtp =>
+      '$versionedUrl/auth/two-factor/verify-otp';
 
+  // QSPS API (plain JSON, no envelope)
+  static String get supportContacts => '$versionedUrl/support/contacts';
+  static String get meProfile => '$versionedUrl/me/profile';
+  static String get mePrivacyNotice => '$versionedUrl/me/privacy-notice';
+  static String get activeAnnouncement => '$versionedUrl/announcements/active';
 }

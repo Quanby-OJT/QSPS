@@ -4,10 +4,22 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:mobile/core/constants/posthog_constants.dart';
 import 'package:mobile/core/constants/sentry_constants.dart';
 import 'package:mobile/core/widgets/startup_screen.dart';
+import 'package:mobile/features/announcements/presentation/providers/announcement_flow_provider.dart';
+import 'package:mobile/features/announcements/presentation/screens/announcement_screen.dart';
+import 'package:mobile/features/auth/presentation/providers/app_lock_provider.dart';
 import 'package:mobile/features/auth/presentation/providers/auth_provider.dart';
+import 'package:mobile/features/auth/presentation/screens/check_email_screen.dart';
+import 'package:mobile/features/auth/presentation/screens/forgot_password_screen.dart';
 import 'package:mobile/features/auth/presentation/screens/login_screen.dart';
 import 'package:mobile/features/auth/presentation/screens/register_screen.dart';
+import 'package:mobile/features/auth/presentation/screens/two_factor_screen.dart';
+import 'package:mobile/features/auth/presentation/screens/unlock_screen.dart';
+import 'package:mobile/features/support/presentation/screens/help_screen.dart';
 import 'package:mobile/features/home/presentation/screens/home_screen.dart';
+import 'package:mobile/features/profile/data/client_profile.dart';
+import 'package:mobile/features/profile/presentation/providers/client_profile_provider.dart';
+import 'package:mobile/features/profile/presentation/screens/complete_profile_screen.dart';
+import 'package:mobile/features/profile/presentation/screens/privacy_consent_screen.dart';
 import 'package:mobile/features/onboarding/presentation/providers/onboarding_provider.dart';
 import 'package:mobile/features/onboarding/presentation/screens/onboarding_screen.dart';
 import 'package:mobile/services/analytics/analytics_screens.dart';
@@ -23,10 +35,46 @@ class AppRoutes {
   static const onboarding = '/onboarding';
   static const login = '/login';
   static const register = '/register';
+  static const checkEmail = '/check-email';
+  static const twoFactor = '/two-factor';
+  static const forgotPassword = '/forgot-password';
+  static const completeProfile = '/complete-profile';
+  static const privacyConsent = '/privacy-consent';
+  static const announcement = '/announcement';
+  static const unlock = '/unlock';
+  static const help = '/help';
   static const home = '/';
 
   /// Shown only until the launch's first session check answers.
   static const startup = '/startup';
+}
+
+/// What a signed-in user must do before the app opens (MOB-1).
+enum ProfileGate {
+  /// Nothing is in the way.
+  open,
+
+  /// The profile is still being fetched.
+  checking,
+
+  /// The Privacy Notice has to be accepted first.
+  needsPrivacyConsent,
+
+  /// The profile form has to be filled in.
+  needsProfile,
+}
+
+/// Turns the fetched profile into the [ProfileGate] the router acts on.
+///
+/// A failed fetch and "no profile" both count as open: the server refuses
+/// whatever needs a complete profile, so the app does not block every screen.
+ProfileGate profileGateFor(AsyncValue<ClientProfile?> profile) {
+  if (profile.isLoading) return ProfileGate.checking;
+  final value = profile.value;
+  if (value == null) return ProfileGate.open;
+  if (value.privacyConsentRequired) return ProfileGate.needsPrivacyConsent;
+  if (!value.isComplete) return ProfileGate.needsProfile;
+  return ProfileGate.open;
 }
 
 /// Where the router sends [location], or `null` to stay.
@@ -41,11 +89,22 @@ String? appRedirect({
   required bool onboardingDone,
   required bool sessionChecked,
   required bool authenticated,
+  ProfileGate profileGate = ProfileGate.open,
+  AnnouncementPhase announcementPhase = AnnouncementPhase.idle,
+  AppLockPhase appLock = AppLockPhase.unlocked,
 }) {
   final isOnOnboarding = location == AppRoutes.onboarding;
   final isOnStartup = location == AppRoutes.startup;
+  final isOnHelp = location == AppRoutes.help;
   final isOnAuthRoute =
-      location == AppRoutes.login || location == AppRoutes.register;
+      location == AppRoutes.login ||
+      location == AppRoutes.register ||
+      location == AppRoutes.checkEmail ||
+      location == AppRoutes.twoFactor ||
+      location == AppRoutes.forgotPassword;
+  final isOnProfileGateRoute =
+      location == AppRoutes.completeProfile ||
+      location == AppRoutes.privacyConsent;
 
   // 1. Not done with onboarding → force onboarding. It needs no session.
   if (!onboardingDone) {
@@ -57,6 +116,56 @@ String? appRedirect({
     return isOnStartup ? null : AppRoutes.startup;
   }
 
+  // 2a. Signed in from a saved session and the user turned on fingerprint /
+  // face unlock: nothing opens until the check is passed.
+  if (authenticated) {
+    switch (appLock) {
+      case AppLockPhase.idle:
+      case AppLockPhase.checking:
+        return isOnStartup ? null : AppRoutes.startup;
+      case AppLockPhase.locked:
+        return location == AppRoutes.unlock ? null : AppRoutes.unlock;
+      case AppLockPhase.unlocked:
+        break;
+    }
+  }
+
+  // 2b. Signed in, but the profile is not ready: wait for it, or send the user
+  // to the screen that finishes it. Signed-out users are never held here.
+  if (authenticated) {
+    switch (profileGate) {
+      case ProfileGate.checking:
+        return isOnStartup ? null : AppRoutes.startup;
+      case ProfileGate.needsPrivacyConsent:
+        return location == AppRoutes.privacyConsent
+            ? null
+            : AppRoutes.privacyConsent;
+      case ProfileGate.needsProfile:
+        return location == AppRoutes.completeProfile
+            ? null
+            : AppRoutes.completeProfile;
+      case ProfileGate.open:
+        break;
+    }
+  }
+
+  // 2c. Signed out on a launch that began signed out: show the active
+  // announcement before sign-in (AUTH-4). It waits for the server's answer on
+  // the startup screen, and a failed answer counts as "none".
+  if (!authenticated) {
+    switch (announcementPhase) {
+      case AnnouncementPhase.checking:
+        return isOnStartup ? null : AppRoutes.startup;
+      case AnnouncementPhase.pending:
+        return location == AppRoutes.announcement
+            ? null
+            : AppRoutes.announcement;
+      case AnnouncementPhase.idle:
+      case AnnouncementPhase.done:
+        break;
+    }
+  }
+
   // 3. Done with onboarding or startup → wherever the session says.
   if (isOnOnboarding || isOnStartup) {
     return authenticated ? AppRoutes.home : AppRoutes.login;
@@ -64,11 +173,14 @@ String? appRedirect({
 
   // 4. Not authenticated → force login (except register).
   if (!authenticated) {
-    return isOnAuthRoute ? null : AppRoutes.login;
+    return isOnAuthRoute || isOnHelp ? null : AppRoutes.login;
   }
 
   // 5. Authenticated but on auth route → go home.
-  if (isOnAuthRoute) {
+  if (isOnAuthRoute ||
+      isOnProfileGateRoute ||
+      location == AppRoutes.announcement ||
+      location == AppRoutes.unlock) {
     return AppRoutes.home;
   }
 
@@ -92,11 +204,57 @@ GoRouter appRouter(Ref ref) {
   // are sign-in and sign-out, which keep their old handling.
   var sessionChecked = !ref.read(authStateProvider).isLoading;
 
+  // MOB-1: true while the signed-in session came from the device (a saved
+  // session), not from typing a password. Only then is the app locked behind
+  // fingerprint / face unlock, so a user who just signed in is never asked.
+  var restoredLaunch = false;
+
+  void restoreLock(String userId) {
+    restoredLaunch = true;
+    Future.microtask(() => ref.read(appLockProvider.notifier).evaluate(userId));
+  }
+
+  final initialSession = ref.read(authStateProvider).value;
+  if (sessionChecked && initialSession != null) {
+    restoreLock(initialSession.user.id);
+  }
+
+  // AUTH-4: a launch whose first session check ends signed out asks whether an
+  // announcement is showing. Started in a microtask because a provider may not
+  // change another provider while it is still being built.
+  void beginAnnouncement() {
+    Future.microtask(() => ref.read(announcementFlowProvider.notifier).begin());
+  }
+
+  if (sessionChecked && ref.read(authStateProvider).value == null) {
+    beginAnnouncement();
+  }
+
   ref.listen(authStateProvider, (_, next) {
-    if (!next.isLoading) sessionChecked = true;
+    if (next.value == null) restoredLaunch = false;
+    if (!next.isLoading) {
+      if (!sessionChecked) {
+        final session = next.value;
+        if (session == null) {
+          beginAnnouncement();
+        } else {
+          restoreLock(session.user.id);
+        }
+      }
+      sessionChecked = true;
+    }
     refreshNotifier.value++;
   });
   ref.listen(hasCompletedOnboardingProvider, (_, _) {
+    refreshNotifier.value++;
+  });
+  ref.listen(clientProfileProvider, (_, _) {
+    refreshNotifier.value++;
+  });
+  ref.listen(appLockProvider, (_, _) {
+    refreshNotifier.value++;
+  });
+  ref.listen(announcementFlowProvider, (_, _) {
     refreshNotifier.value++;
   });
 
@@ -120,6 +278,11 @@ GoRouter appRouter(Ref ref) {
         onboardingDone: ref.read(hasCompletedOnboardingProvider),
         sessionChecked: sessionChecked,
         authenticated: !authState.isLoading && authState.value != null,
+        profileGate: profileGateFor(ref.read(clientProfileProvider)),
+        announcementPhase: ref.read(announcementFlowProvider).phase,
+        appLock: restoredLaunch
+            ? ref.read(appLockProvider)
+            : AppLockPhase.unlocked,
       );
     },
     routes: [
@@ -138,6 +301,41 @@ GoRouter appRouter(Ref ref) {
       GoRoute(
         path: AppRoutes.register,
         builder: (context, state) => const RegisterScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.checkEmail,
+        builder: (context, state) {
+          final email = state.extra;
+          return CheckEmailScreen(email: email is String ? email : null);
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.unlock,
+        builder: (context, state) => const UnlockScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.help,
+        builder: (context, state) => const HelpScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.announcement,
+        builder: (context, state) => const AnnouncementScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.completeProfile,
+        builder: (context, state) => const CompleteProfileScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.privacyConsent,
+        builder: (context, state) => const PrivacyConsentScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.twoFactor,
+        builder: (context, state) => const TwoFactorScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.forgotPassword,
+        builder: (context, state) => const ForgotPasswordScreen(),
       ),
       GoRoute(
         path: AppRoutes.home,
