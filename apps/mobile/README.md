@@ -95,3 +95,74 @@ Staff functions are not in the app.
   emulator: Android Settings > Security > Screen lock).
 - Providers added in MOB-1 are written by hand (no `build_runner` run needed).
 - Run the tests with `flutter test`.
+
+<!-- mob-2-booking -->
+## Booking and rescheduling (MOB-2)
+
+A signed-in client can book services, answer the questionnaire and reschedule from the app. The rules and messages come from the server, so they match the web app.
+
+### Running it
+
+The app reads its settings from `--dart-define`, not from a file:
+
+```bash
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:3000/api --dart-define=API_VERSION=v1
+```
+
+`10.0.2.2` is how the Android emulator reaches the backend on the host machine.
+
+### What the client can do
+
+- **Book:** Home > Book a service. Steps: service, location, date and time, cart, questions, review. Several services can go in one booking (up to 10). One Reference Number covers the cart.
+- **See the unpaid booking:** Home shows a card with the Reference Number, items, total and pay-by time.
+- **Reschedule:** Reschedule on the Home card or on the confirmation screen. The button only shows while the server would allow it.
+- Paying is not in this ticket (MOB-3). Cancelling and expedite requests stay on the web.
+
+### Server refusals
+
+The app shows the server's own message and does not make up its own.
+
+| Situation | What the app does |
+| --- | --- |
+| Slot is full or gone | Goes back to the cart, clears that slot, asks for a new time |
+| Answer rejected | Goes back to the questions with the message under the question |
+| Unpaid booking already exists | Stays on review and shows the message with the Reference Number |
+| No connection | Stays on review and says nothing was booked |
+
+### Retries do not double-book
+
+Creating a booking and rescheduling send an `Idempotency-Key` header (a UUID).
+
+- One key per attempt. It changes whenever the cart, an answer, a policy tick or the chosen slot changes.
+- After a clear refusal from the server, a new key is made.
+- After a lost connection, the **same key is kept**, so a retry replays the first booking instead of creating another.
+
+### The questionnaire
+
+Questions are drawn from the shared field schema in `packages/contracts`. Supported types: text, number, date, single choice, multiple choice, yes/no, file (PDF, JPG or PNG, up to 5 MB). The renderers are registered in `lib/features/bookings/presentation/widgets/questions/question_registry.dart`.
+
+**Adding a new field type:** add it to the contracts first. `test/features/bookings/form_field_types_contract_test.dart` then fails until the registry has a Flutter renderer for it and `checkFormAnswers` knows how to check it.
+
+### Code map
+
+`lib/features/bookings/`
+
+- `data/`: models, repository, cart rules, answer checks, failures, Manila time helpers
+- `presentation/providers/`: wizard and reschedule controllers
+- `presentation/screens/`: booking wizard and reschedule screens
+- `presentation/widgets/`: steps, questions, Home cards
+
+### Tests
+
+```bash
+dart format lib test
+flutter analyze
+flutter test
+```
+
+### Trying it locally
+
+You need the backend running with at least one active service, a location, schedule slots (web admin > Schedules > Generate slots) and a published questionnaire, plus a client account with the booking permissions. Local emulator tips:
+
+- If a test account has two-step verification on, the email code is not printed anywhere in local development. Use a test account without it.
+- To check a file question, put a small PDF, JPG or PNG on the emulator with `adb push <file> /sdcard/Download/`.
