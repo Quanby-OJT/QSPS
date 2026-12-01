@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
 
 import {
 	ManualVerificationSchema,
@@ -95,6 +96,13 @@ export function ManualVerification() {
 					/>
 				</div>
 			) : null}
+
+			<Link
+				href="/verify/legacy"
+				className="text-primary self-start text-sm font-semibold hover:underline"
+			>
+				Issued before QSPS, with no code under the QR code? Check it here →
+			</Link>
 		</VerificationShell>
 	)
 }

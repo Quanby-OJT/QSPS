@@ -56,6 +56,7 @@ export type ValidRecord =
 	| { entity: "code_mappings"; input: LegacyCodeMappingInput }
 	| { entity: "bookings"; input: LegacyBookingItemInput }
 	| { entity: "payments"; input: LegacyPaymentInput }
+	| { entity: "documents"; input: LegacyDocumentInput }
 
 /** What an owning service's importLegacy did with one record. */
 export interface LegacyImportOutcome {
@@ -310,6 +311,10 @@ export function validateRecord(
 	if (entity === "payments") {
 		const payment = validatePayment(raw, live?.legacy)
 		return payment.ok ? { ok: true, value: { entity, input: payment.value } } : payment
+	}
+	if (entity === "documents") {
+		const document = validateLegacyDocument(raw, live?.legacy, now)
+		return document.ok ? { ok: true, value: { entity, input: document.value } } : document
 	}
 	if (entity === "users") {
 		const user = validateUser(raw)
@@ -616,6 +621,32 @@ export interface LegacyIndex {
 	bookingLegacyIdByReference: ReadonlyMap<string, string | null>
 	paymentLegacyIds: ReadonlySet<string>
 	paymentReferences: ReadonlySet<string>
+	/** MIG-4: every document type QSPS knows; a legacy document must be one of them. */
+	documentTypes?: ReadonlySet<string>
+	/** MIG-4: legacy_id of every imported legacy document. */
+	documentLegacyIds?: ReadonlySet<string>
+	/** MIG-4: `${document_type}:${DOCUMENT NUMBER}` of every document to its legacy_id (null for QSPS documents). */
+	documentLegacyIdByNumber?: ReadonlyMap<string, string | null>
+}
+
+/** MIG-4: the statuses a legacy document can arrive with. */
+export const LEGACY_DOCUMENT_STATUSES = ["valid", "revoked"] as const
+export type LegacyDocumentStatus = (typeof LEGACY_DOCUMENT_STATUSES)[number]
+
+/** MIG-4: one document issued by the legacy system. */
+export interface LegacyDocumentInput {
+	legacyId: string
+	documentType: string
+	/** As printed; kept exactly as the old system had it. */
+	documentNumber: string
+	issuedAt: Date
+	locationId: number
+	status: LegacyDocumentStatus
+	/** Last valid day (YYYY-MM-DD); null when it does not expire. */
+	validUntil: string | null
+	holderName: string
+	/** YYYY-MM-DD; null when the old system did not record it. */
+	holderBirthDate: string | null
 }
 
 const MS_PER_HOUR = 3_600_000
@@ -828,8 +859,108 @@ export function validatePayment(
 	}
 }
 
+const CALENDAR_DATE = /^(\d{4})-(\d{2})-(\d{2})$/
+
+/** A real calendar date written YYYY-MM-DD, or null. */
+export function calendarDate(value: string): string | null {
+	const match = CALENDAR_DATE.exec(value)
+	if (!match) return null
+	const date = new Date(`${value}T00:00:00Z`)
+	return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value ? value : null
+}
+
+/** The key that makes a document number unique: its type and the number, uppercased. */
+export function documentNumberKey(documentType: string, documentNumber: string): string {
+	return `${documentType}:${documentNumber.trim().toUpperCase()}`
+}
+
 /**
- * MIG-3 dry-run for code mappings, bookings and payments. Unresolved
+ * MIG-4: one legacy issued document. The type must be a QSPS document type and
+ * the issuing office must resolve through the code mappings (MIG-3), never
+ * guessed. `issued_at` may be a date (read as midnight, Asia/Manila) or a date
+ * and time.
+ */
+export function validateLegacyDocument(
+	raw: RawRecord,
+	legacy: LegacyIndex | undefined,
+	now: Date
+): Check<LegacyDocumentInput> {
+	const legacyId = requiredText(raw, "legacy_id", MAX_LEGACY_ID)
+	if (!legacyId.ok) return legacyId
+	const documentType = requiredText(raw, "document_type", 64)
+	if (!documentType.ok) return documentType
+	const type = documentType.value.toLowerCase()
+	if (!legacy?.documentTypes?.has(type)) {
+		return {
+			ok: false,
+			error: `Unknown document_type "${documentType.value}": use a QSPS document type such as icv-record`,
+		}
+	}
+	const documentNumber = requiredText(raw, "document_number", 100)
+	if (!documentNumber.ok) return documentNumber
+	const issuedText = textField(raw, "issued_at")
+	if (issuedText === "") return { ok: false, error: "issued_at is required" }
+	const issuedAt = calendarDate(issuedText)
+		? new Date(`${issuedText}T00:00:00+08:00`)
+		: parseLegacyDateTime(issuedText)
+	if (!issuedAt) {
+		return {
+			ok: false,
+			error:
+				"issued_at must be a date like 2019-03-14, or a date and time like 2019-03-14 09:30 (Asia/Manila)",
+		}
+	}
+	if (issuedAt.getTime() > now.getTime()) {
+		return { ok: false, error: "issued_at cannot be in the future" }
+	}
+	const locationCode = requiredText(raw, "location_code", 64)
+	if (!locationCode.ok) return locationCode
+	const locationId = legacy.locationIdByLegacyCode.get(locationCode.value.toUpperCase())
+	if (locationId === undefined) {
+		return {
+			ok: false,
+			error: `Unknown location_code "${locationCode.value}": add it to the code mappings or import the location first`,
+		}
+	}
+	const status = oneOf(raw, "status", LEGACY_DOCUMENT_STATUSES, "valid")
+	if (!status.ok) return status
+	const untilText = textField(raw, "valid_until")
+	const validUntil = untilText === "" ? null : calendarDate(untilText)
+	if (untilText !== "" && !validUntil) {
+		return {
+			ok: false,
+			error: "valid_until must be a date like 2029-03-14, or blank when it does not expire",
+		}
+	}
+	if (validUntil && validUntil < manilaDay(issuedAt)) {
+		return { ok: false, error: "valid_until cannot be before the issue date" }
+	}
+	const holderName = requiredText(raw, "holder_name", 200)
+	if (!holderName.ok) return holderName
+	const birthText = textField(raw, "holder_birth_date")
+	const holderBirthDate = birthText === "" ? null : calendarDate(birthText)
+	if (birthText !== "" && (!holderBirthDate || holderBirthDate > manilaDay(now))) {
+		return { ok: false, error: "holder_birth_date must be a past date like 1980-05-31, or blank" }
+	}
+	return {
+		ok: true,
+		value: {
+			legacyId: legacyId.value,
+			documentType: type,
+			documentNumber: documentNumber.value,
+			issuedAt,
+			locationId,
+			status: status.value,
+			validUntil,
+			holderName: holderName.value,
+			holderBirthDate,
+		},
+	}
+}
+
+/**
+ * MIG-3 dry-run for code mappings, bookings and payments, and MIG-4 for
+ * legacy documents (type and number unique, in the file and against QSPS). Unresolved
  * references are invalid and name what is missing. Rows of one
  * booking_legacy_id must agree on its reference, client, status and date, and
  * list each Service once. Reference Numbers and payment references must be
@@ -943,6 +1074,28 @@ export function classifyLegacyRecords(
 			referenceOwner.set(input.reference, String(rowNumber))
 			if (legacy?.paymentReferences.has(input.reference)) {
 				return result("invalid", "reference is already used by an imported payment")
+			}
+			return result("valid")
+		}
+
+		if (value.entity === "documents") {
+			// MIG-4: already imported, so commit will skip it.
+			const input = value.input
+			if (legacy?.documentLegacyIds?.has(input.legacyId)) return result("valid")
+			const numberKey = documentNumberKey(input.documentType, input.documentNumber)
+			const firstRow = referenceOwner.get(numberKey)
+			if (firstRow !== undefined) {
+				return result(
+					"invalid",
+					`document_type and document_number are also used by row ${firstRow}`
+				)
+			}
+			referenceOwner.set(numberKey, String(rowNumber))
+			if (legacy?.documentLegacyIdByNumber?.has(numberKey)) {
+				return result(
+					"invalid",
+					"document_number is already used by another document of this type in QSPS"
+				)
 			}
 			return result("valid")
 		}

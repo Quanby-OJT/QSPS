@@ -316,7 +316,7 @@ describe("DocumentService revoke and reissue (CRT-8)", () => {
 			expect(updated).toEqual([])
 		})
 
-		it("does not reissue a legacy document yet", async () => {
+		it("does not reissue a legacy document (MIG-4)", async () => {
 			dbAnswers([[legacyDocument]])
 
 			await expect(
