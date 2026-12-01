@@ -21,3 +21,9 @@ Exports include every matching payment and the same totals as the screen when th
 2. Filter by location, category, channel, and cashier, including a mixed booking with an out-of-scope item. Compare scoped and nationwide results.
 3. Open all three downloads and compare the rows and totals with the screen. Use a range larger than one screen page.
 4. Use a signed-in account lacking `reports.sales:read`. Verify that both requests return HTTP 403 and that the corresponding audit entries name the missing permission.
+
+## Display rules
+
+- Rows are listed by report date (receipt issuance date, else the recorded payment date), then payment, in the screen and in every export.
+- The channel shows the payment channel's name; a code with no channel record (such as the onsite cashier or an old-system channel) is shown capitalised.
+- An old-system payment (MIG-3) has no QSPS receipt, so its old reference is shown as the receipt number.

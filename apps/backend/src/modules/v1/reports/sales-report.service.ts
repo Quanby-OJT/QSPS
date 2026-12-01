@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common"
-import { and, asc, eq, exists, gt, gte, ilike, inArray, isNull, lt, or, sql } from "drizzle-orm"
+import { and, asc, eq, exists, gte, ilike, inArray, isNull, lt, or, sql } from "drizzle-orm"
 import { alias } from "drizzle-orm/pg-core"
 
 import type {
@@ -11,6 +11,7 @@ import type {
 import {
 	bookingItems,
 	bookings,
+	paymentChannels,
 	payments,
 	receipts,
 	refundRequests,
@@ -119,22 +120,28 @@ export class SalesReportService {
 					)
 			).mapWith(Boolean)
 		const cashierName = filters.cashier?.replace(/[\\%_]/g, value => `\\${value}`)
-		let lastId = 0
+		// Payments are read in report-date order (receipt date, else recorded date), keyed so batches never skip or repeat.
+		const receivedAt = sql`coalesce(${receipts.issuedAt}, ${payments.createdAt})`
+		let last: { key: string; id: number } | null = null
 
 		while (true) {
 			const batch = await tx
 				.select({
 					paymentId: payments.id,
+					sortKey: sql<string>`extract(epoch from ${receivedAt})::text`,
 					bookingId: bookings.id,
 					referenceNumber: bookings.referenceNumber,
 					client: sql<string>`coalesce(${receipts.clientName}, ${client.name})`,
 					cashier: cashier.name,
-					channel: payments.channelCode,
+					channel: sql<string>`coalesce(${paymentChannels.name}, upper(left(${payments.channelCode}, 1)) || substr(${payments.channelCode}, 2))`,
 					totalCentavos: payments.amountCentavos,
 					convenienceFeeCentavos: payments.convenienceFeeCentavos,
 					paymentStatus: payments.status,
 					bookingStatus: bookings.status,
-					receiptNumber: receipts.receiptNumber,
+					// MIG-3: an old-system payment has no QSPS receipt; show its old reference.
+					receiptNumber: sql<
+						string | null
+					>`coalesce(${receipts.receiptNumber}, case when ${payments.providerCode} = 'legacy' then ${payments.providerReference} end)`,
 					issuedAt: receipts.issuedAt,
 					createdAt: payments.createdAt,
 					settledRefund: settled("refund"),
@@ -145,9 +152,12 @@ export class SalesReportService {
 				.innerJoin(client, eq(client.id, bookings.clientId))
 				.leftJoin(cashier, eq(cashier.id, payments.collectedBy))
 				.leftJoin(receipts, eq(receipts.paymentId, payments.id))
+				.leftJoin(paymentChannels, eq(paymentChannels.code, payments.channelCode))
 				.where(
 					and(
-						gt(payments.id, lastId),
+						last === null
+							? undefined
+							: sql`(extract(epoch from ${receivedAt}), ${payments.id}) > (${last.key}::numeric, ${last.id})`,
 						inArray(payments.status, ["succeeded", "refunded"]),
 						or(
 							and(gte(receipts.issuedAt, start), lt(receipts.issuedAt, end)),
@@ -158,12 +168,12 @@ export class SalesReportService {
 						visibleItem
 					)
 				)
-				.orderBy(asc(payments.id))
+				.orderBy(asc(receivedAt), asc(payments.id))
 				.limit(batchSize)
 
-			const last = batch.at(-1)
-			if (!last) return
-			lastId = last.paymentId
+			const final = batch.at(-1)
+			if (!final) return
+			last = { key: final.sortKey, id: final.paymentId }
 			const items = await tx
 				.select({
 					bookingId: bookingItems.bookingId,
