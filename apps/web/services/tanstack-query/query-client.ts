@@ -57,6 +57,8 @@ export const NON_PERSISTED_QUERY_ROOTS = [
 	"walk-in",
 	"sales-report",
 	"dashboard-reports",
+	// BKG-6: expedite requests carry travel reasons and, for staff, other clients' details.
+	"expedite",
 ] as const
 
 /**

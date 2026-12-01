@@ -208,6 +208,42 @@ export type {
 	CreateWalkInBookingInput,
 } from "./modules/v1/bookings/walk-in.schema.js"
 
+// Expedite booking contracts + schemas (BKG-6)
+export { expediteContract } from "./modules/v1/bookings/expedite.contract.js"
+export {
+	MIN_EXPEDITE_REASON_LENGTH,
+	MAX_EXPEDITE_REASON_LENGTH,
+	MIN_EXPEDITE_REJECTION_LENGTH,
+	MAX_EXPEDITE_REJECTION_LENGTH,
+	EXPEDITE_QUEUE_FILTERS,
+	ExpediteSettingsSchema,
+	ExpediteTravelDocumentInputSchema,
+	RequestExpediteSchema,
+	ExpediteAssignedSlotSchema,
+	ExpediteRequestSchema,
+	StaffExpediteRequestSchema,
+	ExpediteQueueRequestSchema,
+	ExpediteBookingIdSchema,
+	ExpediteSlotsRequestSchema,
+	ExpediteSlotSchema,
+	ApproveExpediteSchema,
+	RejectExpediteSchema,
+} from "./modules/v1/bookings/expedite.schema.js"
+export type {
+	ExpediteSettings,
+	ExpediteTravelDocumentInput,
+	RequestExpediteInput,
+	ExpediteAssignedSlot,
+	ExpediteRequest,
+	StaffExpediteRequest,
+	ExpediteQueueFilter,
+	ExpediteQueueRequest,
+	ExpediteSlotsRequest,
+	ExpediteSlot,
+	ApproveExpediteInput,
+	RejectExpediteInput,
+} from "./modules/v1/bookings/expedite.schema.js"
+
 // Processing contracts + schemas (PRC-1)
 export { processingContract } from "./modules/v1/processing/processing.contract.js"
 export {

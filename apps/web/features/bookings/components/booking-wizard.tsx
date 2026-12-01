@@ -1,6 +1,8 @@
 "use client"
 
 import { useMemo, useState } from "react"
+import type { Route } from "next"
+import Link from "next/link"
 import { useQueryClient } from "@tanstack/react-query"
 import { QRCodeSVG } from "qrcode.react"
 import { toast } from "sonner"
@@ -552,6 +554,17 @@ export function BookingWizard() {
 							</div>
 						))
 					)}
+					{/* BKG-6: a date with no open time can be asked for instead. */}
+					<p className="text-muted-foreground text-sm">
+						No open time on the date you need, for example before an urgent trip?{" "}
+						<Link
+							href={"/book/expedite" as Route}
+							className="text-primary underline-offset-4 hover:underline"
+						>
+							Request an expedite booking
+						</Link>
+						.
+					</p>
 					<WizardActions
 						onBack={() => (editingCartItem ? setStep(STEP_CART) : setStep(STEP_LOCATION))}
 						backLabel={editingCartItem ? "Back to your services" : "Back"}

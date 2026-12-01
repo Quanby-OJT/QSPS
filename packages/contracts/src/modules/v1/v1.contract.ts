@@ -2,6 +2,7 @@ import { oc } from "@orpc/contract"
 
 import { announcementsContract } from "./announcements/announcements.contract.js"
 import { bookingsContract } from "./bookings/bookings.contract.js"
+import { expediteContract } from "./bookings/expedite.contract.js"
 import { walkInContract } from "./bookings/walk-in.contract.js"
 import { certificatesContract } from "./certificates/certificates.contract.js"
 import { formsContract } from "./forms/forms.contract.js"
@@ -31,6 +32,8 @@ export const v1Contract = oc.prefix("/v1").router(
 		announcements: announcementsContract,
 		bookings: bookingsContract,
 		certificates: certificatesContract,
+		// BKG-6: expedite requests and their approval.
+		expedite: expediteContract,
 		health: healthContract,
 		locations: locationsContract,
 		me: meContract,
