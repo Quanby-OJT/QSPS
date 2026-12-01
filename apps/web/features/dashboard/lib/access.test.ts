@@ -188,6 +188,12 @@ describe("navItems", () => {
 					requiredPermission: "settings.payment-channels:manage",
 				}),
 				expect.objectContaining({
+					label: "Kiosks",
+					href: "/kiosks",
+					section: "Administration",
+					requiredPermission: "settings.payment-channels:manage",
+				}),
+				expect.objectContaining({
 					label: "Policies",
 					href: "/policies",
 					section: "Administration",
@@ -346,6 +352,7 @@ describe("navItems", () => {
 			"Forms",
 			"Schedules",
 			"Payment Channels",
+			"Kiosks",
 			"Announcements",
 			"Policies",
 			"Staff activity",
@@ -362,7 +369,7 @@ describe("navItems", () => {
 			getAccessibleNavItems({ roles: [], permissions: ["settings.payment-channels:manage"] }).map(
 				item => item.label
 			)
-		).toEqual(["Dashboard", "Payment Channels"])
+		).toEqual(["Dashboard", "Payment Channels", "Kiosks"])
 
 		expect(
 			getAccessibleNavItems({
@@ -379,6 +386,7 @@ describe("navItems", () => {
 		expect(getDashboardRouteTitle("/services")).toBe("Services")
 		expect(getDashboardRouteTitle("/schedules")).toBe("Schedules")
 		expect(getDashboardRouteTitle("/payment-channels")).toBe("Payment Channels")
+		expect(getDashboardRouteTitle("/kiosks")).toBe("Kiosks")
 		expect(getDashboardRouteTitle("/staff-activity")).toBe("Staff activity")
 		expect(getDashboardRouteTitle("/transaction-monitor")).toBe("Transaction monitor")
 		expect(

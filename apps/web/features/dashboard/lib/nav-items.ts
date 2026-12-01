@@ -158,6 +158,14 @@ export const navItems: readonly DashboardNavItem[] = [
 		requiredPermission: "settings.payment-channels:manage",
 	},
 	{
+		// PAY-9: register and revoke self-service payment kiosks.
+		label: "Kiosks",
+		href: "/kiosks",
+		icon: AccountSetting01Icon,
+		section: "Administration",
+		requiredPermission: "settings.payment-channels:manage",
+	},
+	{
 		label: "Announcements",
 		href: "/announcements",
 		icon: AccountSetting01Icon,

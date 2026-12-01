@@ -777,6 +777,40 @@ export const paymentChannels = createTable("payment_channels", t => ({
 }))
 
 /**
+ * A browser registered as a self-service payment kiosk (PAY-9, TOR VIII.1).
+ * The kiosk holds a random device token; only its SHA-256 hash is stored, so
+ * a copy of this table cannot be used to impersonate a kiosk. A revoked
+ * kiosk is refused at once. Written only by `KioskService`.
+ */
+export const kioskDevices = createTable(
+	"kiosk_devices",
+	t => ({
+		id: t.serial("id").primaryKey(),
+		/** What staff call it, e.g. "Manila lobby kiosk 1". */
+		name: t.text("name").notNull(),
+		/** Where it stands. Shown on the kiosk; recorded on every kiosk payment's audit entry. */
+		locationId: t
+			.integer("location_id")
+			.notNull()
+			.references(() => locations.id, { onDelete: "restrict" }),
+		/** SHA-256 (hex) of the device token. The token itself is shown once, at registration. */
+		tokenHash: t.text("token_hash").notNull().unique(),
+		registeredBy: t
+			.text("registered_by")
+			.notNull()
+			.references(() => users.id, { onDelete: "restrict" }),
+		/** Set when the kiosk was revoked; it is refused from then on. */
+		revokedAt: t.timestamp("revoked_at"),
+		revokedBy: t.text("revoked_by").references(() => users.id, { onDelete: "restrict" }),
+		/** The last time the kiosk was used (opened or looked up a booking). */
+		lastSeenAt: t.timestamp("last_seen_at"),
+		createdAt: t.timestamp("created_at").notNull().defaultNow(),
+		updatedAt: t.timestamp("updated_at").notNull().defaultNow(),
+	}),
+	t => [index("kiosk_devices_location_idx").on(t.locationId)]
+)
+
+/**
  * One attempt to pay a Booking (PAY-1). Status follows state machine 5.3 in
  * DOMAIN-MODEL.md and only `PaymentService` writes this table. Money is
  * integer centavos: `amount_centavos` is the full amount charged (the Booking
@@ -1531,6 +1565,7 @@ export const relations = defineRelations(
 		bookings,
 		bookingItems,
 		paymentChannels,
+		kioskDevices,
 		payments,
 		paymentEvents,
 		refundRequests,
@@ -1777,6 +1812,7 @@ export const schema = Object.assign(
 		bookings,
 		bookingItems,
 		paymentChannels,
+		kioskDevices,
 		payments,
 		paymentEvents,
 		refundRequests,

@@ -21,6 +21,8 @@ const PRIVATE_PATHS = [
 	"/cashier",
 	"/payment-exceptions",
 	"/refunds",
+	"/kiosk",
+	"/kiosks",
 	"/schedules",
 	"/audit-log",
 	"/settings",
