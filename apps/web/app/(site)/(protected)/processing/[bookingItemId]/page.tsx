@@ -30,6 +30,8 @@ export default async function AssessmentPage({
 	const canPrint = canAccess(holder, { requiredPermission: "certificates.documents:print" })
 	// CRT-8: show Revoke and Reissue only to staff who hold the key.
 	const canRevoke = canAccess(holder, { requiredPermission: "certificates.documents:revoke" })
+	// OFF-1: allow offline walk-in/assessment queueing when connectivity drops.
+	const canUseOffline = canAccess(holder, { requiredPermission: "processing.offline:use" })
 
 	return (
 		<AssessmentView
@@ -39,6 +41,7 @@ export default async function AssessmentPage({
 			canRelease={canRelease}
 			canPrint={canPrint}
 			canRevoke={canRevoke}
+			canUseOffline={canUseOffline}
 		/>
 	)
 }
