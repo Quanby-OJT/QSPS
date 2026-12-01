@@ -8,6 +8,7 @@ import {
 	formSubmissions,
 	formTemplates,
 	locations,
+	paymentChannels,
 	services,
 	serviceSteps,
 	stepResults,
@@ -17,6 +18,9 @@ import {
 import { db } from "@/common/database/database.client"
 
 type Field = CustomReportField & { expression: SQL }
+/** A stored code such as in_assessment, shown as "In assessment" like the other reports. */
+const readable = (value: SQL) =>
+	sql`upper(left(${value}::text, 1)) || replace(substr(${value}::text, 2), '_', ' ')`
 const field = (
 	key: string,
 	label: string,
@@ -36,21 +40,32 @@ const fixedFields = [
 	),
 	field("location", "Location", "Booking", sql`${locations.name}`),
 	field("service", "Service", "Booking", sql`${services.name}`),
-	field("bookingStatus", "Booking status", "Booking", sql`${bookings.status}`),
-	field("itemStatus", "Item status", "Booking", sql`${bookingItems.status}`),
-	field("itemFee", "Service fee (centavos)", "Booking", sql`${bookingItems.feeCentavos}`, {
-		kind: "number",
-	}),
+	field("bookingStatus", "Booking status", "Booking", readable(sql`${bookings.status}`)),
+	field("itemStatus", "Item status", "Booking", readable(sql`${bookingItems.status}`)),
+	field(
+		"itemFee",
+		"Service fee (PHP)",
+		"Booking",
+		sql`round(${bookingItems.feeCentavos} / 100.0, 2)`,
+		{
+			kind: "number",
+		}
+	),
 	field("clientName", "Client name", "Client profile", sql`${users.name}`, { groupable: false }),
 	field("nationality", "Nationality", "Client profile", sql`${users.nationality}`),
-	field("paymentChannel", "Payment channel", "Payment", sql`payment_row.channel`),
-	field("paymentStatus", "Payment status", "Payment", sql`payment_row.status`),
+	field(
+		"paymentChannel",
+		"Payment channel",
+		"Payment",
+		sql`coalesce((select ${paymentChannels.name} from ${paymentChannels} where ${paymentChannels.code} = payment_row.channel), upper(left(payment_row.channel, 1)) || substr(payment_row.channel, 2))`
+	),
+	field("paymentStatus", "Payment status", "Payment", readable(sql`payment_row.status`)),
 	field("receipt", "Receipt number", "Payment", sql`payment_row.receipt`, { groupable: false }),
 	field("documentNumber", "Document number", "Document", sql`document_row.number`, {
 		groupable: false,
 	}),
 	field("documentType", "Document type", "Document", sql`document_row.type`),
-	field("documentStatus", "Document status", "Document", sql`document_row.status`),
+	field("documentStatus", "Document status", "Document", readable(sql`document_row.status`)),
 ]
 
 function reportAnswer(answers: SQL, fieldId: number, kind: Field["kind"], multipleChoice: boolean) {

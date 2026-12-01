@@ -84,7 +84,9 @@ export function resolveCustomReport(definition: CustomReportDefinition, registry
 		}
 		switch (filter.operator) {
 			case "equals":
-				return sql`${expression} = ${value}`
+				return kind === "text"
+					? sql`lower(${expression}::text) = lower(btrim(${value}::text))`
+					: sql`${expression} = ${value}`
 			case "contains":
 				return sql`strpos(lower(${expression}), lower(${value}::text)) > 0`
 			case "atLeast":
