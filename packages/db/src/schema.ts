@@ -661,11 +661,15 @@ export const documents = createTable(
 		statusChangedBy: t
 			.text("status_changed_by")
 			.references(() => users.id, { onDelete: "restrict" }),
+		/** MIG-4: the document's id in the legacy system; null for documents QSPS issued. */
+		legacyId: t.text("legacy_id"),
 		createdAt: t.timestamp("created_at").notNull().defaultNow(),
 		updatedAt: t.timestamp("updated_at").notNull().defaultNow(),
 	}),
 	t => [
 		uniqueIndex("documents_type_number_uq").on(t.documentType, t.documentNumber),
+		// MIG-4: a legacy QR code resolves to one document. Nulls (QSPS documents) never clash.
+		uniqueIndex("documents_legacy_id_uq").on(t.legacyId),
 		// At most one valid document per Booking Item: issuing twice can never
 		// create a second one. A reissue (CRT-8) supersedes the old row first.
 		uniqueIndex("documents_booking_item_valid_uq")
@@ -1062,7 +1066,9 @@ export const importBatches = createTable(
 		entity: t
 			.text("entity")
 			.notNull()
-			.$type<"locations" | "services" | "users" | "code_mappings" | "bookings" | "payments">(),
+			.$type<
+				"locations" | "services" | "users" | "code_mappings" | "bookings" | "payments" | "documents"
+			>(),
 		mode: t.text("mode").notNull().default("dry-run").$type<"dry-run" | "commit">(),
 		status: t
 			.text("status")

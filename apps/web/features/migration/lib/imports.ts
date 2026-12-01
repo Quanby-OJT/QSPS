@@ -9,6 +9,7 @@ export const ENTITY_LABELS: Record<ImportEntity, string> = {
 	code_mappings: "Code mappings",
 	bookings: "Bookings",
 	payments: "Payments",
+	documents: "Issued documents",
 }
 
 export const BATCH_STATUS_LABELS: Record<ImportBatchStatus, string> = {

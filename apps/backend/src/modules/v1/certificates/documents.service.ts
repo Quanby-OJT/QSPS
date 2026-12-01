@@ -12,6 +12,8 @@ import type {
 	HumanRemainsDetails,
 	IcvIssueDetails,
 	IssueDocumentInput,
+	LegacyManualVerificationInput,
+	LegacyQrVerificationInput,
 	ManualVerificationInput,
 	MedicalExemptionDetails,
 	MyDocuments,
@@ -42,6 +44,7 @@ import { env } from "@/config/env.config"
 import { readableAnswers } from "@/modules/v1/forms/form-answers-display"
 
 import { BookingService, type Transaction } from "../bookings/bookings.service"
+import type { LegacyDocumentInput, LegacyImportOutcome } from "../migration/import-rules"
 import { newVerificationToken } from "../payments/receipt-number"
 import {
 	isPeItem,
@@ -70,6 +73,11 @@ import {
 	serviceDocumentTypeFor,
 	shipSanitation,
 } from "./document-types/registry"
+import {
+	GenericLegacyQrResolver,
+	LEGACY_QR_RESOLVER,
+	type LegacyQrResolver,
+} from "./legacy-qr-resolver"
 import { holderNameOf, maskName } from "./mask-name"
 import { openPayload, parsePayloadKey, payloadAad, sealPayload } from "./payload-cipher"
 import { PE_RBAC, PE_SCOPE } from "./pe-access.tokens"
@@ -183,6 +191,16 @@ function readablePayload(row: {
 	return openPayload(row.payload, payloadKey, payloadAad(row.documentType, row.documentNumber))
 }
 
+/** MIG-4: the holder's birth date (YYYY-MM-DD) from a payload, or null when it has none. */
+function holderBirthDateOf(payload: Record<string, unknown>): string | null {
+	const holder = payload.holder
+	if (holder && typeof holder === "object" && "birthDate" in holder) {
+		const birthDate = (holder as { birthDate?: unknown }).birthDate
+		if (typeof birthDate === "string") return birthDate.slice(0, 10)
+	}
+	return null
+}
+
 /** The public page a document's QR code points to (built in CRT-2, Flow D step 5). */
 export function documentVerifyUrl(token: string): string {
 	return `${env.APP_WEB_URL}/verify/${token}`
@@ -242,7 +260,11 @@ export class DocumentService {
 		@Optional()
 		@Inject(PE_RBAC)
 		private readonly peRbac?: Pick<RbacService, "getMissingPermissions" | "recordPermissionDenial">,
-		@Optional() @Inject(PE_SCOPE) private readonly peScope?: Pick<ScopeService, "assert">
+		@Optional() @Inject(PE_SCOPE) private readonly peScope?: Pick<ScopeService, "assert">,
+		// MIG-4: reads a legacy QR code. MIG-5 provides the real format; until then the generic one.
+		@Optional()
+		@Inject(LEGACY_QR_RESOLVER)
+		private readonly legacyQrResolver: LegacyQrResolver = new GenericLegacyQrResolver()
 	) {}
 
 	async assertPeClearancePermission(bookingItemId: number, actorId: string): Promise<void> {
@@ -956,6 +978,132 @@ export class DocumentService {
 		return this.toVerification(row, now)
 	}
 
+	/**
+	 * MIG-4: the lookup behind a QR code printed by the old system, or an old
+	 * verification URL that now lands on QSPS. The resolver reads the legacy id
+	 * out of it; only a `legacy` document can match. Any miss is the same 404.
+	 */
+	async verifyLegacy(
+		input: LegacyQrVerificationInput,
+		now: Date = new Date()
+	): Promise<DocumentVerification> {
+		const legacyId = this.legacyQrResolver.resolve(input.content)
+		if (!legacyId) throw noRecord()
+		const [row] = await this.verificationRows(
+			and(eq(documents.source, "legacy"), eq(documents.legacyId, legacyId)) as SQL,
+			1
+		)
+		if (!row) throw noRecord()
+		return this.toVerification(row, now)
+	}
+
+	/**
+	 * MIG-4: manual check of a legacy document, which has no code under its QR
+	 * code: the number as printed plus the holder's birth date. The number alone
+	 * is never enough. A document imported without a birth date cannot be found
+	 * this way, only by its QR code.
+	 */
+	async verifyLegacyByNumber(
+		input: LegacyManualVerificationInput,
+		now: Date = new Date()
+	): Promise<DocumentVerification> {
+		// Unique per document type, so a number can appear once per type at most.
+		const rows = await this.verificationRows(
+			and(
+				eq(documents.source, "legacy"),
+				sql`upper(trim(${documents.documentNumber})) = ${input.documentNumber}`
+			) as SQL,
+			20
+		)
+		const row = rows.find(
+			candidate => holderBirthDateOf(readablePayload(candidate)) === input.birthDate
+		)
+		if (!row) throw noRecord()
+		return this.toVerification(row, now)
+	}
+
+	/**
+	 * MIG-4 (Flow F step 3): writes one document issued by the legacy system,
+	 * inside the import job's transaction, matched on `legacy_id`; one already
+	 * imported is left unchanged. It keeps the original number, issue date,
+	 * issuing Location and status, has no Booking Item and no issuing officer,
+	 * and gets a new Verification Token. The payload holds only the holder's
+	 * name and birth date (sealed for a CRT-7 type). No PDF is drawn and no
+	 * Notification is sent. Never updates a `qsps` document.
+	 */
+	async importLegacy(
+		tx: Transaction,
+		input: LegacyDocumentInput,
+		actorId: string | null
+	): Promise<LegacyImportOutcome> {
+		const [existing] = await tx
+			.select({ id: documents.id })
+			.from(documents)
+			.where(eq(documents.legacyId, input.legacyId))
+			.limit(1)
+		if (existing) return { outcome: "skipped", targetId: String(existing.id) }
+
+		const type = documentTypeFor(input.documentType)
+		if (!type) {
+			throw new ORPCError("CONFLICT", {
+				message: `Unknown document_type "${input.documentType}"`,
+			})
+		}
+		const payload: Record<string, unknown> = {
+			holder: { name: input.holderName, birthDate: input.holderBirthDate },
+			legacy: true,
+		}
+
+		const [row] = await tx
+			.insert(documents)
+			.values({
+				bookingItemId: null,
+				documentType: type.type,
+				documentNumber: input.documentNumber,
+				verificationToken: newVerificationToken(),
+				issuingLocationId: input.locationId,
+				issuedBy: null,
+				issuedAt: input.issuedAt,
+				validUntil: input.validUntil,
+				status: input.status,
+				source: "legacy",
+				payload: storedPayload(type, input.documentNumber, payload),
+				statusReason: input.status === "revoked" ? "Revoked in the legacy system" : null,
+				legacyId: input.legacyId,
+				createdAt: input.issuedAt,
+				updatedAt: input.issuedAt,
+			})
+			.onConflictDoNothing()
+			.returning({ id: documents.id })
+		if (!row) {
+			throw new ORPCError("CONFLICT", {
+				message: `Document number ${input.documentNumber} is already used for this document type`,
+			})
+		}
+
+		await this.auditService.record(
+			{
+				domain: AUDIT_DOMAIN_CERTIFICATES,
+				action: "document.import",
+				actorId,
+				targetType: "document",
+				targetId: String(row.id),
+				oldValue: null,
+				// No holder name or birth date: the audit keeps only what identifies the document.
+				newValue: {
+					legacyId: input.legacyId,
+					documentType: type.type,
+					documentNumber: input.documentNumber,
+					issuingLocationId: input.locationId,
+					status: input.status,
+					source: "legacy",
+				},
+			},
+			tx
+		)
+		return { outcome: "imported", targetId: String(row.id) }
+	}
+
 	private verificationRows(where: SQL, limit: number) {
 		return db
 			.select({
@@ -989,7 +1137,7 @@ export class DocumentService {
 		now: Date
 	): DocumentVerification {
 		const type = documentTypeFor(row.documentType)
-		// A type QSPS cannot describe (legacy imports, MIG-4) is out of scope here.
+		// Every document has a QSPS type; legacy imports are refused one QSPS does not know (MIG-4).
 		if (!type) throw noRecord()
 		const validUntil = row.validUntil ?? null
 		const outcome = row.payload.analysisOutcome
@@ -1082,8 +1230,9 @@ export class DocumentService {
 		const found = await this.documentInScope(input.documentId, actorId, scope, "document.reissue")
 		const bookingItemId = found.bookingItemId
 		if (found.source !== "qsps" || bookingItemId === null) {
+			// MIG-4: QSPS holds no Booking or printed details to rebuild a legacy document from.
 			throw new ORPCError("CONFLICT", {
-				message: "A legacy document can be revoked, but not reissued yet",
+				message: "A legacy document can be revoked, but not reissued",
 			})
 		}
 		const now = new Date()

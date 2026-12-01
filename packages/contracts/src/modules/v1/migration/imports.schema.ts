@@ -12,6 +12,7 @@ export const IMPORT_ENTITIES = [
 	"code_mappings",
 	"bookings",
 	"payments",
+	"documents",
 ] as const
 export const ImportEntitySchema = z.enum(IMPORT_ENTITIES)
 

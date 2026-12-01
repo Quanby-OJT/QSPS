@@ -1,4 +1,4 @@
-# Legacy import staging format (MIG-1 to MIG-3)
+# Legacy import staging format (MIG-1 to MIG-4)
 
 The legacy schema is not available yet (PRD decision B3), so QSPS imports from a
 neutral staging format. MIG-5 maps the real legacy database to the files below.
@@ -162,7 +162,38 @@ The reconciliation CSV of a payments batch compares, per Manila day and in
 total, the count and amount in the file with what was imported, and marks each
 line `Equal` or `DIFFERENT`. Sample: `samples/payments.sample.csv`.
 
+## Issued documents (`entity = documents`)
+
+Documents the legacy system issued, so their QR codes and numbers still verify
+on the public portal. Import after the code mappings, because each row's office
+resolves through them. Only the record is imported: no PDF is drawn again.
+
+| Column              | Required | Rule                                                                                   |
+| ------------------- | -------- | -------------------------------------------------------------------------------------- |
+| `legacy_id`         | yes      | the document's id in the legacy system (what its QR code or old URL carries); unique   |
+| `document_type`     | yes      | a QSPS document type, e.g. `icv-record`, `sanitary-permit` (DOMAIN-MODEL.md section 4) |
+| `document_number`   | yes      | as printed, kept exactly; unique per type in the file and in QSPS (case ignored)       |
+| `issued_at`         | yes      | `YYYY-MM-DD` (midnight, Asia/Manila) or a date and time; not in the future             |
+| `location_code`     | yes      | the issuing office; resolves through the code mappings or a location's `legacy_id`     |
+| `status`            | no       | `valid` (default) or `revoked`                                                         |
+| `valid_until`       | no       | last valid day, `YYYY-MM-DD`, not before the issue date; blank when it does not expire |
+| `holder_name`       | yes      | the holder as printed; public verification shows it masked                             |
+| `holder_birth_date` | no       | `YYYY-MM-DD`; needed for the manual check by number and birth date, never shown        |
+
+- An unknown `document_type` or office is invalid, never guessed.
+- Each document gets a new QSPS Verification Token. Its old QR code keeps
+  working: `/verify/legacy/<old path>?<old query>` (where the old verification
+  host is redirected) and `?qr=<scanned text>` read the `legacy_id` out of the
+  content. The reader for the real QR format arrives with MIG-5.
+- Anyone can also check one at `/verify/legacy` by its number and the holder's
+  birth date.
+- Staff can revoke an imported document; verification shows that at once. A
+  legacy document is never reissued.
+
+Sample (made-up data): `samples/documents.sample.csv`. Its last two rows are
+invalid on purpose (a number used twice, an unknown type) to show the dry-run.
+
 ## Order of a full import
 
-Locations, Services, Client accounts, Code mappings, Bookings, Payments.
-Issued documents (MIG-4) add their own section here.
+Locations, Services, Client accounts, Code mappings, Bookings, Payments,
+Issued documents.

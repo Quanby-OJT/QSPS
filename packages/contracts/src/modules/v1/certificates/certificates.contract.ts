@@ -6,6 +6,8 @@ import {
 	DocumentTokenParamSchema,
 	DocumentVerificationSchema,
 	IssueDocumentSchema,
+	LegacyManualVerificationSchema,
+	LegacyQrVerificationSchema,
 	ManualVerificationSchema,
 	MyDocumentsSchema,
 	ReissueDocumentSchema,
@@ -71,6 +73,28 @@ export const certificatesContract = {
 			tags: ["Certificates"],
 		})
 		.input(ManualVerificationSchema)
+		.output(DocumentVerificationSchema),
+	verifyLegacy: oc
+		.route({
+			method: "GET",
+			path: "/certificates/legacy-verify",
+			summary: "Verify a legacy document by its old QR code",
+			description:
+				"Public, no session (MIG-4). `content` is what a QR code printed by the old system holds, or the path of an old verification URL. Finds the imported legacy document it names and returns the same summary as a QSPS document. Anything unreadable or unknown answers 404 and nothing else. Rate limited.",
+			tags: ["Certificates"],
+		})
+		.input(LegacyQrVerificationSchema)
+		.output(DocumentVerificationSchema),
+	verifyLegacyByNumber: oc
+		.route({
+			method: "GET",
+			path: "/certificates/legacy-verify/number",
+			summary: "Verify a legacy document by its number and the holder's birth date",
+			description:
+				"Public, no session (MIG-4). For a document issued by the old system, which has no code under its QR code: the Document Number as printed plus the holder's birth date. Only legacy documents match. A wrong pair answers 404 and nothing else. Rate limited.",
+			tags: ["Certificates"],
+		})
+		.input(LegacyManualVerificationSchema)
 		.output(DocumentVerificationSchema),
 	revoke: oc
 		.route({

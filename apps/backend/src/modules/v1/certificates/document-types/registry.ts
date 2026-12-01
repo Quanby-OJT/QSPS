@@ -73,6 +73,11 @@ export {
 	shipSanitation,
 }
 
+/** MIG-4: every type a document may have, so a legacy import never invents one. */
+export function knownDocumentTypes(): string[] {
+	return Object.keys(REGISTRY)
+}
+
 /** The definition of an existing document's type, or undefined when QSPS cannot draw it. */
 export function documentTypeFor(
 	type: string | null | undefined

@@ -343,6 +343,9 @@ export {
 	DocumentTokenSchema,
 	DocumentTokenParamSchema,
 	ManualVerificationSchema,
+	LEGACY_QR_MAX_LENGTH,
+	LegacyQrVerificationSchema,
+	LegacyManualVerificationSchema,
 	DocumentVerificationSchema,
 } from "./modules/v1/certificates/certificates.schema.js"
 export type {
@@ -362,6 +365,8 @@ export type {
 	DocumentSummary,
 	MyDocuments,
 	ManualVerificationInput,
+	LegacyQrVerificationInput,
+	LegacyManualVerificationInput,
 	DocumentVerification,
 } from "./modules/v1/certificates/certificates.schema.js"
 

@@ -144,4 +144,25 @@ export class CertificatesController {
 			this.documentService.verifyByNumber(input)
 		)
 	}
+
+	// MIG-4, public: a QR code printed by the old system, or an old verification
+	// URL that now lands on QSPS. Same throttle, same 404 for anything unknown.
+	@AllowAnonymous()
+	@StrictThrottle()
+	@Implement(v1.certificates.verifyLegacy)
+	async verifyLegacy() {
+		return implement(v1.certificates.verifyLegacy).handler(({ input }) =>
+			this.documentService.verifyLegacy(input)
+		)
+	}
+
+	// MIG-4, public: a legacy document's number plus the holder's birth date.
+	@AllowAnonymous()
+	@StrictThrottle()
+	@Implement(v1.certificates.verifyLegacyByNumber)
+	async verifyLegacyByNumber() {
+		return implement(v1.certificates.verifyLegacyByNumber).handler(({ input }) =>
+			this.documentService.verifyLegacyByNumber(input)
+		)
+	}
 }
