@@ -1,26 +1,24 @@
 /**
- * Identity-scoped persistence for the TanStack Query cache.
- *
- * The persisted cache used to live under one shared, user-agnostic IndexedDB
- * key with no `maxAge` and no buster, and it persisted *everything* — session
- * identity and the full `["rbac","users"]` email directory included. On a
- * shared browser profile the next person got the previous user's data restored
- * at mount, readable from DevTools without ever authenticating.
+ * Identity-scoped, encrypted persistence for the TanStack Query cache.
  *
  * Three controls live here:
  *  1. `NON_PERSISTED_QUERY_ROOTS` — an exclusion list; sensitive roots never
  *     reach disk in the first place (see `shouldPersistQuery` in query-client).
- *  2. Identity-scoped storage keys — user A's snapshot is unreachable from
+ *  2. Identity-scoped, AES-GCM encrypted storage — user A's snapshot is
+ *     encrypted with a per-user key derived at sign-in and unreachable from
  *     user B's session even if a purge never ran (crash, expired cookie).
- *  3. `purgePersistedCache()` — the disk half of the sign-out purge.
- *
- * The order is memory → disk → done. A purge that throws
- * must not leave the disk copy behind, so the delete is retried.
+ *  3. `purgePersistedCache()` — wipes both the encrypted cache buckets and the
+ *     per-user encryption keys on sign-out.
  */
 
 import { dehydrate } from "@tanstack/react-query"
 import { del, get, keys, set } from "idb-keyval"
 
+import {
+	decryptOfflinePayload,
+	encryptOfflinePayload,
+	wipeOfflineKeys,
+} from "./offline-crypto"
 import { isPersistedCacheRestoring } from "./persisted-cache-restore"
 import {
 	getQueryClient,
@@ -44,7 +42,7 @@ export const LEGACY_PERSISTED_CACHE_KEY = "REACT_QUERY_OFFLINE_CACHE"
  * to discard every existing snapshot. TanStack drops a restored cache whose
  * buster differs from the current one.
  */
-export const PERSISTED_CACHE_BUSTER = "wc1-1"
+export const PERSISTED_CACHE_BUSTER = "wc1-2"
 
 /**
  * How long a restored snapshot may be. Deliberately far below the 24h `gcTime`
@@ -60,9 +58,8 @@ export const ANONYMOUS_CACHE_IDENTITY = "anon"
 const IDENTITY_STORAGE_KEY = "qsps-cache-identity"
 
 /**
- * FNV-1a. Not a security boundary — it only namespaces cache buckets. Hashing
- * keeps the raw user id out of localStorage, where it would be one more
- * durable identifier sitting on a shared profile.
+ * FNV-1a. Namespaces cache buckets and keeps the raw user id out of
+ * localStorage.
  */
 function hashIdentity(userId: string): string {
 	let hash = 0x811c9dc5
@@ -80,12 +77,9 @@ export function persistedCacheKeyFor(identity: string): string {
 
 /**
  * Dehydrate options shared by `PersistQueryClientProvider` and the flush
- * below. The provider does not inherit these from the QueryClient, so both
- * paths have to name them. `shouldPersistQuery` keeps `session` and `rbac`
- * off disk. `shouldDehydrateMutation` keeps paused mutations.
+ * below.
  */
 export const persistedQueryCacheOptions = {
-	// Only settled data can be saved: a pending query's promise does not survive JSON, and a refused query must not be replayed.
 	shouldDehydrateQuery: (query: Parameters<typeof shouldPersistQuery>[0]) =>
 		query.state.status === "success" && shouldPersistQuery(query),
 	shouldDehydrateMutation,
@@ -95,18 +89,10 @@ export const persistedQueryCacheOptions = {
 
 /**
  * Write the current query cache to IndexedDB immediately.
- *
- * The persister throttles writes. An update reload inside that window would
- * otherwise drop the pending snapshot. Errors are swallowed: the reload still
- * has to happen, and a failed flush must not log.
  */
 export async function flushPersistedQueryCache(): Promise<void> {
 	try {
 		if (typeof window === "undefined") return
-		// The in-memory client is still empty until IndexedDB restore finishes.
-		// Writing now would replace the snapshot, including paused offline
-		// mutations, with that empty client. Skip the write. The reload still
-		// proceeds and restores the snapshot that is already on disk.
 		if (isPersistedCacheRestoring()) return
 
 		const clientState = dehydrate(getQueryClient(), {
@@ -140,8 +126,6 @@ export function readCacheIdentity(): string {
 	try {
 		return window.localStorage.getItem(IDENTITY_STORAGE_KEY) || ANONYMOUS_CACHE_IDENTITY
 	} catch {
-		// Private mode / storage disabled: fall back to the anonymous bucket
-		// rather than sharing one bucket across identities.
 		return ANONYMOUS_CACHE_IDENTITY
 	}
 }
@@ -162,10 +146,9 @@ export function writeCacheIdentity(userId: string | null | undefined): void {
 }
 
 /**
- * Storage adapter for `createAsyncStoragePersister` that rewrites the
- * persister's logical key into an identity-scoped one at call time. Reading it
- * per call (rather than at construction) means a sign-in mid-session starts
- * writing to the new bucket immediately, with no provider remount.
+ * Storage adapter for `createAsyncStoragePersister` that scopes snapshots per
+ * user identity and encrypts/decrypts payloads at rest using the user's
+ * offline encryption key.
  */
 export function createIdentityScopedStorage(idb: {
 	get: (key: string) => Promise<string | undefined>
@@ -175,8 +158,17 @@ export function createIdentityScopedStorage(idb: {
 	const scoped = (key: string) => `${key}:${readCacheIdentity()}`
 
 	return {
-		getItem: async (key: string) => (await idb.get(scoped(key))) ?? null,
-		setItem: (key: string, value: string) => idb.set(scoped(key), value),
+		getItem: async (key: string) => {
+			const identity = readCacheIdentity()
+			const raw = await idb.get(scoped(key))
+			if (!raw) return null
+			return decryptOfflinePayload(raw, identity)
+		},
+		setItem: async (key: string, value: string) => {
+			const identity = readCacheIdentity()
+			const encrypted = await encryptOfflinePayload(value, identity)
+			await idb.set(scoped(key), encrypted)
+		},
 		removeItem: (key: string) => idb.del(scoped(key)),
 	}
 }
@@ -190,11 +182,8 @@ export function isPersistedCacheKey(key: IDBValidKey): key is string {
 }
 
 /**
- * Delete every cache bucket from IndexedDB — not just the current identity's.
- * Sign-out is the one moment we can be sure nothing on this profile should be
- * restorable, so a bucket abandoned by an earlier crashed session goes too.
- *
- * The delete is retried, because a purge that throws must not leave the disk copy.
+ * Delete every cache bucket and offline encryption key from IndexedDB on
+ * sign-out.
  */
 export async function purgePersistedCache(attempts = 3): Promise<void> {
 	if (typeof window === "undefined") return
@@ -205,6 +194,7 @@ export async function purgePersistedCache(attempts = 3): Promise<void> {
 		try {
 			const storedKeys = await keys()
 			await Promise.all(storedKeys.filter(isPersistedCacheKey).map(key => del(key)))
+			await wipeOfflineKeys()
 			return
 		} catch (error) {
 			lastError = error

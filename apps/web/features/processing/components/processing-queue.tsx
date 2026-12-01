@@ -1,9 +1,10 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import type { Route } from "next"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
+import { useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
 import { PageHeader } from "@/core/components/page-header"
@@ -23,23 +24,25 @@ import { useHydrated } from "@/core/hooks/use-hydrated"
 import { cn } from "@/core/lib/utils"
 import { useIsQueryLoading } from "@/services/tanstack-query/use-query-loading"
 import {
+	fetchProcessingItem,
+	processingKeys,
 	useCheckInMutation,
 	useProcessingQueueQuery,
 } from "@/features/processing/api/processing.hooks"
+import { OfflineBanner } from "@/features/processing/components/offline-banner"
+import { PendingOperationsPanel } from "@/features/processing/components/pending-operations-panel"
 import { itemStatusLabel } from "@/features/processing/lib/labels"
+import { useOnlineStatus } from "@/features/pwa/lib/use-online-status"
 import { manilaDateKey, slotTimeRange } from "@/features/schedules/lib/calendar"
 
 /**
- * Processing queue (PRC-1): today's Booking Items at the staff user's
- * Location, and a box to check a client in. A handheld scanner reading the
- * booking's QR code types the Reference Number into the box and presses Enter.
- *
- * Hydration-safe: the server and the client's first render both show the
- * loading line and the generic heading, even when the client already holds a
- * restored copy of the queue.
+ * Processing queue (PRC-1 & OFF-1): today's Booking Items at the staff user's
+ * Location, and a box to check a client in.
  */
-export function ProcessingQueue() {
+export function ProcessingQueue({ canUseOffline = false }: { canUseOffline?: boolean }) {
 	const router = useRouter()
+	const queryClient = useQueryClient()
+	const isOnline = useOnlineStatus()
 	const [date, setDate] = useState(() => manilaDateKey(new Date()))
 	const [referenceNumber, setReferenceNumber] = useState("")
 	const inputRef = useRef<HTMLInputElement>(null)
@@ -50,13 +53,26 @@ export function ProcessingQueue() {
 	const hydrated = useHydrated()
 
 	const loading = !hydrated || isQueryLoading(queue)
-	// Nothing from the cache is shown until the page has hydrated.
 	const data = loading ? undefined : queue.data
 	const location = data?.location
 	const items = data?.items ?? []
+	const offlineBlocked = !isOnline && !canUseOffline
+
+	// Warm today's queue items into the persisted cache while online so staff
+	// with `processing.offline:use` can open and assess them if connectivity drops.
+	useEffect(() => {
+		const todays = data?.items ?? []
+		if (!isOnline || !canUseOffline || todays.length === 0) return
+		for (const item of todays) {
+			void queryClient.prefetchQuery({
+				queryKey: processingKeys.item(item.bookingItemId),
+				queryFn: () => fetchProcessingItem(item.bookingItemId),
+			})
+		}
+	}, [isOnline, canUseOffline, data, queryClient])
 
 	async function checkInByReference(value: string) {
-		if (!value) return
+		if (!value || offlineBlocked) return
 		try {
 			const result = await checkIn.mutateAsync(value)
 			setReferenceNumber("")
@@ -87,6 +103,9 @@ export function ProcessingQueue() {
 				}
 			/>
 
+			<OfflineBanner canUseOffline={canUseOffline} />
+			<PendingOperationsPanel />
+
 			<form
 				onSubmit={submitCheckIn}
 				className="bg-card flex flex-wrap items-end gap-3 rounded-xl border p-4"
@@ -101,13 +120,14 @@ export function ProcessingQueue() {
 						placeholder="QSPS-261117-AB12CD"
 						autoComplete="off"
 						autoFocus
+						disabled={offlineBlocked || !isOnline}
 						className="font-mono uppercase"
 					/>
 				</div>
 				<Button
 					type="submit"
 					className="w-full sm:w-auto"
-					disabled={checkIn.isPending || !referenceNumber.trim()}
+					disabled={offlineBlocked || !isOnline || checkIn.isPending || !referenceNumber.trim()}
 				>
 					{checkIn.isPending ? "Checking in…" : "Check in"}
 				</Button>
@@ -131,7 +151,7 @@ export function ProcessingQueue() {
 				<p className="text-muted-foreground text-sm" role="status">
 					Loading the queue…
 				</p>
-			) : queue.error ? (
+			) : queue.error && items.length === 0 ? (
 				<p className="text-destructive text-sm" role="alert">
 					{queue.error.message}
 				</p>
@@ -145,8 +165,6 @@ export function ProcessingQueue() {
 					No clients are booked at {location.name} on this date.
 				</p>
 			) : (
-				// Wide content scrolls inside its own container so the page body
-				// never scrolls sideways on a phone.
 				<div className="overflow-x-auto rounded-xl border">
 					<Table>
 						<TableHeader>
@@ -187,7 +205,12 @@ export function ProcessingQueue() {
 												type="button"
 												size="sm"
 												variant="outline"
-												disabled={checkIn.isPending || item.paymentStatus !== "paid"}
+												disabled={
+													offlineBlocked ||
+													!isOnline ||
+													checkIn.isPending ||
+													item.paymentStatus !== "paid"
+												}
 												title={
 													item.paymentStatus === "paid"
 														? undefined

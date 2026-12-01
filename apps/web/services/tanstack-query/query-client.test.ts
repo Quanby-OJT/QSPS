@@ -2,10 +2,6 @@ import { describe, expect, it } from "vitest"
 
 import { NON_PERSISTED_QUERY_ROOTS, shouldDehydrateQuery, shouldPersistQuery } from "./query-client"
 
-// The `session` and `rbac` roots (the full user directory, emails included)
-// must never be written to IndexedDB, while offline-first roots like todos must
-// still persist or the PWA loses its offline reads.
-
 interface QueryState {
 	status: string
 	fetchStatus: string
@@ -17,7 +13,6 @@ const pending: QueryState = { status: "pending", fetchStatus: "fetching", data: 
 
 const query = (queryKey: readonly unknown[], state: QueryState = success) => ({ queryKey, state })
 
-// The shape oRPC's tanstack-query utils produce: a nested path segment first.
 const orpcKey = (...path: string[]) => [["orpc", ...path], { type: "query" }]
 
 describe("shouldPersistQuery", () => {
@@ -26,8 +21,15 @@ describe("shouldPersistQuery", () => {
 		["the rbac user directory", ["rbac", "users"]],
 		["rbac roles", ["rbac", "roles"]],
 		["rbac permissions", ["rbac", "permissions"]],
+		["walk-in client directory lookups", ["walk-in", "clients", "09171234567"]],
 	])("never persists %s", (_label, key) => {
 		expect(shouldPersistQuery(query(key))).toBe(false)
+	})
+
+	it("persists non-personal walk-in reference data (slots, active form templates, policies)", () => {
+		expect(shouldPersistQuery(query(["walk-in", "slots", 1]))).toBe(true)
+		expect(shouldPersistQuery(query(["walk-in", "form", 1]))).toBe(true)
+		expect(shouldPersistQuery(query(["walk-in", "policies", 1]))).toBe(true)
 	})
 
 	it("never saves a payment's status to browser storage", () => {
@@ -46,6 +48,7 @@ describe("shouldPersistQuery", () => {
 	it("still persists offline-first application data", () => {
 		expect(shouldPersistQuery(query(orpcKey("example", "todo", "list")))).toBe(true)
 		expect(shouldPersistQuery(query(["todos"]))).toBe(true)
+		expect(shouldPersistQuery(query(["processing", "queue", "2026-12-01"]))).toBe(true)
 	})
 
 	it("keeps persisting pending queries so offline reads survive a reload", () => {
@@ -57,7 +60,7 @@ describe("shouldPersistQuery", () => {
 		expect(shouldPersistQuery(query([{ scope: "session" }]))).toBe(true)
 	})
 
-	it("lists the sensitive roots: the two the audit called out, plus payments (PAY-1)", () => {
+	it("lists the sensitive roots", () => {
 		expect([...NON_PERSISTED_QUERY_ROOTS]).toEqual([
 			"session",
 			"rbac",
@@ -72,8 +75,6 @@ describe("shouldPersistQuery", () => {
 })
 
 describe("shouldDehydrateQuery", () => {
-	// SSR dehydration streams to the same client that made the request, so it
-	// keeps its existing behaviour — only the persistence path is restricted.
 	it("still dehydrates session data for SSR hydration", () => {
 		expect(shouldDehydrateQuery(query(["session"]))).toBe(true)
 	})
