@@ -64,6 +64,7 @@ describe("shouldPersistQuery", () => {
 			"payments",
 			"certificates",
 			"walk-in",
+			"sales-report",
 			"dashboard-reports",
 		])
 	})

@@ -325,6 +325,7 @@ describe("navItems", () => {
 			"Policies",
 			"Staff activity",
 			"Transaction monitor",
+			"Sales and collections",
 			"Operations reports",
 			"Audit log",
 			"Data import",
@@ -354,6 +355,12 @@ describe("navItems", () => {
 		expect(getDashboardRouteTitle("/payment-channels")).toBe("Payment Channels")
 		expect(getDashboardRouteTitle("/staff-activity")).toBe("Staff activity")
 		expect(getDashboardRouteTitle("/transaction-monitor")).toBe("Transaction monitor")
+		expect(
+			getAccessibleNavItems({ roles: [], permissions: ["reports.sales:read"] }).map(
+				item => item.label
+			)
+		).toEqual(["Dashboard", "Sales and collections"])
+		expect(getDashboardRouteTitle("/sales-reports")).toBe("Sales and collections")
 		expect(getDashboardRouteTitle("/operations-reports")).toBe("Operations reports")
 		expect(getDashboardRouteTitle("/audit-log")).toBe("Audit log")
 		expect(getDashboardRouteTitle("/data-import/3")).toBe("Data import")
