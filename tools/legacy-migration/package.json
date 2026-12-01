@@ -1,0 +1,36 @@
+{
+	"name": "@repo/legacy-migration",
+	"version": "0.0.1",
+	"description": "MIG-5: turns a restored copy of the legacy database into QSPS staging files, rehearses the import as dry-runs, and checks legacy QR samples. Runs outside the application.",
+	"private": true,
+	"license": "UNLICENSED",
+	"type": "module",
+	"scripts": {
+		"load-fixture": "tsx src/load-fixture.ts",
+		"extract": "tsx src/extract.ts",
+		"rehearse": "tsx src/rehearse.ts",
+		"check-qr": "tsx src/check-qr-samples.ts",
+		"purge": "tsx src/purge.ts",
+		"format": "prettier --check \"src/**/*.ts\"",
+		"format:fix": "prettier --write \"src/**/*.ts\"",
+		"lint": "eslint --flag unstable_native_nodejs_ts_config \"src/**/*.ts\" --fix",
+		"test": "vitest run",
+		"typecheck": "tsc --noEmit"
+	},
+	"dependencies": {
+		"pg": "catalog:"
+	},
+	"devDependencies": {
+		"@repo/eslint-config": "workspace:*",
+		"@repo/prettier-config": "workspace:*",
+		"@repo/tsconfig": "workspace:*",
+		"@types/node": "catalog:",
+		"@types/pg": "catalog:",
+		"eslint": "catalog:",
+		"prettier": "catalog:",
+		"tsx": "catalog:",
+		"typescript": "catalog:",
+		"vitest": "^4.1.12"
+	},
+	"prettier": "@repo/prettier-config"
+}

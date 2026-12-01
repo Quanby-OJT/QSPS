@@ -1,0 +1,5 @@
+# MIG-5: everything read from or derived from the legacy database is personal
+# data. It never enters the repository: extract and rehearse write under out/,
+# a restored dump goes under dumps/, and `pnpm purge` deletes both after sign-off.
+out/
+dumps/

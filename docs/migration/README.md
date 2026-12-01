@@ -1,4 +1,4 @@
-# Legacy import staging format (MIG-1 to MIG-4)
+# Legacy import staging format (MIG-1 to MIG-5)
 
 The legacy schema is not available yet (PRD decision B3), so QSPS imports from a
 neutral staging format. MIG-5 maps the real legacy database to the files below.
@@ -197,3 +197,11 @@ invalid on purpose (a number used twice, an unknown type) to show the dry-run.
 
 Locations, Services, Client accounts, Code mappings, Bookings, Payments,
 Issued documents.
+
+## Producing the files and cutting over (MIG-5)
+
+`tools/legacy-migration/` turns a restored copy of the legacy database into
+these files (`extract`), rehearses the load as dry-runs with a sign-off sheet
+(`rehearse`), and checks BOQ's legacy QR samples (`check-qr`). Until the real
+dump is handed over it runs against a made-up legacy database. The cutover
+steps, owners, checks and rollback are in `CUTOVER-RUNBOOK.md`.

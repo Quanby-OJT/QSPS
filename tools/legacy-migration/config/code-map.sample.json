@@ -1,0 +1,11 @@
+{
+	"$comment": "MIG-5: legacy office and service codes and the QSPS Location and Service code each one means. Made-up codes for fixtures/legacy-sample.sql. Copy to code-map.json and fill from the real dump with BOQ; a code left out is reported, never guessed.",
+	"location": {
+		"MNL01": "MNL",
+		"CRK01": "CRK"
+	},
+	"service": {
+		"PE": "PHYSICAL-EXAM",
+		"SAN": "SANITARY-PERMIT"
+	}
+}
