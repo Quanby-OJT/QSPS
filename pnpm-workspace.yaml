@@ -2,6 +2,8 @@ packages:
   - apps/*
   - packages/*
   - tooling/*
+  # MIG-5: legacy migration scripts, run outside the application.
+  - tools/*
 
 catalog:
   # The Better Auth CLI (`pnpm auth:generate`). Keep it on the same version as better-auth.

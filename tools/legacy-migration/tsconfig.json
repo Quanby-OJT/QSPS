@@ -1,0 +1,11 @@
+{
+	"extends": "@repo/tsconfig/tool",
+	"compilerOptions": {
+		"types": ["node"],
+		"noEmit": true,
+		"emitDeclarationOnly": false,
+		"declaration": false,
+		"declarationMap": false
+	},
+	"include": ["src/**/*"]
+}
