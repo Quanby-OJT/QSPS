@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:mobile/shared/widgets/brand_logo.dart';
 
 /// Shown only while the launch's first session check runs.
 ///
 /// Without it the router had to pick a screen before it knew who was signed
 /// in, so it showed /login and then jumped to Home for a signed-in user. Same
-/// rocket as the login screen so the hand-off to either screen reads as one
+/// logo as the login screen so the hand-off to either screen reads as one
 /// app; no text, because there is nothing for the user to do yet.
 class StartupScreen extends StatelessWidget {
   const StartupScreen({super.key});
@@ -18,11 +19,7 @@ class StartupScreen extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.rocket_launch_rounded,
-              size: 64,
-              color: colorScheme.primary,
-            ),
+            const BrandLogo(size: 88),
             const SizedBox(height: 32),
             SizedBox.square(
               dimension: 24,
