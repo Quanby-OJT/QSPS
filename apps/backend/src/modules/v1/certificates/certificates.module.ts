@@ -10,6 +10,7 @@ import { BookingsModule } from "../bookings/bookings.module"
 import { CertificatesController } from "./certificates.controller"
 import { DocumentPdfController } from "./document-pdf.controller"
 import { DocumentService } from "./documents.service"
+import { GenericLegacyQrResolver, LEGACY_QR_RESOLVER } from "./legacy-qr-resolver"
 import { PE_RBAC, PE_SCOPE } from "./pe-access.tokens"
 import { PrintoutsController } from "./printouts/printouts.controller"
 import { PrintoutService } from "./printouts/printouts.service"
@@ -27,8 +28,11 @@ import { SeminarSessionService } from "./seminars/seminar-sessions.service"
 		SeminarSessionService,
 		{ provide: PE_RBAC, useExisting: RbacService },
 		{ provide: PE_SCOPE, useExisting: ScopeService },
+		// MIG-4: reads legacy QR codes. MIG-5 swaps in the resolver for the real format.
+		{ provide: LEGACY_QR_RESOLVER, useClass: GenericLegacyQrResolver },
 	],
-	// Exported so processing can auto-issue inside the clearing transaction.
+	// Exported so processing can auto-issue inside the clearing transaction, and the
+	// migration import can write legacy documents (MIG-4).
 	exports: [DocumentService],
 })
 export class CertificatesModule {}

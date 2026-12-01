@@ -8,6 +8,7 @@ import { Pool } from "pg"
 
 import {
 	ADMIN_ROLE,
+	CUSTOM_REPORT_STARTER,
 	PERMISSION_NAMES,
 	ROLE_NAMES,
 	ROLE_PERMISSIONS,
@@ -19,12 +20,14 @@ import {
 	accounts,
 	locations,
 	permissions,
+	reportDefinitions,
 	rolePermissions,
 	roles,
 	schema,
-	userScopes,
+	serviceCategories,
 	userRoles,
 	users,
+	userScopes,
 } from "./schema.js"
 import {
 	ALLOW_REMOTE_SEED_ENV,
@@ -391,6 +394,20 @@ async function seedDatabase() {
 				await tx.insert(userRoles).values(row).onConflictDoNothing()
 			}
 			userRoleCount = seedUserRoles.length
+
+			for (const category of await tx
+				.select({ id: serviceCategories.id })
+				.from(serviceCategories)) {
+				await tx
+					.insert(reportDefinitions)
+					.values({
+						serviceCategoryId: category.id,
+						name: "Transactions for the period",
+						definition: CUSTOM_REPORT_STARTER,
+						isStarter: true,
+					})
+					.onConflictDoNothing()
+			}
 
 			const [bacolod] = await tx
 				.select({ id: locations.id })

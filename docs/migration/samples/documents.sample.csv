@@ -1,0 +1,6 @@
+legacy_id,document_type,document_number,issued_at,location_code,status,valid_until,holder_name,holder_birth_date
+DOC-9001,icv-record,BOQ/ICV/2019/0001,2019-03-14,L-MNL,valid,,Sample Holder One,1985-06-30
+DOC-9002,icv-record,BOQ/ICV/2019/0002,2019-03-14 10:15,L-MNL,revoked,,Sample Holder Two,1990-01-15
+DOC-9003,sanitary-permit,SP-CRK-2021-077,2021-07-01,L-CRK,valid,2022-06-30,Sample Eatery,
+DOC-9004,icv-record,BOQ/ICV/2019/0001,2019-04-02,L-MNL,valid,,Sample Holder Three,1979-11-02
+DOC-9005,old-health-card,HC-0005,2018-05-05,L-MNL,valid,,Sample Holder Four,1988-08-08

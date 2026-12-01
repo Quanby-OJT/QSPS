@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest"
 import {
 	DocumentVerificationSchema,
 	DocumentVerificationStatusSchema,
+	LegacyManualVerificationSchema,
+	LegacyQrVerificationSchema,
 } from "./certificates.schema.js"
 
 const verification = {
@@ -49,5 +51,31 @@ describe("public verification result (CRT-5)", () => {
 		expect(
 			DocumentVerificationSchema.safeParse({ ...verification, status: "lapsed" }).success
 		).toBe(false)
+	})
+})
+
+describe("legacy document verification input (MIG-4)", () => {
+	it("accepts an old document number with slashes, uppercased, and a birth date", () => {
+		expect(
+			LegacyManualVerificationSchema.parse({
+				documentNumber: " boq/icv/2019/0001 ",
+				birthDate: "1985-06-30",
+			})
+		).toEqual({ documentNumber: "BOQ/ICV/2019/0001", birthDate: "1985-06-30" })
+	})
+
+	it.each([
+		[{ documentNumber: "AB", birthDate: "1985-06-30" }],
+		[{ documentNumber: "BOQ<script>", birthDate: "1985-06-30" }],
+		[{ documentNumber: "BOQ/ICV/2019/0001", birthDate: "30/06/1985" }],
+		[{ documentNumber: "BOQ/ICV/2019/0001", birthDate: "" }],
+	])("refuses %o", input => {
+		expect(LegacyManualVerificationSchema.safeParse(input).success).toBe(false)
+	})
+
+	it("takes QR content up to 500 characters, trimmed, never empty", () => {
+		expect(LegacyQrVerificationSchema.parse({ content: "  D-1 " })).toEqual({ content: "D-1" })
+		expect(LegacyQrVerificationSchema.safeParse({ content: "   " }).success).toBe(false)
+		expect(LegacyQrVerificationSchema.safeParse({ content: "x".repeat(501) }).success).toBe(false)
 	})
 })

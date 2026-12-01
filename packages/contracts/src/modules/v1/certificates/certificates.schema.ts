@@ -305,6 +305,40 @@ export const ManualVerificationSchema = z.object({
 		),
 })
 
+/** Longest legacy QR content the portal accepts (a URL or identifier from the old system). */
+export const LEGACY_QR_MAX_LENGTH = 500
+
+/**
+ * MIG-4: what a QR code printed by the old system holds, as scanned, or the
+ * path and query of an old verification URL that now lands on QSPS. The
+ * server reads the legacy identifier out of it.
+ */
+export const LegacyQrVerificationSchema = z.object({
+	content: z
+		.string()
+		.trim()
+		.min(1, "Scan or enter the code from the document")
+		.max(LEGACY_QR_MAX_LENGTH, "That code is too long to be from a BOQ document"),
+})
+
+/**
+ * MIG-4: manual check of a document issued by the old system, which has no
+ * code under its QR code: the Document Number as printed plus the holder's
+ * birth date. Old numbers do not follow the QSPS pattern, so slashes, dots
+ * and spaces are allowed.
+ */
+export const LegacyManualVerificationSchema = z.object({
+	documentNumber: z
+		.string()
+		.trim()
+		.toUpperCase()
+		.regex(/^[A-Z0-9][A-Z0-9/._ -]{2,99}$/, "Enter the document number as printed"),
+	birthDate: z
+		.string()
+		.trim()
+		.regex(/^\d{4}-\d{2}-\d{2}$/, "Enter the holder's birth date"),
+})
+
 /** What the public page can say about a document: the stored status, plus `expired`. */
 export const DocumentVerificationStatusSchema = z.enum([...DocumentStatusSchema.options, "expired"])
 
@@ -382,6 +416,8 @@ export type IssueDocumentInput = z.infer<typeof IssueDocumentSchema>
 export type DocumentSummary = z.infer<typeof DocumentSummarySchema>
 export type MyDocuments = z.infer<typeof MyDocumentsSchema>
 export type ManualVerificationInput = z.infer<typeof ManualVerificationSchema>
+export type LegacyQrVerificationInput = z.infer<typeof LegacyQrVerificationSchema>
+export type LegacyManualVerificationInput = z.infer<typeof LegacyManualVerificationSchema>
 export type DocumentVerification = z.infer<typeof DocumentVerificationSchema>
 export type RevokeDocumentInput = z.infer<typeof RevokeDocumentSchema>
 export type ReissueDocumentInput = z.infer<typeof ReissueDocumentSchema>

@@ -158,6 +158,67 @@ export type {
 	ResolvePaymentReviewResult,
 } from "./modules/v1/payments/payment-exceptions.schema.js"
 
+// Kiosk contracts + schemas (PAY-9)
+export { kioskContract, kioskDevicesContract } from "./modules/v1/payments/kiosks.contract.js"
+export {
+	KioskTokenSchema,
+	KioskBirthDateSchema,
+	KioskBookingProofSchema,
+	KioskDeviceInputSchema,
+	KioskDeviceSchema,
+	KioskBookingSchema,
+	KioskPayInputSchema,
+	KioskCheckoutSchema,
+	KioskPaymentStatusInputSchema,
+	KioskPaymentStatusSchema,
+	KioskDeviceRowSchema,
+	KioskDeviceListSchema,
+	RegisterKioskSchema,
+	RegisteredKioskSchema,
+	KioskIdParamSchema,
+} from "./modules/v1/payments/kiosks.schema.js"
+export type {
+	KioskBookingProof,
+	KioskDeviceInput,
+	KioskDevice,
+	KioskBooking,
+	KioskPayInput,
+	KioskCheckout,
+	KioskPaymentStatusInput,
+	KioskPaymentStatus,
+	KioskDeviceRow,
+	KioskDeviceList,
+	RegisterKioskInput,
+	RegisteredKiosk,
+} from "./modules/v1/payments/kiosks.schema.js"
+
+// Refund and forfeiture request contracts + schemas (PAY-7)
+export { refundRequestsContract } from "./modules/v1/payments/refund-requests.contract.js"
+export {
+	REFUND_REQUEST_KINDS,
+	RefundRequestKindSchema,
+	REFUND_REQUEST_STATUSES,
+	RefundRequestStatusSchema,
+	RefundRequestSchema,
+	RefundRequestListSchema,
+	ListRefundRequestsSchema,
+	FileRefundRequestSchema,
+	DecideRefundRequestSchema,
+	SettleRefundRequestSchema,
+	RefundRequestActionResultSchema,
+} from "./modules/v1/payments/refund-requests.schema.js"
+export type {
+	RefundRequestKind,
+	RefundRequestStatus,
+	RefundRequest,
+	RefundRequestList,
+	ListRefundRequestsInput,
+	FileRefundRequestInput,
+	DecideRefundRequestInput,
+	SettleRefundRequestInput,
+	RefundRequestActionResult,
+} from "./modules/v1/payments/refund-requests.schema.js"
+
 // Cashier contracts + schemas (PAY-4)
 export { cashierContract } from "./modules/v1/payments/cashier.contract.js"
 export {
@@ -207,6 +268,42 @@ export type {
 	WalkInSlots,
 	CreateWalkInBookingInput,
 } from "./modules/v1/bookings/walk-in.schema.js"
+
+// Expedite booking contracts + schemas (BKG-6)
+export { expediteContract } from "./modules/v1/bookings/expedite.contract.js"
+export {
+	MIN_EXPEDITE_REASON_LENGTH,
+	MAX_EXPEDITE_REASON_LENGTH,
+	MIN_EXPEDITE_REJECTION_LENGTH,
+	MAX_EXPEDITE_REJECTION_LENGTH,
+	EXPEDITE_QUEUE_FILTERS,
+	ExpediteSettingsSchema,
+	ExpediteTravelDocumentInputSchema,
+	RequestExpediteSchema,
+	ExpediteAssignedSlotSchema,
+	ExpediteRequestSchema,
+	StaffExpediteRequestSchema,
+	ExpediteQueueRequestSchema,
+	ExpediteBookingIdSchema,
+	ExpediteSlotsRequestSchema,
+	ExpediteSlotSchema,
+	ApproveExpediteSchema,
+	RejectExpediteSchema,
+} from "./modules/v1/bookings/expedite.schema.js"
+export type {
+	ExpediteSettings,
+	ExpediteTravelDocumentInput,
+	RequestExpediteInput,
+	ExpediteAssignedSlot,
+	ExpediteRequest,
+	StaffExpediteRequest,
+	ExpediteQueueFilter,
+	ExpediteQueueRequest,
+	ExpediteSlotsRequest,
+	ExpediteSlot,
+	ApproveExpediteInput,
+	RejectExpediteInput,
+} from "./modules/v1/bookings/expedite.schema.js"
 
 // Processing contracts + schemas (PRC-1)
 export { processingContract } from "./modules/v1/processing/processing.contract.js"
@@ -316,6 +413,9 @@ export {
 	DocumentTokenSchema,
 	DocumentTokenParamSchema,
 	ManualVerificationSchema,
+	LEGACY_QR_MAX_LENGTH,
+	LegacyQrVerificationSchema,
+	LegacyManualVerificationSchema,
 	DocumentVerificationSchema,
 } from "./modules/v1/certificates/certificates.schema.js"
 export type {
@@ -335,6 +435,8 @@ export type {
 	DocumentSummary,
 	MyDocuments,
 	ManualVerificationInput,
+	LegacyQrVerificationInput,
+	LegacyManualVerificationInput,
 	DocumentVerification,
 } from "./modules/v1/certificates/certificates.schema.js"
 
@@ -641,6 +743,19 @@ export {
 	type RescheduleBookingItemInput,
 	type UpdateBookingItemFormInput,
 } from "./modules/v1/bookings/bookings.schema.js"
+
+export {
+	SalesReportExportSchema,
+	SalesReportQuerySchema,
+	type SalesReport,
+	type SalesReportExport,
+	type SalesReportFilters,
+	type SalesReportQuery,
+	type SalesReportRow,
+	type SalesReportTotals,
+} from "./modules/v1/reports/sales-report.schema.js"
+
+export * from "./modules/v1/reports/custom-reports.schema.js"
 
 // RPT-3: operations reports.
 export type {

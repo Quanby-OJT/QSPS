@@ -122,11 +122,16 @@ export class PaymentService {
 	 * The Payment row is committed before the provider is called, so a
 	 * notification that arrives very fast always finds it. The amount is the
 	 * Booking total plus the channel's convenience fee (zero until PAY-5).
+	 *
+	 * PAY-9: a kiosk pays through here too, for the Booking's owner, with
+	 * `options.kioskDeviceId` (recorded on the audit entry) and its own
+	 * `returnUrl` back to the kiosk screen.
 	 */
 	async create(
 		input: CreatePaymentInput,
 		actorId: string | null,
-		now: Date = new Date()
+		now: Date = new Date(),
+		options: { returnUrl?: (paymentId: number) => string; kioskDeviceId?: number } = {}
 	): Promise<PaymentCheckout> {
 		if (!actorId) {
 			throw new ORPCError("UNAUTHORIZED", { message: "Sign in to pay" })
@@ -214,6 +219,7 @@ export class PaymentService {
 						amountCentavos: row.amountCentavos,
 						convenienceFeeCentavos: row.convenienceFeeCentavos,
 						status: row.status,
+						...(options.kioskDeviceId ? { kioskDeviceId: options.kioskDeviceId } : {}),
 					},
 				},
 				tx
@@ -228,7 +234,9 @@ export class PaymentService {
 				referenceNumber: booking.referenceNumber,
 				amountCentavos,
 				description: `QSPS booking ${booking.referenceNumber}`,
-				returnUrl: `${env.APP_WEB_URL}/payments/return?paymentId=${payment.id}`,
+				returnUrl:
+					options.returnUrl?.(payment.id) ??
+					`${env.APP_WEB_URL}/payments/return?paymentId=${payment.id}`,
 				notifyUrl: `${env.PAYMENT_NOTIFY_BASE_URL}/v1/payments/notifications/${provider.code}`,
 			})
 		} catch (error) {
@@ -804,6 +812,53 @@ export class PaymentService {
 				bookingStatus: "paid",
 			}
 		})
+	}
+
+	/**
+	 * PAY-7: a settled refund. The Payment moves `succeeded` → `refunded`
+	 * (state machine 5.3), in the caller's transaction, and its e-Receipt then
+	 * reads REFUNDED. The money itself was returned outside QSPS. Throws
+	 * CONFLICT, changing nothing, unless the Payment is `succeeded`.
+	 */
+	async markRefunded(
+		tx: Transaction,
+		paymentId: number,
+		options: { actorId: string; refundRequestId: number; now?: Date }
+	): Promise<void> {
+		const now = options.now ?? new Date()
+		const [payment] = await tx
+			.select({ id: payments.id, status: payments.status, bookingId: payments.bookingId })
+			.from(payments)
+			.where(eq(payments.id, paymentId))
+			.for("update")
+		if (!payment) {
+			throw new ORPCError("NOT_FOUND", { message: "Payment not found" })
+		}
+		if (!canTransitionPayment(payment.status, "refunded")) {
+			throw new ORPCError("CONFLICT", {
+				message: `This payment is ${payment.status} and cannot be refunded.`,
+			})
+		}
+		await tx
+			.update(payments)
+			.set({ status: "refunded", updatedAt: now })
+			.where(eq(payments.id, paymentId))
+		await this.auditService.record(
+			{
+				domain: AUDIT_DOMAIN_PAYMENTS,
+				action: "payment.refunded",
+				actorId: options.actorId,
+				targetType: "payment",
+				targetId: String(paymentId),
+				oldValue: { status: payment.status },
+				newValue: {
+					status: "refunded",
+					bookingId: payment.bookingId,
+					refundRequestId: options.refundRequestId,
+				},
+			},
+			tx
+		)
 	}
 
 	/** Move a Payment to failed or expired, if the state machine allows it. */

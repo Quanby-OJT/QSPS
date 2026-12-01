@@ -2,6 +2,7 @@ import { oc } from "@orpc/contract"
 
 import { announcementsContract } from "./announcements/announcements.contract.js"
 import { bookingsContract } from "./bookings/bookings.contract.js"
+import { expediteContract } from "./bookings/expedite.contract.js"
 import { walkInContract } from "./bookings/walk-in.contract.js"
 import { certificatesContract } from "./certificates/certificates.contract.js"
 import { formsContract } from "./forms/forms.contract.js"
@@ -13,6 +14,8 @@ import { turnoverContract } from "./migration/turnover.contract.js"
 import { cashierContract } from "./payments/cashier.contract.js"
 import { paymentExceptionsContract } from "./payments/payment-exceptions.contract.js"
 import { paymentChannelsContract, paymentsContract } from "./payments/payments.contract.js"
+import { kioskContract, kioskDevicesContract } from "./payments/kiosks.contract.js"
+import { refundRequestsContract } from "./payments/refund-requests.contract.js"
 import { policiesContract } from "./policies/policies.contract.js"
 import { policyDocumentsContract } from "./policies/policy-documents.contract.js"
 import { processingContract } from "./processing/processing.contract.js"
@@ -31,6 +34,8 @@ export const v1Contract = oc.prefix("/v1").router(
 		announcements: announcementsContract,
 		bookings: bookingsContract,
 		certificates: certificatesContract,
+		// BKG-6: expedite requests and their approval.
+		expedite: expediteContract,
 		health: healthContract,
 		locations: locationsContract,
 		me: meContract,
@@ -43,6 +48,11 @@ export const v1Contract = oc.prefix("/v1").router(
 		paymentChannels: paymentChannelsContract,
 		cashier: cashierContract,
 		paymentExceptions: paymentExceptionsContract,
+		// PAY-7: refund and forfeiture requests.
+		refundRequests: refundRequestsContract,
+		// PAY-9: self-service payment kiosks.
+		kiosk: kioskContract,
+		kioskDevices: kioskDevicesContract,
 		policies: policiesContract,
 		policyDocuments: policyDocumentsContract,
 		processing: processingContract,

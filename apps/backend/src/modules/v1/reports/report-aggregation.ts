@@ -32,7 +32,12 @@ function newBucket(): Bucket {
  * fees. Largest-remainder rounding preserves the exact payment amount.
  * When every fee is zero, the amount is split equally.
  */
-function allocatePayment(rows: ReportItemRow[]): Map<number, number> {
+export function allocatePayment(
+	rows: Pick<
+		ReportItemRow,
+		"paymentId" | "bookingId" | "itemId" | "amountCentavos" | "feeCentavos"
+	>[]
+): Map<number, number> {
 	const first = rows[0]
 	if (!first) return new Map()
 

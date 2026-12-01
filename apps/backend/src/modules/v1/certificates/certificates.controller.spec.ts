@@ -90,17 +90,24 @@ describe("Certificates permissions", () => {
 		).toEqual(["certificates.documents:print"])
 	})
 
-	it("makes only the two verify routes public, with no permission key (CRT-2)", () => {
+	it("makes only the verify routes public, with no permission key (CRT-2, MIG-4)", () => {
 		const { anonymousRoutes } = jest.requireMock<{ anonymousRoutes: string[] }>(
 			"@thallesp/nestjs-better-auth"
 		)
-		expect([...anonymousRoutes].sort()).toEqual(["verify", "verifyByNumber"])
-		expect(
-			Reflect.getMetadata(REQUIRED_PERMISSIONS_KEY, CertificatesController.prototype.verify)
-		).toBeUndefined()
-		expect(
-			Reflect.getMetadata(REQUIRED_PERMISSIONS_KEY, CertificatesController.prototype.verifyByNumber)
-		).toBeUndefined()
+		expect([...anonymousRoutes].sort()).toEqual([
+			"verify",
+			"verifyByNumber",
+			"verifyLegacy",
+			"verifyLegacyByNumber",
+		])
+		for (const route of [
+			CertificatesController.prototype.verify,
+			CertificatesController.prototype.verifyByNumber,
+			CertificatesController.prototype.verifyLegacy,
+			CertificatesController.prototype.verifyLegacyByNumber,
+		]) {
+			expect(Reflect.getMetadata(REQUIRED_PERMISSIONS_KEY, route)).toBeUndefined()
+		}
 	})
 
 	it("sends the PDF inline, uncached, under the document number", async () => {

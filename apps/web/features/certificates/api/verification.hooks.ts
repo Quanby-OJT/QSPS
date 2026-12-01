@@ -2,7 +2,11 @@
 
 import { useQuery } from "@tanstack/react-query"
 
-import type { DocumentVerification, ManualVerificationInput } from "@repo/contracts"
+import type {
+	DocumentVerification,
+	LegacyManualVerificationInput,
+	ManualVerificationInput,
+} from "@repo/contracts"
 
 import { ApiError } from "@/core/lib/api-error"
 import { env } from "@/env"
@@ -74,6 +78,39 @@ export function useManualVerificationQuery(input: ManualVerificationInput | null
 				code: input?.code ?? "",
 			})
 			return lookUp(`${API_BASE}/certificates/verify?${params.toString()}`)
+		},
+	})
+}
+
+/**
+ * MIG-4: the check behind a QR code printed by the old system, or an old
+ * verification URL that now lands on /verify/legacy. Runs once there is
+ * something to look up.
+ */
+export function useLegacyQrVerificationQuery(content: string | null) {
+	return useQuery({
+		queryKey: ["certificates", "verify", "legacy", content],
+		enabled: content !== null && content !== "",
+		retry: retryUnlessClientError,
+		queryFn: () => {
+			const params = new URLSearchParams({ content: content ?? "" })
+			return lookUp(`${API_BASE}/certificates/legacy-verify?${params.toString()}`)
+		},
+	})
+}
+
+/** MIG-4: a legacy document by its number and the holder's birth date; runs once submitted. */
+export function useLegacyManualVerificationQuery(input: LegacyManualVerificationInput | null) {
+	return useQuery({
+		queryKey: ["certificates", "verify", "legacy-manual", input?.documentNumber, input?.birthDate],
+		enabled: input !== null,
+		retry: retryUnlessClientError,
+		queryFn: () => {
+			const params = new URLSearchParams({
+				documentNumber: input?.documentNumber ?? "",
+				birthDate: input?.birthDate ?? "",
+			})
+			return lookUp(`${API_BASE}/certificates/legacy-verify/number?${params.toString()}`)
 		},
 	})
 }

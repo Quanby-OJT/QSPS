@@ -3,6 +3,7 @@ import {
 	Add01Icon,
 	Alert02Icon,
 	CheckmarkCircle02Icon,
+	Clock01Icon,
 	DashboardSquare01Icon,
 	File01Icon,
 	SecurityCheckIcon,
@@ -41,6 +42,13 @@ export const navItems: readonly DashboardNavItem[] = [
 		requiredPermission: "bookings.own:create",
 	},
 	{
+		// BKG-6: ask for a date with no open slots.
+		label: "Expedite request",
+		href: "/book/expedite",
+		icon: Clock01Icon,
+		requiredPermission: "bookings.expedite:request",
+	},
+	{
 		label: "My transactions",
 		href: "/transactions",
 		icon: File01Icon,
@@ -64,6 +72,13 @@ export const navItems: readonly DashboardNavItem[] = [
 		href: "/processing/walk-in",
 		icon: UserGroupIcon,
 		requiredPermission: "bookings.walk-in:create",
+	},
+	{
+		// BKG-6: approve or reject expedite requests. Module Admins hold this key.
+		label: "Expedite requests",
+		href: "/expedite-requests",
+		icon: Clock01Icon,
+		requiredPermission: "bookings.expedite:approve",
 	},
 	{
 		// PRC-3: head approval and overrides. Processing Officers do not hold this key.
@@ -92,6 +107,13 @@ export const navItems: readonly DashboardNavItem[] = [
 		href: "/payment-exceptions",
 		icon: Alert02Icon,
 		requiredPermission: "payments.transactions:read",
+	},
+	{
+		// PAY-7: file, approve and settle refunds and forfeitures.
+		label: "Refunds",
+		href: "/refunds",
+		icon: File01Icon,
+		requiredPermission: ["payments.refunds:request", "payments.refunds:approve"],
 	},
 	{
 		label: "User Management",
@@ -136,6 +158,14 @@ export const navItems: readonly DashboardNavItem[] = [
 		requiredPermission: "settings.payment-channels:manage",
 	},
 	{
+		// PAY-9: register and revoke self-service payment kiosks.
+		label: "Kiosks",
+		href: "/kiosks",
+		icon: AccountSetting01Icon,
+		section: "Administration",
+		requiredPermission: "settings.payment-channels:manage",
+	},
+	{
 		label: "Announcements",
 		href: "/announcements",
 		icon: AccountSetting01Icon,
@@ -162,6 +192,20 @@ export const navItems: readonly DashboardNavItem[] = [
 		icon: File01Icon,
 		section: "Administration",
 		requiredPermission: "reports.transactions:read",
+	},
+	{
+		label: "Sales and collections",
+		href: "/sales-reports",
+		icon: File01Icon,
+		section: "Administration",
+		requiredPermission: "reports.sales:read",
+	},
+	{
+		label: "Custom reports",
+		href: "/custom-reports",
+		icon: File01Icon,
+		section: "Administration",
+		requiredPermission: "reports.operations:read",
 	},
 	{
 		label: "Operations reports",

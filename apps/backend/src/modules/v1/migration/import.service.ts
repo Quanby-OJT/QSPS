@@ -13,6 +13,7 @@ import {
 } from "@repo/contracts"
 import {
 	bookings,
+	documents,
 	importBatches,
 	importRows,
 	legacyCodeMappings,
@@ -27,12 +28,15 @@ import { AuditService } from "@/common/audit/audit.service"
 import { db } from "@/common/database/database.client"
 import { ExportService, type ExportResult } from "@/common/export/export.service"
 import { BookingService } from "@/modules/v1/bookings/bookings.service"
+import { knownDocumentTypes } from "@/modules/v1/certificates/document-types/registry"
+import { DocumentService } from "@/modules/v1/certificates/documents.service"
 import { LocationsService } from "@/modules/v1/locations/locations.service"
 import { PaymentService } from "@/modules/v1/payments/payments.service"
 import { ServicesService } from "@/modules/v1/services/services.service"
 
 import {
 	classifyRecords,
+	documentNumberKey,
 	fileFormatOf,
 	importedChecksum,
 	LEGACY_PROVIDER_CODE,
@@ -106,7 +110,8 @@ export class ImportService implements OnModuleInit {
 		private readonly legacyCodeMappingsService: LegacyCodeMappingsService,
 		private readonly bookingService: BookingService,
 		private readonly paymentService: PaymentService,
-		private readonly exportService: ExportService
+		private readonly exportService: ExportService,
+		private readonly documentService: DocumentService
 	) {}
 
 	/** A batch still `committing` at start-up lost its job when the server stopped. */
@@ -499,42 +504,60 @@ export class ImportService implements OnModuleInit {
 		if (record.entity === "bookings") {
 			return this.bookingService.importLegacy(tx, record.input, actorId)
 		}
+		if (record.entity === "documents") {
+			return this.documentService.importLegacy(tx, record.input, actorId)
+		}
 		return this.paymentService.importLegacy(tx, record.input, actorId)
 	}
 
 	/** MIG-3: the live records legacy code mappings, bookings and payments resolve against. */
 	private async legacyIndex(): Promise<LegacyIndex> {
-		const [serviceRows, locationRows, mappingRows, userRows, bookingRows, paymentRows] =
-			await Promise.all([
-				db
-					.select({ id: services.id, code: services.code, legacyId: services.legacyId })
-					.from(services),
-				db
-					.select({ id: locations.id, code: locations.code, legacyId: locations.legacyId })
-					.from(locations),
-				db
-					.select({
-						kind: legacyCodeMappings.kind,
-						legacyCode: legacyCodeMappings.legacyCode,
-						targetId: legacyCodeMappings.targetId,
-					})
-					.from(legacyCodeMappings),
-				db
-					.select({ id: users.id, legacyId: users.legacyId })
-					.from(users)
-					.where(isNotNull(users.legacyId)),
-				db
-					.select({
-						id: bookings.id,
-						legacyId: bookings.legacyId,
-						referenceNumber: bookings.referenceNumber,
-					})
-					.from(bookings),
-				db
-					.select({ legacyId: payments.legacyId, reference: payments.providerReference })
-					.from(payments)
-					.where(eq(payments.providerCode, LEGACY_PROVIDER_CODE)),
-			])
+		const [
+			serviceRows,
+			locationRows,
+			mappingRows,
+			userRows,
+			bookingRows,
+			paymentRows,
+			documentRows,
+		] = await Promise.all([
+			db
+				.select({ id: services.id, code: services.code, legacyId: services.legacyId })
+				.from(services),
+			db
+				.select({ id: locations.id, code: locations.code, legacyId: locations.legacyId })
+				.from(locations),
+			db
+				.select({
+					kind: legacyCodeMappings.kind,
+					legacyCode: legacyCodeMappings.legacyCode,
+					targetId: legacyCodeMappings.targetId,
+				})
+				.from(legacyCodeMappings),
+			db
+				.select({ id: users.id, legacyId: users.legacyId })
+				.from(users)
+				.where(isNotNull(users.legacyId)),
+			db
+				.select({
+					id: bookings.id,
+					legacyId: bookings.legacyId,
+					referenceNumber: bookings.referenceNumber,
+				})
+				.from(bookings),
+			db
+				.select({ legacyId: payments.legacyId, reference: payments.providerReference })
+				.from(payments)
+				.where(eq(payments.providerCode, LEGACY_PROVIDER_CODE)),
+			// MIG-4: every document number is checked, QSPS-issued ones included.
+			db
+				.select({
+					documentType: documents.documentType,
+					documentNumber: documents.documentNumber,
+					legacyId: documents.legacyId,
+				})
+				.from(documents),
+		])
 
 		// A code mapping wins over a record's own legacy_id.
 		const byLegacyCode = (
@@ -569,6 +592,17 @@ export class ImportService implements OnModuleInit {
 			paymentLegacyIds: new Set(paymentRows.flatMap(row => (row.legacyId ? [row.legacyId] : []))),
 			paymentReferences: new Set(
 				paymentRows.flatMap(row => (row.reference ? [row.reference] : []))
+			),
+			documentTypes: new Set(knownDocumentTypes()),
+			documentLegacyIds: new Set(documentRows.flatMap(row => (row.legacyId ? [row.legacyId] : []))),
+			documentLegacyIdByNumber: new Map(
+				documentRows.map(
+					row =>
+						[documentNumberKey(row.documentType, row.documentNumber), row.legacyId] as [
+							string,
+							string | null,
+						]
+				)
 			),
 		}
 	}
@@ -674,7 +708,12 @@ export class ImportService implements OnModuleInit {
 			.from(serviceCategories)
 		const categories = new Map(categoryRows.map(row => [row.code.toLowerCase(), row.id]))
 
-		if (entity === "code_mappings" || entity === "bookings" || entity === "payments") {
+		if (
+			entity === "code_mappings" ||
+			entity === "bookings" ||
+			entity === "payments" ||
+			entity === "documents"
+		) {
 			return {
 				categories,
 				live: {
