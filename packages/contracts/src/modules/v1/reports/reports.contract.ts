@@ -1,6 +1,16 @@
 import { oc } from "@orpc/contract"
 import { z } from "zod"
 
+import {
+	CustomReportCatalogSchema,
+	CustomReportExportSchema,
+	CustomReportFieldSchema,
+	CustomReportPreviewSchema,
+	CustomReportResultSchema,
+	CustomReportRunSchema,
+	CustomReportSaveSchema,
+	CustomReportSummarySchema,
+} from "./custom-reports.schema.js"
 import { SalesReportQuerySchema, SalesReportSchema } from "./sales-report.schema.js"
 
 const ReportPeriodSchema = z.enum(["day", "week", "month", "year"])
@@ -314,7 +324,8 @@ const DashboardRoleDefaultsResponseSchema = z.array(
 )
 
 const DashboardWidgetQuerySchema = ReportQuerySchema.extend({
-	components: z.string()
+	components: z
+		.string()
 		.transform(value => (value === "" ? [] : value.split(",")))
 		.pipe(DashboardComponentsSchema),
 })
@@ -337,6 +348,32 @@ export type DashboardWidgetQuery = z.output<typeof DashboardWidgetQuerySchema>
 export type DashboardWidgetResponse = z.output<typeof DashboardWidgetResponseSchema>
 
 export const reportsContract = {
+	customCatalog: oc
+		.route({ method: "GET", path: "/reports/custom/catalog", tags: ["Reports"] })
+		.output(CustomReportCatalogSchema),
+	customFields: oc
+		.route({ method: "GET", path: "/reports/custom/fields", tags: ["Reports"] })
+		.input(z.object({ categoryId: z.coerce.number().int().positive() }))
+		.output(z.array(CustomReportFieldSchema)),
+	customList: oc
+		.route({ method: "GET", path: "/reports/custom", tags: ["Reports"] })
+		.output(z.array(CustomReportSummarySchema)),
+	customPreview: oc
+		.route({ method: "POST", path: "/reports/custom/preview", tags: ["Reports"] })
+		.input(CustomReportPreviewSchema)
+		.output(CustomReportResultSchema),
+	customSave: oc
+		.route({ method: "POST", path: "/reports/custom", tags: ["Reports"] })
+		.input(CustomReportSaveSchema)
+		.output(CustomReportSummarySchema),
+	customRun: oc
+		.route({ method: "POST", path: "/reports/custom/run", tags: ["Reports"] })
+		.input(CustomReportRunSchema)
+		.output(CustomReportResultSchema),
+	customExport: oc
+		.route({ method: "POST", path: "/reports/custom/export", tags: ["Reports"] })
+		.input(CustomReportExportSchema)
+		.output(z.object({ fileName: z.string(), mimeType: z.string(), contentBase64: z.string() })),
 	sales: oc
 		.route({ method: "GET", path: "/reports/sales", tags: ["Reports"] })
 		.input(SalesReportQuerySchema)
@@ -433,9 +470,9 @@ export const reportsContract = {
 		.input(TransactionIdSchema)
 		.output(TransactionDetailResponseSchema),
 
-		dashboardLayout: oc
-	.route({ method: "GET", path: "/reports/dashboard/layout", tags: ["Reports"] })
-	.output(DashboardLayoutResponseSchema),
+	dashboardLayout: oc
+		.route({ method: "GET", path: "/reports/dashboard/layout", tags: ["Reports"] })
+		.output(DashboardLayoutResponseSchema),
 
 	saveDashboardLayout: oc
 		.route({ method: "PUT", path: "/reports/dashboard/layout", tags: ["Reports"] })
@@ -466,6 +503,6 @@ export const reportsContract = {
 			summary: "Read dashboard widget figures for a period",
 			tags: ["Reports"],
 		})
-	.input(DashboardWidgetQuerySchema)
-	.output(DashboardWidgetResponseSchema),
+		.input(DashboardWidgetQuerySchema)
+		.output(DashboardWidgetResponseSchema),
 }

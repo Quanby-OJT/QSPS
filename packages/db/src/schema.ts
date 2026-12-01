@@ -1,6 +1,8 @@
 import { defineRelations, sql, type SQL } from "drizzle-orm"
 import { index, check as pgCheck, primaryKey, uniqueIndex } from "drizzle-orm/pg-core"
 
+import type { CustomReportDefinition } from "@repo/contracts"
+
 import { createTable } from "./utils/table.js"
 
 // ============================================================================
@@ -1407,6 +1409,34 @@ export const stepResults = createTable(
 	]
 )
 
+export const reportDefinitions = createTable(
+	"report_definitions",
+	t => ({
+		id: t.serial("id").primaryKey(),
+		serviceCategoryId: t
+			.integer("service_category_id")
+			.notNull()
+			.references(() => serviceCategories.id, { onDelete: "cascade" }),
+		name: t.text("name").notNull(),
+		definition: t.jsonb("definition").$type<CustomReportDefinition>().notNull(),
+		createdBy: t.text("created_by").references(() => users.id, { onDelete: "cascade" }),
+		sharedRoleId: t.integer("shared_role_id").references(() => roles.id, { onDelete: "set null" }),
+		isStarter: t.boolean("is_starter").notNull().default(false),
+		createdAt: t.timestamp("created_at").notNull().defaultNow(),
+	}),
+	t => [
+		index("report_definitions_owner_idx").on(t.createdBy),
+		index("report_definitions_shared_role_idx").on(t.sharedRoleId),
+		uniqueIndex("report_definitions_starter_category_uq")
+			.on(t.serviceCategoryId)
+			.where(sql`${t.isStarter}`),
+		pgCheck(
+			"report_definitions_owner_chk",
+			sql`(${t.isStarter} and ${t.createdBy} is null and ${t.sharedRoleId} is null) or (not ${t.isStarter} and ${t.createdBy} is not null)`
+		),
+	]
+)
+
 export const dashboardLayouts = createTable(
 	"dashboard_layouts",
 	t => ({
@@ -1469,6 +1499,7 @@ export const relations = defineRelations(
 		formSubmissions,
 		serviceSteps,
 		stepResults,
+		reportDefinitions,
 	},
 	r => ({
 		users: {
@@ -1714,6 +1745,7 @@ export const schema = Object.assign(
 		formSubmissions,
 		serviceSteps,
 		stepResults,
+		reportDefinitions,
 	},
 	relations
 )

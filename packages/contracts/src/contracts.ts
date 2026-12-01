@@ -680,6 +680,8 @@ export {
 	type SalesReportTotals,
 } from "./modules/v1/reports/sales-report.schema.js"
 
+export * from "./modules/v1/reports/custom-reports.schema.js"
+
 // RPT-3: operations reports.
 export type {
 	OperationsReport,

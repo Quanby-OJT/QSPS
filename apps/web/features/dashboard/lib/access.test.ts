@@ -199,7 +199,7 @@ describe("navItems", () => {
 				roles: [],
 				permissions: ["reports.operations:read"],
 			}).map(item => item.label)
-		).toEqual(["Dashboard", "Staff activity", "Operations reports"])
+		).toEqual(["Dashboard", "Staff activity", "Custom reports", "Operations reports"])
 		expect(getAccessibleNavItems(noAccess).map(item => item.label)).toEqual(["Dashboard"])
 
 		expect(
@@ -326,6 +326,7 @@ describe("navItems", () => {
 			"Staff activity",
 			"Transaction monitor",
 			"Sales and collections",
+			"Custom reports",
 			"Operations reports",
 			"Audit log",
 			"Data import",
@@ -343,7 +344,7 @@ describe("navItems", () => {
 				roles: [],
 				permissions: ["reports.operations:read"],
 			}).map(item => item.label)
-		).toEqual(["Dashboard", "Staff activity", "Operations reports"])
+		).toEqual(["Dashboard", "Staff activity", "Custom reports", "Operations reports"])
 	})
 
 	it("resolves mobile header titles from dashboard routes", () => {
@@ -361,6 +362,7 @@ describe("navItems", () => {
 			)
 		).toEqual(["Dashboard", "Sales and collections"])
 		expect(getDashboardRouteTitle("/sales-reports")).toBe("Sales and collections")
+		expect(getDashboardRouteTitle("/custom-reports")).toBe("Custom reports")
 		expect(getDashboardRouteTitle("/operations-reports")).toBe("Operations reports")
 		expect(getDashboardRouteTitle("/audit-log")).toBe("Audit log")
 		expect(getDashboardRouteTitle("/data-import/3")).toBe("Data import")
