@@ -1,9 +1,9 @@
 "use client"
 
-import { useState, type FormEvent } from "react"
+import { useEffect, useState, type FormEvent } from "react"
 import { Search01Icon, UserGroupIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { QRCodeSVG } from "qrcode.react"
 import { toast } from "sonner"
 
@@ -11,6 +11,7 @@ import {
 	checkFormAnswers,
 	type Booking,
 	type BookingItemFormInput,
+	type CreateWalkInClientInput,
 	type FormAnswerValue,
 	type WalkInClient,
 	type WalkInSlot,
@@ -26,6 +27,9 @@ import { ApiError } from "@/core/lib/api-error"
 import { PRIVACY_NOTICE_TEXT } from "@/features/auth/privacy-notice/lib/privacy-notice"
 import { BookingCheckoutError, BookingFormError } from "@/features/bookings/api/bookings.hooks"
 import {
+	fetchWalkInForm,
+	fetchWalkInPolicies,
+	fetchWalkInSlots,
 	useAddWalkInClientEmailMutation,
 	useCreateWalkInBookingMutation,
 	useCreateWalkInClientMutation,
@@ -56,6 +60,18 @@ import {
 import { QuestionnaireFields } from "@/features/forms/components/questionnaire-fields"
 import { formatPolicyDate, missingAcceptances } from "@/features/policies/lib/policy-documents"
 import {
+	createOfflineOperationMeta,
+	offlineMutationKeys,
+	stampOfflineVariables,
+	type OfflineWalkInVariables,
+} from "@/features/processing/api/offline-mutations"
+import {
+	OFFLINE_PERMISSION_EXPLANATION,
+	OfflineBanner,
+} from "@/features/processing/components/offline-banner"
+import { PendingOperationsPanel } from "@/features/processing/components/pending-operations-panel"
+import { useOnlineStatus } from "@/features/pwa/lib/use-online-status"
+import {
 	dateLabel,
 	manilaDateKey,
 	manilaTime,
@@ -76,7 +92,6 @@ const choiceClassName =
 	"border-border hover:bg-muted/60 focus-visible:ring-ring/50 aria-pressed:border-primary aria-pressed:bg-primary/5 w-full rounded-lg border p-4 text-left outline-none transition-colors focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-60"
 
 type DraftErrors = WalkInDraftErrors
-/** The text fields of the new-client form. */
 type DraftTextField = Exclude<keyof WalkInClientDraft, "privacyAccepted">
 
 function newIdempotencyKey(): string {
@@ -91,21 +106,13 @@ function pesos(centavos: number): string {
 }
 
 /**
- * Walk-in encoding (PRC-2, Annex A): a Processing Officer finds the client by
- * email or mobile number, or creates their account (no password: the client
- * is emailed an invitation to set one; a client with only a mobile number gets
- * no email until one is added, PRC-2b), records that the client accepted the
- * Privacy Notice, picks a Service and one of today's
- * slots at the officer's Location, answers the questionnaire with the client,
- * has the client read and accept the policies, and confirms. The Booking is
- * a walk-in awaiting payment; the client pays at the cashier.
- *
- * Hydration-safe: the service list shows its loading line on the server and
- * on the first client render.
+ * Walk-in encoding (PRC-2, Annex A, OFF-1).
  */
-export function WalkInView() {
+export function WalkInView({ canUseOffline = false }: { canUseOffline?: boolean }) {
 	const hydrated = useHydrated()
 	const queryClient = useQueryClient()
+	const isOnline = useOnlineStatus()
+	const offlineBlocked = !isOnline && !canUseOffline
 
 	const [step, setStep] = useState(STEP_CLIENT)
 	const [lookupText, setLookupText] = useState("")
@@ -114,6 +121,9 @@ export function WalkInView() {
 	const [draft, setDraft] = useState<WalkInClientDraft>(EMPTY_WALK_IN_CLIENT)
 	const [draftErrors, setDraftErrors] = useState<DraftErrors>({})
 	const [client, setClient] = useState<WalkInClient | null>(null)
+	const [pendingOfflineClient, setPendingOfflineClient] = useState<CreateWalkInClientInput | null>(
+		null
+	)
 	const [serviceId, setServiceId] = useState<number | null>(null)
 	const [slot, setSlot] = useState<WalkInSlot | null>(null)
 	const [answers, setAnswers] = useState<Record<string, FormAnswerValue>>({})
@@ -121,19 +131,43 @@ export function WalkInView() {
 	const [formProblem, setFormProblem] = useState<string | null>(null)
 	const [acceptedPolicyIds, setAcceptedPolicyIds] = useState<ReadonlySet<number>>(() => new Set())
 	const [booking, setBooking] = useState<Booking | null>(null)
+	const [offlineReceiptId, setOfflineReceiptId] = useState<string | null>(null)
 	const [clientKey, setClientKey] = useState(newIdempotencyKey)
 	const [bookingKey, setBookingKey] = useState(newIdempotencyKey)
 
-	const lookupQuery = useWalkInClientLookupQuery(lookup)
+	const lookupQuery = useWalkInClientLookupQuery(isOnline ? lookup : null)
 	const createClient = useCreateWalkInClientMutation()
 	const services = useAvailableServicesQuery()
 	const slots = useWalkInSlotsQuery(step >= STEP_SLOT && step < STEP_DONE ? serviceId : null)
 	const form = useWalkInFormQuery(step >= STEP_SLOT && step < STEP_DONE ? serviceId : null)
 	const policies = useWalkInPoliciesQuery(step === STEP_REVIEW ? serviceId : null)
 	const createBooking = useCreateWalkInBookingMutation()
+	const offlineWalkIn = useMutation<Booking, Error, OfflineWalkInVariables>({
+		mutationKey: offlineMutationKeys.walkInCreate,
+	})
+
+	// Prefetch today's slots, active form templates, and policies per available
+	// service while online so walk-in encoding remains usable offline (OFF-1).
+	useEffect(() => {
+		if (!isOnline || !canUseOffline || !services.data) return
+		for (const item of services.data) {
+			void queryClient.prefetchQuery({
+				queryKey: walkInKeys.slots(item.id),
+				queryFn: () => fetchWalkInSlots(item.id),
+			})
+			void queryClient.prefetchQuery({
+				queryKey: walkInKeys.form(item.id),
+				queryFn: () => fetchWalkInForm(item.id),
+			})
+			void queryClient.prefetchQuery({
+				queryKey: walkInKeys.policies(item.id),
+				queryFn: () => fetchWalkInPolicies(item.id),
+			})
+		}
+	}, [isOnline, canUseOffline, services.data, queryClient])
 
 	const service = services.data?.find(item => item.id === serviceId) ?? null
-	const servicesLoading = !hydrated || services.isPending || (!services.isError && !services.data)
+	const servicesLoading = !hydrated || (services.isPending && !services.data)
 	const location = slots.data?.location ?? null
 	const stillToAccept = missingAcceptances(policies.data ?? [], acceptedPolicyIds)
 	const forbidden = [lookupQuery.error, slots.error].some(
@@ -142,8 +176,13 @@ export function WalkInView() {
 
 	function search(event: FormEvent) {
 		event.preventDefault()
+		if (offlineBlocked) return
 		if (!walkInLookupKind(lookupText)) {
 			toast.error("Enter the client's full email address or mobile number")
+			return
+		}
+		if (!isOnline) {
+			startCreating()
 			return
 		}
 		setCreating(false)
@@ -152,11 +191,13 @@ export function WalkInView() {
 
 	function chooseClient(chosen: WalkInClient) {
 		setClient(chosen)
+		setPendingOfflineClient(null)
 		setCreating(false)
 		setStep(STEP_SERVICE)
 	}
 
 	function startCreating() {
+		if (offlineBlocked) return
 		setDraft(draftFromLookup(lookupText))
 		setDraftErrors({})
 		setCreating(true)
@@ -174,12 +215,32 @@ export function WalkInView() {
 
 	async function submitNewClient(event: FormEvent) {
 		event.preventDefault()
+		if (offlineBlocked) return
 		const checked = checkWalkInClientDraft(draft)
 		if (!checked.ok) {
 			setDraftErrors(checked.errors)
 			return
 		}
 		const input = checked.input
+
+		if (!isOnline && canUseOffline) {
+			setPendingOfflineClient(input)
+			setClient({
+				id: `offline-client-${crypto.randomUUID()}`,
+				name: input.name,
+				email: input.email ?? null,
+				mobile: input.mobile ?? null,
+				birthDate: input.birthDate,
+				nationality: input.nationality,
+				gender: input.gender,
+				invitationPending: Boolean(input.email),
+			})
+			setCreating(false)
+			setStep(STEP_SERVICE)
+			toast.success("Client details captured offline. Continue selecting service and schedule.")
+			return
+		}
+
 		try {
 			const created = await createClient.mutateAsync({ ...input, idempotencyKey: clientKey })
 			setClientKey(newIdempotencyKey())
@@ -192,7 +253,6 @@ export function WalkInView() {
 		} catch (error) {
 			setClientKey(newIdempotencyKey())
 			if (error instanceof WalkInDuplicateClientError) {
-				// The client already has an account: show it so the officer selects it.
 				toast.error(error.message)
 				const matched =
 					error.matchedBy === "mobile" && input.mobile
@@ -208,6 +268,7 @@ export function WalkInView() {
 	}
 
 	function chooseService(id: number) {
+		if (offlineBlocked) return
 		if (id !== serviceId) {
 			setSlot(null)
 			setAnswers({})
@@ -219,7 +280,7 @@ export function WalkInView() {
 	}
 
 	function continueFromSlot() {
-		if (!slot) return
+		if (!slot || offlineBlocked) return
 		setFormProblem(null)
 		setStep(form.data ? STEP_QUESTIONS : STEP_REVIEW)
 	}
@@ -234,7 +295,6 @@ export function WalkInView() {
 		})
 	}
 
-	/** The checked answers, null when some need fixing, undefined when there is no questionnaire. */
 	function checkedForm(): BookingItemFormInput | null | undefined {
 		if (!form.data) return undefined
 		const result = checkFormAnswers(form.data.fields, answers)
@@ -247,6 +307,7 @@ export function WalkInView() {
 	}
 
 	function continueFromQuestions() {
+		if (offlineBlocked) return
 		if (checkedForm() === null) {
 			toast.error("Some answers need fixing")
 			return
@@ -264,20 +325,46 @@ export function WalkInView() {
 	}
 
 	async function confirm() {
-		if (!client || !slot) return
+		if (!client || !slot || !service || offlineBlocked) return
 		const checked = checkedForm()
 		if (checked === null) {
 			setStep(STEP_QUESTIONS)
 			return
 		}
+
+		const shownIds = new Set((policies.data ?? []).map(policy => policy.id))
+		const acceptedIds = [...acceptedPolicyIds].filter(id => shownIds.has(id))
+
+		if (!isOnline && canUseOffline) {
+			const op = createOfflineOperationMeta(`${client.name} · ${service.name}`)
+			const queuedVars = stampOfflineVariables({
+				op,
+				existingClientId: pendingOfflineClient ? null : client.id,
+				newClient: pendingOfflineClient,
+				booking: {
+					serviceName: service.name,
+					scheduleSlotId: slot.id,
+					slotLabel: slotTimeRange(slot),
+					...(checked ? { form: checked } : {}),
+					acceptedPolicyDocumentIds: acceptedIds,
+				},
+			})
+
+			void offlineWalkIn.mutateAsync(queuedVars).catch(() => {})
+			setOfflineReceiptId(op.clientOpId)
+			setStep(STEP_DONE)
+			toast.success(`Walk-in saved offline (ID: ${op.clientOpId})`)
+			return
+		}
+
 		try {
-			const shownIds = new Set((policies.data ?? []).map(policy => policy.id))
 			const created = await createBooking.mutateAsync({
 				clientId: client.id,
 				items: [{ scheduleSlotId: slot.id, ...(checked ? { form: checked } : {}) }],
-				acceptedPolicyDocumentIds: [...acceptedPolicyIds].filter(id => shownIds.has(id)),
+				acceptedPolicyDocumentIds: acceptedIds,
 				idempotencyKey: bookingKey,
 			})
+			setOfflineReceiptId(null)
 			setBooking(created)
 			setStep(STEP_DONE)
 		} catch (error) {
@@ -306,6 +393,7 @@ export function WalkInView() {
 		setDraft(EMPTY_WALK_IN_CLIENT)
 		setDraftErrors({})
 		setClient(null)
+		setPendingOfflineClient(null)
 		setServiceId(null)
 		setSlot(null)
 		setAnswers({})
@@ -313,6 +401,7 @@ export function WalkInView() {
 		setFormProblem(null)
 		setAcceptedPolicyIds(new Set())
 		setBooking(null)
+		setOfflineReceiptId(null)
 		setBookingKey(newIdempotencyKey())
 	}
 
@@ -323,6 +412,11 @@ export function WalkInView() {
 				title="Walk-in"
 				description="Encode a client who came to the office and book them into today's schedule. They pay at the cashier."
 			/>
+
+			<OfflineBanner canUseOffline={canUseOffline} />
+			<PendingOperationsPanel />
+
+			{offlineBlocked ? <Problem message={OFFLINE_PERMISSION_EXPLANATION} /> : null}
 
 			<ol className="flex flex-wrap gap-2 text-sm" aria-label="Steps">
 				{STEPS.map((label, index) => (
@@ -354,11 +448,17 @@ export function WalkInView() {
 						{client.invitationPending && client.email ? (
 							<Badge variant="outline">Invitation sent</Badge>
 						) : null}
-						<Button type="button" variant="outline" size="sm" onClick={startOver}>
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							disabled={offlineBlocked}
+							onClick={startOver}
+						>
 							Change client
 						</Button>
 					</div>
-					{client.email === null ? (
+					{client.email === null && !pendingOfflineClient && isOnline ? (
 						<AddClientEmail clientId={client.id} onAdded={updated => setClient(updated)} />
 					) : null}
 				</div>
@@ -379,15 +479,28 @@ export function WalkInView() {
 								placeholder="juan@example.com or 0917 123 4567"
 								autoComplete="off"
 								autoFocus
+								disabled={offlineBlocked}
 							/>
 						</div>
-						<Button type="submit" disabled={lookupQuery.isFetching}>
+						<Button type="submit" disabled={offlineBlocked || lookupQuery.isFetching}>
 							<HugeiconsIcon icon={Search01Icon} strokeWidth={2} data-icon="inline-start" />
 							{lookupQuery.isFetching ? "Searching…" : "Find client"}
 						</Button>
+						{!isOnline && canUseOffline && !creating ? (
+							<Button type="button" variant="outline" onClick={startCreating}>
+								New offline client
+							</Button>
+						) : null}
 					</form>
 
-					{lookup !== null && !creating ? (
+					{!isOnline && canUseOffline && !creating ? (
+						<p className="text-muted-foreground text-sm">
+							Client lookup requires a connection. Encode the new client&apos;s details directly
+							while offline.
+						</p>
+					) : null}
+
+					{isOnline && lookup !== null && !creating ? (
 						lookupQuery.isPending ? (
 							<p className="text-muted-foreground text-sm" role="status">
 								Searching…
@@ -459,6 +572,7 @@ export function WalkInView() {
 									draft={draft}
 									errors={draftErrors}
 									onChange={setDraftField}
+									disabled={offlineBlocked}
 									autoComplete="off"
 								/>
 								<DraftField
@@ -468,6 +582,7 @@ export function WalkInView() {
 									draft={draft}
 									errors={draftErrors}
 									onChange={setDraftField}
+									disabled={offlineBlocked}
 									hint="The invitation goes here. Leave empty if the client has none."
 								/>
 								<DraftField
@@ -477,6 +592,7 @@ export function WalkInView() {
 									draft={draft}
 									errors={draftErrors}
 									onChange={setDraftField}
+									disabled={offlineBlocked}
 									hint="Required when the client has no email address."
 								/>
 								<DraftField
@@ -486,6 +602,7 @@ export function WalkInView() {
 									draft={draft}
 									errors={draftErrors}
 									onChange={setDraftField}
+									disabled={offlineBlocked}
 								/>
 								<DraftField
 									id="nationality"
@@ -493,6 +610,7 @@ export function WalkInView() {
 									draft={draft}
 									errors={draftErrors}
 									onChange={setDraftField}
+									disabled={offlineBlocked}
 								/>
 								<DraftField
 									id="gender"
@@ -500,6 +618,7 @@ export function WalkInView() {
 									draft={draft}
 									errors={draftErrors}
 									onChange={setDraftField}
+									disabled={offlineBlocked}
 								/>
 							</div>
 							<div className="flex flex-col gap-2">
@@ -515,6 +634,7 @@ export function WalkInView() {
 										type="checkbox"
 										className="accent-primary mt-1 size-4 shrink-0"
 										checked={draft.privacyAccepted}
+										disabled={offlineBlocked}
 										onChange={event => setPrivacyAccepted(event.target.checked)}
 										aria-describedby={
 											draftErrors.privacyAccepted
@@ -542,7 +662,10 @@ export function WalkInView() {
 								<Button type="button" variant="outline" onClick={() => setCreating(false)}>
 									Cancel
 								</Button>
-								<Button type="submit" disabled={createClient.isPending || !draft.privacyAccepted}>
+								<Button
+									type="submit"
+									disabled={offlineBlocked || createClient.isPending || !draft.privacyAccepted}
+								>
 									{createClient.isPending ? "Creating…" : "Create account and continue"}
 								</Button>
 							</div>
@@ -558,7 +681,7 @@ export function WalkInView() {
 						<p className="text-muted-foreground text-sm" role="status">
 							Loading services…
 						</p>
-					) : services.isError ? (
+					) : services.isError && !services.data ? (
 						<Problem
 							message="The services could not be loaded."
 							onRetry={() => void services.refetch()}
@@ -570,6 +693,7 @@ export function WalkInView() {
 									key={item.id}
 									type="button"
 									className={choiceClassName}
+									disabled={offlineBlocked}
 									aria-pressed={item.id === serviceId}
 									onClick={() => chooseService(item.id)}
 								>
@@ -588,11 +712,11 @@ export function WalkInView() {
 			{step === STEP_SLOT && service ? (
 				<div className="flex flex-col gap-3">
 					<h2 className="text-lg font-semibold">Choose today&apos;s slot</h2>
-					{slots.isPending ? (
+					{slots.isPending && !slots.data ? (
 						<p className="text-muted-foreground text-sm" role="status">
 							Loading today&apos;s slots…
 						</p>
-					) : slots.isError ? (
+					) : slots.isError && !slots.data ? (
 						<Problem message={slots.error.message} onRetry={() => void slots.refetch()} />
 					) : !location ? (
 						<Problem message="Your account has no Location, so walk-ins cannot be booked. Ask an administrator to give you one." />
@@ -614,7 +738,7 @@ export function WalkInView() {
 											type="button"
 											className={choiceClassName}
 											aria-pressed={item.id === slot?.id}
-											disabled={!canChooseWalkInSlot(item)}
+											disabled={offlineBlocked || !canChooseWalkInSlot(item)}
 											onClick={() => setSlot(item)}
 										>
 											<span className="flex flex-wrap items-center justify-between gap-2">
@@ -633,9 +757,14 @@ export function WalkInView() {
 					<Actions
 						onBack={() => setStep(STEP_SERVICE)}
 						onNext={continueFromSlot}
-						nextDisabled={!slot || form.isPending || form.isError}
+						nextDisabled={
+							offlineBlocked ||
+							!slot ||
+							(form.isPending && form.data === undefined) ||
+							(form.isError && form.data === undefined)
+						}
 					/>
-					{form.isError ? (
+					{form.isError && form.data === undefined ? (
 						<Problem
 							message="The questionnaire could not be loaded."
 							onRetry={() => void form.refetch()}
@@ -675,6 +804,7 @@ export function WalkInView() {
 						onBack={() => setStep(STEP_SLOT)}
 						onNext={continueFromQuestions}
 						nextLabel="Review"
+						nextDisabled={offlineBlocked}
 					/>
 				</div>
 			) : null}
@@ -700,8 +830,8 @@ export function WalkInView() {
 					</p>
 					<BookingPolicies
 						policies={policies.data ?? []}
-						loading={policies.isPending}
-						failed={policies.isError}
+						loading={policies.isPending && !policies.data}
+						failed={policies.isError && !policies.data}
 						onRetry={() => void policies.refetch()}
 						accepted={acceptedPolicyIds}
 						onAcceptedChange={setPolicyAccepted}
@@ -709,56 +839,76 @@ export function WalkInView() {
 					<Actions
 						onBack={() => setStep(form.data ? STEP_QUESTIONS : STEP_SLOT)}
 						onNext={() => void confirm()}
-						nextLabel={createBooking.isPending ? "Booking…" : "Confirm booking"}
+						nextLabel={
+							createBooking.isPending
+								? "Booking…"
+								: !isOnline
+									? "Save walk-in offline"
+									: "Confirm booking"
+						}
 						nextDisabled={
-							createBooking.isPending || !policies.isSuccess || stillToAccept.length > 0
+							offlineBlocked ||
+							createBooking.isPending ||
+							(!policies.data && !policies.isSuccess) ||
+							stillToAccept.length > 0
 						}
 					/>
 				</div>
 			) : null}
 
-			{step === STEP_DONE && booking ? (
+			{step === STEP_DONE && (booking || offlineReceiptId) ? (
 				<div className="flex flex-col gap-4" role="status">
-					<h2 className="text-lg font-semibold">Booked. Send the client to the cashier.</h2>
-					<div className="border-border flex flex-col items-center gap-4 rounded-lg border p-6 sm:flex-row sm:items-start">
-						<div className="rounded-lg bg-white p-3">
-							<QRCodeSVG
-								value={booking.referenceNumber}
-								size={160}
-								title={`QR code for reference number ${booking.referenceNumber}`}
-							/>
+					<h2 className="text-lg font-semibold">
+						{offlineReceiptId
+							? "Saved offline. Queued on this device."
+							: "Booked. Send the client to the cashier."}
+					</h2>
+					{offlineReceiptId ? (
+						<div className="border-border flex flex-col gap-2 rounded-lg border p-6">
+							<p className="text-muted-foreground text-sm">Client Operation ID</p>
+							<p className="font-mono text-lg font-semibold">{offlineReceiptId}</p>
+							<p className="text-muted-foreground text-sm">
+								This walk-in entry is encrypted on this device and listed in your pending offline
+								entries until internet connectivity returns.
+							</p>
 						</div>
-						<div className="flex w-full flex-col gap-3">
-							<div>
-								<p className="text-muted-foreground text-sm">Reference Number</p>
-								<p className="font-mono text-2xl font-semibold tracking-wide">
-									{booking.referenceNumber}
-								</p>
+					) : booking ? (
+						<div className="border-border flex flex-col items-center gap-4 rounded-lg border p-6 sm:flex-row sm:items-start">
+							<div className="rounded-lg bg-white p-3">
+								<QRCodeSVG
+									value={booking.referenceNumber}
+									size={160}
+									title={`QR code for reference number ${booking.referenceNumber}`}
+								/>
 							</div>
-							<div className="flex flex-wrap gap-2">
-								<Badge variant="secondary">Pending payment</Badge>
-								<Badge variant="outline">Walk-in</Badge>
+							<div className="flex w-full flex-col gap-3">
+								<div>
+									<p className="text-muted-foreground text-sm">Reference Number</p>
+									<p className="font-mono text-2xl font-semibold tracking-wide">
+										{booking.referenceNumber}
+									</p>
+								</div>
+								<div className="flex flex-wrap gap-2">
+									<Badge variant="secondary">Pending payment</Badge>
+									<Badge variant="outline">Walk-in</Badge>
+								</div>
+								<BookingFeeLines
+									lines={feeLinesFromItems(booking.items)}
+									totalCentavos={booking.totalCentavos}
+								/>
+								{booking.holdExpiresAt ? (
+									<p className="text-sm">
+										The cashier must collect the payment by{" "}
+										<span className="font-medium">
+											{manilaTime(booking.holdExpiresAt)} on{" "}
+											{dateLabel(manilaDateKey(booking.holdExpiresAt))}
+										</span>
+										, or the place is released.
+									</p>
+								) : null}
 							</div>
-							<BookingFeeLines
-								lines={feeLinesFromItems(booking.items)}
-								totalCentavos={booking.totalCentavos}
-							/>
-							{booking.holdExpiresAt ? (
-								<p className="text-sm">
-									The cashier must collect the payment by{" "}
-									<span className="font-medium">
-										{manilaTime(booking.holdExpiresAt)} on{" "}
-										{dateLabel(manilaDateKey(booking.holdExpiresAt))}
-									</span>
-									, or the place is released.
-								</p>
-							) : null}
 						</div>
-					</div>
-					<p className="text-muted-foreground text-sm">
-						The cashier finds this booking by its Reference Number, QR code or the client&apos;s
-						email.
-					</p>
+					) : null}
 					<div>
 						<Button type="button" onClick={startOver}>
 							Next walk-in
@@ -778,6 +928,7 @@ function DraftField({
 	errors,
 	onChange,
 	hint,
+	disabled,
 	autoComplete = "off",
 }: {
 	id: DraftTextField
@@ -787,6 +938,7 @@ function DraftField({
 	errors: DraftErrors
 	onChange: (field: DraftTextField, value: string) => void
 	hint?: string
+	disabled?: boolean
 	autoComplete?: string
 }) {
 	const inputId = `walk-in-client-${id}`
@@ -798,6 +950,7 @@ function DraftField({
 				id={inputId}
 				type={type}
 				value={draft[id]}
+				disabled={disabled}
 				autoComplete={autoComplete}
 				aria-invalid={error ? true : undefined}
 				aria-describedby={error ? `${inputId}-error` : undefined}
@@ -813,10 +966,6 @@ function DraftField({
 	)
 }
 
-/**
- * PRC-2b: give a client who has no email address a real one. It replaces the
- * placeholder, and the invitation to set a password is emailed.
- */
 function AddClientEmail({
 	clientId,
 	onAdded,

@@ -3,6 +3,8 @@ import { Module } from "@nestjs/common"
 import { ExportModule } from "@/common/export/export.module"
 import { ScopeModule } from "@/common/scope/scope.module"
 
+import { CustomReportsController } from "./custom-reports.controller"
+import { CustomReportsService } from "./custom-reports.service"
 import { DashboardLayoutsController } from "./dashboard-layouts.controller"
 import { DashboardLayoutsService } from "./dashboard-layouts.service"
 import { DashboardWidgetsService } from "./dashboard-widgets.service"
@@ -22,6 +24,7 @@ import { StaffActivityService } from "./staff-activity.service"
 		StaffActivityController,
 		SalesReportController,
 		DashboardLayoutsController,
+		CustomReportsController,
 	],
 	providers: [
 		ReportsService,
@@ -31,6 +34,7 @@ import { StaffActivityService } from "./staff-activity.service"
 		SalesReportExportService,
 		DashboardLayoutsService,
 		DashboardWidgetsService,
+		CustomReportsService,
 	],
 })
 export class ReportsModule {}

@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-// Nothing sensitive reaches IndexedDB, buckets are per-identity,
-// and sign-out removes every bucket from disk.
+// Nothing sensitive reaches IndexedDB, buckets are per-identity and encrypted,
+// and sign-out removes every bucket and encryption key from disk.
 
-const idbState = new Map<string, string>()
+const idbState = new Map<string, unknown>()
 const failures = { keys: 0, set: 0 }
 
 vi.mock("idb-keyval", () => ({
 	get: vi.fn(async (key: string) => idbState.get(key)),
-	set: vi.fn(async (key: string, value: string) => {
+	set: vi.fn(async (key: string, value: unknown) => {
 		if (failures.set > 0) {
 			failures.set -= 1
 			throw new Error("IndexedDB unavailable")
@@ -43,6 +43,7 @@ const {
 	writeCacheIdentity,
 } = await import("./cache-persistence")
 
+const { OFFLINE_KEY_PREFIX, wipeOfflineKeys } = await import("./offline-crypto")
 const { getQueryClient } = await import("./query-client")
 const {
 	PERSISTED_CACHE_RESTORE_WARN_MS,
@@ -59,13 +60,14 @@ const storage = createIdentityScopedStorage({
 	del: key => del(key),
 })
 
-beforeEach(() => {
+beforeEach(async () => {
 	idbState.clear()
 	failures.keys = 0
 	failures.set = 0
 	window.localStorage.clear()
 	getQueryClient().clear()
 	markPersistedCacheRestored()
+	await wipeOfflineKeys()
 })
 
 afterEach(() => {
@@ -106,30 +108,40 @@ describe("cache identity", () => {
 	})
 })
 
-describe("identity-scoped storage", () => {
-	it("writes under a key that includes the current identity", async () => {
+describe("identity-scoped encrypted storage", () => {
+	it("writes encrypted snapshots under a key that includes the current identity", async () => {
 		writeCacheIdentity("user-a")
-		await storage.setItem(PERSISTED_CACHE_KEY_PREFIX, "snapshot-a")
+		await storage.setItem(PERSISTED_CACHE_KEY_PREFIX, JSON.stringify({ secret: "snapshot-a" }))
 
-		expect([...idbState.keys()]).toEqual([persistedCacheKeyFor(readCacheIdentity())])
-		expect([...idbState.keys()][0]).not.toBe(LEGACY_PERSISTED_CACHE_KEY)
+		const cacheKeys = [...idbState.keys()].filter(isPersistedCacheKey)
+		expect(cacheKeys).toEqual([persistedCacheKeyFor(readCacheIdentity())])
+		expect(cacheKeys[0]).not.toBe(LEGACY_PERSISTED_CACHE_KEY)
+
+		const rawStored = String(idbState.get(cacheKeys[0]!))
+		expect(rawStored).not.toContain("snapshot-a")
+		expect(JSON.parse(rawStored)).toMatchObject({ v: 1, alg: "AES-GCM" })
+		expect(await storage.getItem(PERSISTED_CACHE_KEY_PREFIX)).toBe(
+			JSON.stringify({ secret: "snapshot-a" })
+		)
 	})
 
 	it("does not hand user A's snapshot to user B", async () => {
 		writeCacheIdentity("user-a")
-		await storage.setItem(PERSISTED_CACHE_KEY_PREFIX, "snapshot-a")
+		await storage.setItem(PERSISTED_CACHE_KEY_PREFIX, JSON.stringify({ data: "snapshot-a" }))
 
 		writeCacheIdentity("user-b")
 
 		expect(await storage.getItem(PERSISTED_CACHE_KEY_PREFIX)).toBeNull()
 
 		writeCacheIdentity("user-a")
-		expect(await storage.getItem(PERSISTED_CACHE_KEY_PREFIX)).toBe("snapshot-a")
+		expect(await storage.getItem(PERSISTED_CACHE_KEY_PREFIX)).toBe(
+			JSON.stringify({ data: "snapshot-a" })
+		)
 	})
 
 	it("does not leak a signed-in snapshot into the anonymous bucket", async () => {
 		writeCacheIdentity("user-a")
-		await storage.setItem(PERSISTED_CACHE_KEY_PREFIX, "snapshot-a")
+		await storage.setItem(PERSISTED_CACHE_KEY_PREFIX, JSON.stringify({ data: "snapshot-a" }))
 
 		writeCacheIdentity(null)
 
@@ -138,28 +150,31 @@ describe("identity-scoped storage", () => {
 
 	it("removes only the current identity's bucket on removeItem", async () => {
 		writeCacheIdentity("user-a")
-		await storage.setItem(PERSISTED_CACHE_KEY_PREFIX, "snapshot-a")
+		await storage.setItem(PERSISTED_CACHE_KEY_PREFIX, JSON.stringify({ data: "snapshot-a" }))
 		writeCacheIdentity("user-b")
-		await storage.setItem(PERSISTED_CACHE_KEY_PREFIX, "snapshot-b")
+		await storage.setItem(PERSISTED_CACHE_KEY_PREFIX, JSON.stringify({ data: "snapshot-b" }))
 
 		await storage.removeItem(PERSISTED_CACHE_KEY_PREFIX)
 
-		expect(idbState.size).toBe(1)
+		expect([...idbState.keys()].filter(isPersistedCacheKey)).toHaveLength(1)
 		writeCacheIdentity("user-a")
-		expect(await storage.getItem(PERSISTED_CACHE_KEY_PREFIX)).toBe("snapshot-a")
+		expect(await storage.getItem(PERSISTED_CACHE_KEY_PREFIX)).toBe(
+			JSON.stringify({ data: "snapshot-a" })
+		)
 	})
 })
 
 describe("purgePersistedCache", () => {
-	it("deletes every cache bucket, including one left by a crashed session", async () => {
+	it("deletes every cache bucket and offline encryption key on sign-out", async () => {
 		writeCacheIdentity("user-a")
-		await storage.setItem(PERSISTED_CACHE_KEY_PREFIX, "snapshot-a")
+		await storage.setItem(PERSISTED_CACHE_KEY_PREFIX, JSON.stringify({ data: "snapshot-a" }))
 		writeCacheIdentity("user-b")
-		await storage.setItem(PERSISTED_CACHE_KEY_PREFIX, "snapshot-b")
+		await storage.setItem(PERSISTED_CACHE_KEY_PREFIX, JSON.stringify({ data: "snapshot-b" }))
 
 		await purgePersistedCache()
 
 		expect(idbState.size).toBe(0)
+		expect([...idbState.keys()].some(k => k.startsWith(`${OFFLINE_KEY_PREFIX}:`))).toBe(false)
 	})
 
 	it("deletes the previous shared bucket so upgrading clients are cleaned too", async () => {
@@ -180,7 +195,7 @@ describe("purgePersistedCache", () => {
 
 	it("retries a failing purge rather than leaving the disk copy behind", async () => {
 		writeCacheIdentity("user-a")
-		await storage.setItem(PERSISTED_CACHE_KEY_PREFIX, "snapshot-a")
+		await storage.setItem(PERSISTED_CACHE_KEY_PREFIX, JSON.stringify({ data: "snapshot-a" }))
 		failures.keys = 2
 
 		await purgePersistedCache()
@@ -190,11 +205,11 @@ describe("purgePersistedCache", () => {
 
 	it("throws when every retry fails, so sign-out reports the failure", async () => {
 		writeCacheIdentity("user-a")
-		await storage.setItem(PERSISTED_CACHE_KEY_PREFIX, "snapshot-a")
+		await storage.setItem(PERSISTED_CACHE_KEY_PREFIX, JSON.stringify({ data: "snapshot-a" }))
 		failures.keys = 5
 
 		await expect(purgePersistedCache()).rejects.toThrow(/IndexedDB unavailable/)
-		expect(idbState.size).toBe(1)
+		expect([...idbState.keys()].filter(isPersistedCacheKey)).toHaveLength(1)
 	})
 })
 
@@ -212,7 +227,7 @@ describe("cache key ownership", () => {
 })
 
 describe("flushPersistedQueryCache", () => {
-	it("writes one identity-scoped snapshot the restore path can read", async () => {
+	it("writes one identity-scoped encrypted snapshot the restore path can read", async () => {
 		writeCacheIdentity("user-a")
 		const client = getQueryClient()
 		client.setQueryData(["todos"], [{ title: "buy milk" }])
@@ -221,14 +236,15 @@ describe("flushPersistedQueryCache", () => {
 
 		await flushPersistedQueryCache()
 
-		const keys = [...idbState.keys()]
-		expect(keys).toEqual([persistedCacheKeyFor(readCacheIdentity())])
-		expect(keys[0]).toMatch(/^qsps-query-cache:/)
+		const cacheKeys = [...idbState.keys()].filter(isPersistedCacheKey)
+		expect(cacheKeys).toEqual([persistedCacheKeyFor(readCacheIdentity())])
+		expect(cacheKeys[0]).toMatch(/^qsps-query-cache:/)
 
-		const raw = await storage.getItem(PERSISTED_CACHE_KEY_PREFIX)
-		expect(raw).toBe(idbState.get(keys[0]!))
+		const rawOnDisk = String(idbState.get(cacheKeys[0]!))
+		expect(rawOnDisk).not.toContain("buy milk")
 
-		const parsed = JSON.parse(raw ?? "") as {
+		const decrypted = await storage.getItem(PERSISTED_CACHE_KEY_PREFIX)
+		const parsed = JSON.parse(decrypted ?? "") as {
 			buster: string
 			timestamp: number
 			clientState: { queries: Array<{ queryKey: unknown[] }> }
@@ -242,9 +258,9 @@ describe("flushPersistedQueryCache", () => {
 		expect(roots).toContain("todos")
 		expect(roots).not.toContain("session")
 		expect(roots).not.toContain("rbac")
-		expect(raw).toContain("buy milk")
-		expect(raw).not.toContain("admin@qsps.local")
-		expect(raw).not.toContain("hidden@example.com")
+		expect(decrypted).toContain("buy milk")
+		expect(decrypted).not.toContain("admin@qsps.local")
+		expect(decrypted).not.toContain("hidden@example.com")
 	})
 
 	it("keeps paused mutations in the shared persist options", () => {
@@ -277,7 +293,7 @@ describe("flushPersistedQueryCache", () => {
 		await flushPersistedQueryCache()
 
 		expect(await storage.getItem(PERSISTED_CACHE_KEY_PREFIX)).toBe(stored)
-		expect(idbState.size).toBe(1)
+		expect([...idbState.keys()].filter(isPersistedCacheKey)).toHaveLength(1)
 
 		markPersistedCacheRestored()
 		await flushPersistedQueryCache()
@@ -320,7 +336,7 @@ describe("flushPersistedQueryCache", () => {
 
 		await expect(flushPersistedQueryCache()).resolves.toBeUndefined()
 
-		expect(idbState.size).toBe(0)
+		expect([...idbState.keys()].filter(isPersistedCacheKey)).toHaveLength(0)
 		expect(error).not.toHaveBeenCalled()
 		expect(warn).not.toHaveBeenCalled()
 		expect(log).not.toHaveBeenCalled()

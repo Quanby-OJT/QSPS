@@ -1,6 +1,8 @@
 import { defineRelations, sql, type SQL } from "drizzle-orm"
 import { index, check as pgCheck, primaryKey, uniqueIndex } from "drizzle-orm/pg-core"
 
+import type { CustomReportDefinition } from "@repo/contracts"
+
 import { createTable } from "./utils/table.js"
 
 // ============================================================================
@@ -568,6 +570,57 @@ export const bookingItems = createTable(
 	]
 )
 
+/**
+ * BKG-6: what a client asked for in an Expedite Booking, one row per
+ * `kind = expedite` Booking. While the Booking is `pending_approval` it has
+ * no Booking Item and takes no place in any slot; the requested Service,
+ * Location and date live here. Approving adds the item in the slot staff
+ * assign (even a full one) and moves the Booking to `pending_payment`;
+ * rejecting moves it to `rejected`. Both go through `BookingService`, which
+ * also sets the decision columns. The questionnaire answers wait here until
+ * approval, when they become the item's Form Submission.
+ */
+export const expediteRequests = createTable(
+	"expedite_requests",
+	t => ({
+		bookingId: t
+			.integer("booking_id")
+			.primaryKey()
+			.references(() => bookings.id, { onDelete: "restrict" }),
+		serviceId: t
+			.integer("service_id")
+			.notNull()
+			.references(() => services.id, { onDelete: "restrict" }),
+		locationId: t
+			.integer("location_id")
+			.notNull()
+			.references(() => locations.id, { onDelete: "restrict" }),
+		/** The Manila date the client asked for (a date with no open slot). */
+		requestedDate: t.date("requested_date").notNull(),
+		/** Why the client needs it, e.g. the flight. */
+		reason: t.text("reason").notNull(),
+		/** Optional travel document in FileStorage (FRM-2 uploads), private to staff with the approve permission. */
+		travelDocumentKey: t.text("travel_document_key"),
+		travelDocumentName: t.text("travel_document_name"),
+		/** FRM-2: the questionnaire answers, checked at request time; copied to `form_submissions` on approval. */
+		formTemplateId: t.integer("form_template_id").references(() => formTemplates.id, {
+			onDelete: "restrict",
+		}),
+		formAnswers: t.jsonb("form_answers").$type<Record<string, unknown>>(),
+		/** Set when staff approve or reject. */
+		decidedBy: t.text("decided_by").references(() => users.id, { onDelete: "restrict" }),
+		decidedAt: t.timestamp("decided_at"),
+		/** Required when rejecting; shown to the client. */
+		rejectionReason: t.text("rejection_reason"),
+		createdAt: t.timestamp("created_at").notNull().defaultNow(),
+		updatedAt: t.timestamp("updated_at").notNull().defaultNow(),
+	}),
+	t => [
+		index("expedite_requests_location_idx").on(t.locationId),
+		index("expedite_requests_service_idx").on(t.serviceId),
+	]
+)
+
 // ============================================================================
 // PROCESSING (PRC-1)
 // ============================================================================
@@ -726,6 +779,40 @@ export const paymentChannels = createTable("payment_channels", t => ({
 	createdAt: t.timestamp("created_at").notNull().defaultNow(),
 	updatedAt: t.timestamp("updated_at").notNull().defaultNow(),
 }))
+
+/**
+ * A browser registered as a self-service payment kiosk (PAY-9, TOR VIII.1).
+ * The kiosk holds a random device token; only its SHA-256 hash is stored, so
+ * a copy of this table cannot be used to impersonate a kiosk. A revoked
+ * kiosk is refused at once. Written only by `KioskService`.
+ */
+export const kioskDevices = createTable(
+	"kiosk_devices",
+	t => ({
+		id: t.serial("id").primaryKey(),
+		/** What staff call it, e.g. "Manila lobby kiosk 1". */
+		name: t.text("name").notNull(),
+		/** Where it stands. Shown on the kiosk; recorded on every kiosk payment's audit entry. */
+		locationId: t
+			.integer("location_id")
+			.notNull()
+			.references(() => locations.id, { onDelete: "restrict" }),
+		/** SHA-256 (hex) of the device token. The token itself is shown once, at registration. */
+		tokenHash: t.text("token_hash").notNull().unique(),
+		registeredBy: t
+			.text("registered_by")
+			.notNull()
+			.references(() => users.id, { onDelete: "restrict" }),
+		/** Set when the kiosk was revoked; it is refused from then on. */
+		revokedAt: t.timestamp("revoked_at"),
+		revokedBy: t.text("revoked_by").references(() => users.id, { onDelete: "restrict" }),
+		/** The last time the kiosk was used (opened or looked up a booking). */
+		lastSeenAt: t.timestamp("last_seen_at"),
+		createdAt: t.timestamp("created_at").notNull().defaultNow(),
+		updatedAt: t.timestamp("updated_at").notNull().defaultNow(),
+	}),
+	t => [index("kiosk_devices_location_idx").on(t.locationId)]
+)
 
 /**
  * One attempt to pay a Booking (PAY-1). Status follows state machine 5.3 in
@@ -1413,6 +1500,34 @@ export const stepResults = createTable(
 	]
 )
 
+export const reportDefinitions = createTable(
+	"report_definitions",
+	t => ({
+		id: t.serial("id").primaryKey(),
+		serviceCategoryId: t
+			.integer("service_category_id")
+			.notNull()
+			.references(() => serviceCategories.id, { onDelete: "cascade" }),
+		name: t.text("name").notNull(),
+		definition: t.jsonb("definition").$type<CustomReportDefinition>().notNull(),
+		createdBy: t.text("created_by").references(() => users.id, { onDelete: "cascade" }),
+		sharedRoleId: t.integer("shared_role_id").references(() => roles.id, { onDelete: "set null" }),
+		isStarter: t.boolean("is_starter").notNull().default(false),
+		createdAt: t.timestamp("created_at").notNull().defaultNow(),
+	}),
+	t => [
+		index("report_definitions_owner_idx").on(t.createdBy),
+		index("report_definitions_shared_role_idx").on(t.sharedRoleId),
+		uniqueIndex("report_definitions_starter_category_uq")
+			.on(t.serviceCategoryId)
+			.where(sql`${t.isStarter}`),
+		pgCheck(
+			"report_definitions_owner_chk",
+			sql`(${t.isStarter} and ${t.createdBy} is null and ${t.sharedRoleId} is null) or (not ${t.isStarter} and ${t.createdBy} is not null)`
+		),
+	]
+)
+
 export const dashboardLayouts = createTable(
 	"dashboard_layouts",
 	t => ({
@@ -1456,6 +1571,7 @@ export const relations = defineRelations(
 		bookings,
 		bookingItems,
 		paymentChannels,
+		kioskDevices,
 		payments,
 		paymentEvents,
 		refundRequests,
@@ -1475,6 +1591,7 @@ export const relations = defineRelations(
 		formSubmissions,
 		serviceSteps,
 		stepResults,
+		reportDefinitions,
 	},
 	r => ({
 		users: {
@@ -1701,6 +1818,7 @@ export const schema = Object.assign(
 		bookings,
 		bookingItems,
 		paymentChannels,
+		kioskDevices,
 		payments,
 		paymentEvents,
 		refundRequests,
@@ -1720,6 +1838,7 @@ export const schema = Object.assign(
 		formSubmissions,
 		serviceSteps,
 		stepResults,
+		reportDefinitions,
 	},
 	relations
 )

@@ -122,11 +122,16 @@ export class PaymentService {
 	 * The Payment row is committed before the provider is called, so a
 	 * notification that arrives very fast always finds it. The amount is the
 	 * Booking total plus the channel's convenience fee (zero until PAY-5).
+	 *
+	 * PAY-9: a kiosk pays through here too, for the Booking's owner, with
+	 * `options.kioskDeviceId` (recorded on the audit entry) and its own
+	 * `returnUrl` back to the kiosk screen.
 	 */
 	async create(
 		input: CreatePaymentInput,
 		actorId: string | null,
-		now: Date = new Date()
+		now: Date = new Date(),
+		options: { returnUrl?: (paymentId: number) => string; kioskDeviceId?: number } = {}
 	): Promise<PaymentCheckout> {
 		if (!actorId) {
 			throw new ORPCError("UNAUTHORIZED", { message: "Sign in to pay" })
@@ -214,6 +219,7 @@ export class PaymentService {
 						amountCentavos: row.amountCentavos,
 						convenienceFeeCentavos: row.convenienceFeeCentavos,
 						status: row.status,
+						...(options.kioskDeviceId ? { kioskDeviceId: options.kioskDeviceId } : {}),
 					},
 				},
 				tx
@@ -228,7 +234,9 @@ export class PaymentService {
 				referenceNumber: booking.referenceNumber,
 				amountCentavos,
 				description: `QSPS booking ${booking.referenceNumber}`,
-				returnUrl: `${env.APP_WEB_URL}/payments/return?paymentId=${payment.id}`,
+				returnUrl:
+					options.returnUrl?.(payment.id) ??
+					`${env.APP_WEB_URL}/payments/return?paymentId=${payment.id}`,
 				notifyUrl: `${env.PAYMENT_NOTIFY_BASE_URL}/v1/payments/notifications/${provider.code}`,
 			})
 		} catch (error) {

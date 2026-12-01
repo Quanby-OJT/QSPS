@@ -1,6 +1,6 @@
 import { Inject, Injectable, Optional } from "@nestjs/common"
 import { ORPCError } from "@orpc/server"
-import { and, asc, desc, eq, gt, inArray, sql } from "drizzle-orm"
+import { and, asc, desc, eq, gt, gte, inArray, lt, sql } from "drizzle-orm"
 
 import type {
 	Booking,
@@ -15,6 +15,7 @@ import type {
 	CreateBookingInput,
 	FormSubmission,
 	MyBookingsResponse,
+	RequestExpediteInput,
 	RescheduleBookingItemInput,
 	UpdateBookingItemFormInput,
 } from "@repo/contracts"
@@ -22,6 +23,7 @@ import {
 	bookingItems,
 	bookings,
 	documents,
+	expediteRequests,
 	formSubmissions,
 	locations,
 	paymentChannels,
@@ -39,15 +41,17 @@ import { NotificationService } from "@/common/notifications/notification.service
 import { PolicyService } from "@/common/policy/policy.service"
 import {
 	FORM_SUBMISSIONS,
+	FORM_UPLOADS,
 	type FormSubmissionPreparer,
 	type PreparedSubmission,
+	type UploadConfirmer,
 } from "@/modules/v1/forms/form-submissions.token"
 import type {
 	LegacyBookingItemInput,
 	LegacyImportOutcome,
 } from "@/modules/v1/migration/import-rules"
 import { loadPoliciesForServices } from "@/modules/v1/policies/policy-document-rules"
-import { manilaDateOf } from "@/modules/v1/schedules/manila-time"
+import { manilaDateOf, manilaDateTimeToUtc } from "@/modules/v1/schedules/manila-time"
 
 import {
 	IN_FLIGHT_PAYMENT_STATUSES,
@@ -69,6 +73,7 @@ const MAX_REFERENCE_ATTEMPTS = 5
 
 const MS_PER_MINUTE = 60_000
 const MS_PER_HOUR = 3_600_000
+const MS_PER_DAY = 86_400_000
 
 export type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0]
 
@@ -110,6 +115,7 @@ export type CheckInResult =
  * (DOMAIN-MODEL.md section 6). BKG-2 adds cancelling: by the client, and by
  * the expiry job in `common/maintenance/`. BKG-3 books several Services in
  * one checkout. BKG-4 adds My Transactions and Booking details. BKG-5 adds client rescheduling of a booked item.
+ * BKG-6 adds Expedite Bookings: requested without a slot, then approved into one or rejected.
  */
 @Injectable()
 export class BookingService {
@@ -118,7 +124,9 @@ export class BookingService {
 		private readonly policyService: PolicyService,
 		// FRM-2. Optional only so unit tests that build the service by hand still work;
 		// BookingsModule always provides it through FormsModule.
-		@Optional() @Inject(FORM_SUBMISSIONS) private readonly formSubmissions?: FormSubmissionPreparer
+		@Optional() @Inject(FORM_SUBMISSIONS) private readonly formSubmissions?: FormSubmissionPreparer,
+		// BKG-6: the expedite request's travel document. Optional for the same reason.
+		@Optional() @Inject(FORM_UPLOADS) private readonly uploads?: UploadConfirmer
 	) {}
 
 	/**
@@ -143,7 +151,10 @@ export class BookingService {
 			rows.map(row => row.id)
 		)
 
-		const summaries: BookingSummary[] = rows.map(row => ({
+		// BKG-6: an expedite request has no item until it is approved; the
+		// client follows it on the Expedite requests page instead.
+		const withItems = rows.filter(row => (itemsByBooking.get(row.id) ?? []).length > 0)
+		const summaries: BookingSummary[] = withItems.map(row => ({
 			id: row.id,
 			referenceNumber: row.referenceNumber,
 			status: row.status,
@@ -178,6 +189,12 @@ export class BookingService {
 		}
 
 		const booking = await this.loadBooking(db, row.id)
+		if (booking.items.length === 0) {
+			// BKG-6: an expedite request waiting for approval, or rejected.
+			throw new ORPCError("NOT_FOUND", {
+				message: "This expedite request has no booking details yet. See Expedite requests.",
+			})
+		}
 		const payment = await this.loadLatestPayment(db, booking.id)
 		const receipt = payment ? await this.loadReceiptForPayment(db, payment.id) : null
 		const issuedDocuments = await this.loadDocumentsForItems(db, booking.items)
@@ -1378,6 +1395,427 @@ export class BookingService {
 			`booking:${bookingId}:cancelled`
 		)
 		return true
+	}
+
+	/**
+	 * BKG-6: a client asks for a date that has no open slot for a Service at a
+	 * Location. Creates a Booking with `kind = expedite` in `pending_approval`
+	 * and its `expedite_requests` row. It has no Booking Item and takes no place
+	 * in any slot until staff approve it (`approveExpedite`).
+	 *
+	 * Refused (409) when the Policy `booking.expedite_enabled` is off, when the
+	 * date still has an open slot for the Service there, or when the client
+	 * already has a request waiting. The policies and the questionnaire are
+	 * checked as for a normal booking (ADM-9, FRM-2); the answers are kept on
+	 * the request and become the item's Form Submission on approval. The
+	 * optional travel document must be the client's own upload and is moved
+	 * out of the pending folder (FRM-2b).
+	 */
+	async requestExpedite(
+		input: RequestExpediteInput,
+		actorId: string | null,
+		now: Date = new Date()
+	): Promise<{ bookingId: number }> {
+		if (!actorId) {
+			throw new ORPCError("UNAUTHORIZED", { message: "Sign in to request an expedite booking" })
+		}
+		if (!(await this.policyService.get("booking.expedite_enabled"))) {
+			throw new ORPCError("CONFLICT", {
+				message: "Expedite requests are not being accepted right now. Choose an open slot instead.",
+			})
+		}
+		if (input.requestedDate < manilaDateOf(now)) {
+			throw new ORPCError("BAD_REQUEST", { message: "Choose today or a later date" })
+		}
+		const travelDocument = input.travelDocument ?? null
+		if (travelDocument && !(await this.uploads?.ownsUpload(travelDocument.fileKey, actorId))) {
+			throw new ORPCError("BAD_REQUEST", {
+				message: "Upload the travel document again",
+				data: { field: "travelDocument" },
+			})
+		}
+
+		return db.transaction(async tx => {
+			// Same lock as create: one request at a time per client, so the
+			// one-waiting-request check below holds.
+			await tx.select({ id: users.id }).from(users).where(eq(users.id, actorId)).for("update")
+
+			const [waiting] = await tx
+				.select({ referenceNumber: bookings.referenceNumber })
+				.from(bookings)
+				.where(and(eq(bookings.clientId, actorId), eq(bookings.status, "pending_approval")))
+				.limit(1)
+			if (waiting) {
+				throw new ORPCError("CONFLICT", {
+					message: `You already have an expedite request waiting for approval (${waiting.referenceNumber}). Wait for BOQ's decision before sending another.`,
+				})
+			}
+
+			const [service] = await tx
+				.select()
+				.from(services)
+				.where(eq(services.id, input.serviceId))
+				.limit(1)
+			if (!service?.isActive) {
+				throw new ORPCError("CONFLICT", { message: "This service is not available for booking" })
+			}
+			const [location] = await tx
+				.select()
+				.from(locations)
+				.where(eq(locations.id, input.locationId))
+				.limit(1)
+			if (!location?.isActive) {
+				throw new ORPCError("CONFLICT", { message: "This location is not taking bookings" })
+			}
+
+			// The date must show no open slot: one not disabled, not started, with room.
+			const dayStart = manilaDateTimeToUtc(input.requestedDate, "00:00")
+			const dayEnd = new Date(dayStart.getTime() + MS_PER_DAY)
+			const [open] = await tx
+				.select({ id: scheduleSlots.id })
+				.from(scheduleSlots)
+				.where(
+					and(
+						eq(scheduleSlots.serviceId, service.id),
+						eq(scheduleSlots.locationId, location.id),
+						gte(scheduleSlots.startsAt, dayStart),
+						lt(scheduleSlots.startsAt, dayEnd),
+						gt(scheduleSlots.startsAt, now),
+						eq(scheduleSlots.isDisabled, false),
+						lt(scheduleSlots.bookedCount, scheduleSlots.capacity)
+					)
+				)
+				.limit(1)
+			if (open) {
+				throw new ORPCError("CONFLICT", {
+					message: `${service.name} still has open slots at ${location.name} on this date. Book one of them instead.`,
+					data: { openSlots: true },
+				})
+			}
+
+			// ADM-9, as in create.
+			const accepted = new Set(input.acceptedPolicyDocumentIds)
+			const applicable = await loadPoliciesForServices(tx, [service.id], manilaDateOf(now))
+			const notAccepted = applicable.find(
+				policy => policy.requiresAcceptance && !accepted.has(policy.id)
+			)
+			if (notAccepted) {
+				throw new ORPCError("BAD_REQUEST", {
+					message: `Please read and accept "${notAccepted.title}" before sending your request. If you already did, it was updated meanwhile: review it again.`,
+				})
+			}
+			const acceptedPolicies = applicable.filter(policy => accepted.has(policy.id))
+
+			// FRM-2: checked now; stored on the request until approval.
+			const prepared = this.formSubmissions
+				? await this.formSubmissions.prepare(tx, {
+						serviceId: service.id,
+						serviceName: service.name,
+						form: input.form,
+						actorId,
+						errorData: {},
+					})
+				: null
+
+			const travelDocumentKey = travelDocument
+				? await this.uploads?.confirmUpload(travelDocument.fileKey, actorId, tx)
+				: null
+
+			const referenceNumber = await this.unusedReferenceNumber(tx, now)
+			const [booking] = await tx
+				.insert(bookings)
+				.values({
+					referenceNumber,
+					clientId: actorId,
+					status: initialStatus("expedite"),
+					kind: "expedite",
+					// The Service fee now; the client pays it once approved.
+					totalCentavos: service.feeCentavos,
+					// No place is held while waiting, so there is nothing to expire.
+					holdExpiresAt: null,
+					createdBy: actorId,
+					createdAt: now,
+				})
+				.returning()
+			if (!booking) {
+				throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Request could not be created" })
+			}
+
+			await tx.insert(expediteRequests).values({
+				bookingId: booking.id,
+				serviceId: service.id,
+				locationId: location.id,
+				requestedDate: input.requestedDate,
+				reason: input.reason,
+				travelDocumentKey: travelDocumentKey ?? null,
+				travelDocumentName: travelDocumentKey ? (travelDocument?.fileName ?? null) : null,
+				formTemplateId: prepared?.formTemplateId ?? null,
+				formAnswers: prepared?.answers ?? null,
+				createdAt: now,
+				updatedAt: now,
+			})
+
+			if (acceptedPolicies.length > 0) {
+				await tx.insert(policyAcceptances).values(
+					acceptedPolicies.map(policy => ({
+						bookingId: booking.id,
+						policyDocumentId: policy.id,
+						clientId: actorId,
+						acceptedAt: now,
+					}))
+				)
+			}
+
+			// The reason and the document stay out of the audit log: they can hold
+			// travel and personal details. Staff read them on the request.
+			await this.auditService.record(
+				{
+					domain: AUDIT_DOMAIN_BOOKINGS,
+					action: "booking.expedite.request",
+					actorId,
+					targetType: "booking",
+					targetId: String(booking.id),
+					oldValue: null,
+					newValue: {
+						id: booking.id,
+						referenceNumber: booking.referenceNumber,
+						clientId: booking.clientId,
+						status: booking.status,
+						kind: booking.kind,
+						serviceId: service.id,
+						locationId: location.id,
+						requestedDate: input.requestedDate,
+						totalCentavos: booking.totalCentavos,
+						hasTravelDocument: travelDocumentKey !== null && travelDocumentKey !== undefined,
+						...(prepared ? { formTemplateId: prepared.formTemplateId } : {}),
+						acceptedPolicies: acceptedPolicies.map(policy => ({
+							policyDocumentId: policy.id,
+							documentKey: policy.documentKey,
+							version: policy.version,
+						})),
+					},
+				},
+				tx
+			)
+			return { bookingId: booking.id }
+		})
+	}
+
+	/**
+	 * BKG-6: staff approve an expedite request by assigning a slot of its
+	 * Service and Location. The slot may be full: it then holds one more than
+	 * its capacity. In one transaction the Booking Item is added (with the
+	 * questionnaire answers kept on the request), the slot's `booked_count`
+	 * goes up by one, and the Booking moves `pending_approval` →
+	 * `pending_payment` with the usual hold. The client is notified.
+	 *
+	 * The caller checks permission and Scope first. Refused (409) once the
+	 * request was decided, when the client already has another booking
+	 * awaiting payment, or for a slot that is disabled, started, or for another
+	 * Service or Location.
+	 */
+	async approveExpedite(
+		bookingId: number,
+		scheduleSlotId: number,
+		staffId: string,
+		now: Date = new Date()
+	): Promise<void> {
+		const holdMinutes = await this.policyService.get("booking.hold_minutes")
+
+		await db.transaction(async tx => {
+			const [owner] = await tx
+				.select({ clientId: bookings.clientId })
+				.from(bookings)
+				.where(and(eq(bookings.id, bookingId), eq(bookings.kind, "expedite")))
+				.limit(1)
+			if (!owner) {
+				throw new ORPCError("NOT_FOUND", { message: "Expedite request not found" })
+			}
+			// Locks in the same order as create (client, then slots), so an
+			// approval and the client's own checkout never deadlock.
+			await tx
+				.select({ id: users.id })
+				.from(users)
+				.where(eq(users.id, owner.clientId))
+				.for("update")
+			const [booking] = await tx
+				.select()
+				.from(bookings)
+				.where(eq(bookings.id, bookingId))
+				.for("update")
+			if (!booking || booking.status !== "pending_approval") {
+				throw new ORPCError("CONFLICT", {
+					message: "This expedite request was already decided. Refresh the list.",
+				})
+			}
+			const [request] = await tx
+				.select()
+				.from(expediteRequests)
+				.where(eq(expediteRequests.bookingId, bookingId))
+				.limit(1)
+			if (!request) {
+				throw new ORPCError("NOT_FOUND", { message: "Expedite request not found" })
+			}
+
+			const [unpaid] = await tx
+				.select({ referenceNumber: bookings.referenceNumber })
+				.from(bookings)
+				.where(and(eq(bookings.clientId, booking.clientId), eq(bookings.status, "pending_payment")))
+				.limit(1)
+			if (unpaid) {
+				throw new ORPCError("CONFLICT", {
+					message: `The client has another booking awaiting payment (${unpaid.referenceNumber}). It must be paid or cancelled before this request can be approved.`,
+				})
+			}
+
+			const [slot] = await tx
+				.select()
+				.from(scheduleSlots)
+				.where(eq(scheduleSlots.id, scheduleSlotId))
+				.for("update")
+			if (!slot || slot.serviceId !== request.serviceId || slot.locationId !== request.locationId) {
+				throw new ORPCError("CONFLICT", {
+					message: "Choose a slot for the requested service at the requested location.",
+				})
+			}
+			if (slot.isDisabled) {
+				throw new ORPCError("CONFLICT", {
+					message: "This slot is disabled or its date is blocked. Choose another slot.",
+				})
+			}
+			if (slot.startsAt.getTime() <= now.getTime()) {
+				throw new ORPCError("CONFLICT", {
+					message: "This slot has already started. Choose a later slot.",
+				})
+			}
+			if (!canTransition(booking.status, "pending_payment")) {
+				throw new ORPCError("CONFLICT", { message: "This request cannot be approved" })
+			}
+
+			const [item] = await tx
+				.insert(bookingItems)
+				.values({
+					bookingId,
+					serviceId: request.serviceId,
+					scheduleSlotId: slot.id,
+					locationId: request.locationId,
+					// The fee shown to the client when they asked.
+					feeCentavos: booking.totalCentavos,
+					status: "booked",
+				})
+				.returning()
+			if (!item) {
+				throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Request could not be approved" })
+			}
+			if (request.formTemplateId !== null && request.formAnswers) {
+				await tx.insert(formSubmissions).values({
+					bookingItemId: item.id,
+					formTemplateId: request.formTemplateId,
+					answers: request.formAnswers,
+				})
+			}
+
+			// Counted on the locked row with no capacity check: an approved
+			// expedite booking may take the slot over capacity by one.
+			await tx
+				.update(scheduleSlots)
+				.set({ bookedCount: sql`${scheduleSlots.bookedCount} + 1`, updatedAt: now })
+				.where(eq(scheduleSlots.id, slot.id))
+
+			const holdExpiresAt = new Date(now.getTime() + holdMinutes * MS_PER_MINUTE)
+			await tx
+				.update(bookings)
+				.set({ status: "pending_payment", holdExpiresAt, updatedAt: now })
+				.where(eq(bookings.id, bookingId))
+			await tx
+				.update(expediteRequests)
+				.set({ decidedBy: staffId, decidedAt: now, updatedAt: now })
+				.where(eq(expediteRequests.bookingId, bookingId))
+
+			await this.auditService.record(
+				{
+					domain: AUDIT_DOMAIN_BOOKINGS,
+					action: "booking.expedite.approve",
+					actorId: staffId,
+					targetType: "booking",
+					targetId: String(bookingId),
+					oldValue: { status: booking.status },
+					newValue: {
+						status: "pending_payment",
+						holdExpiresAt: holdExpiresAt.toISOString(),
+						bookingItemId: item.id,
+						scheduleSlotId: slot.id,
+						capacity: slot.capacity,
+						bookedCount: slot.bookedCount + 1,
+						overCapacity: slot.bookedCount + 1 > slot.capacity,
+					},
+				},
+				tx
+			)
+			await NotificationService.enqueue(
+				tx,
+				bookingId,
+				"expedite_decision",
+				`booking:${bookingId}:expedite_decision`
+			)
+		})
+	}
+
+	/**
+	 * BKG-6: staff reject an expedite request with a reason the client sees.
+	 * The Booking moves `pending_approval` → `rejected`; no slot was held, so
+	 * nothing is released. The client is notified. The caller checks
+	 * permission and Scope first.
+	 */
+	async rejectExpedite(
+		bookingId: number,
+		reason: string,
+		staffId: string,
+		now: Date = new Date()
+	): Promise<void> {
+		await db.transaction(async tx => {
+			const [booking] = await tx
+				.select()
+				.from(bookings)
+				.where(and(eq(bookings.id, bookingId), eq(bookings.kind, "expedite")))
+				.for("update")
+			if (!booking) {
+				throw new ORPCError("NOT_FOUND", { message: "Expedite request not found" })
+			}
+			if (!canTransition(booking.status, "rejected")) {
+				throw new ORPCError("CONFLICT", {
+					message: "This expedite request was already decided. Refresh the list.",
+				})
+			}
+
+			await tx
+				.update(bookings)
+				.set({ status: "rejected", holdExpiresAt: null, updatedAt: now })
+				.where(eq(bookings.id, bookingId))
+			await tx
+				.update(expediteRequests)
+				.set({ decidedBy: staffId, decidedAt: now, rejectionReason: reason, updatedAt: now })
+				.where(eq(expediteRequests.bookingId, bookingId))
+
+			await this.auditService.record(
+				{
+					domain: AUDIT_DOMAIN_BOOKINGS,
+					action: "booking.expedite.reject",
+					actorId: staffId,
+					targetType: "booking",
+					targetId: String(bookingId),
+					oldValue: { status: booking.status },
+					newValue: { status: "rejected", reason },
+				},
+				tx
+			)
+			await NotificationService.enqueue(
+				tx,
+				bookingId,
+				"expedite_decision",
+				`booking:${bookingId}:expedite_decision`
+			)
+		})
 	}
 
 	/**
