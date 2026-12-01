@@ -120,6 +120,8 @@ export function BookingDetailContent({
 							{booking.status === "refund_requested" ? (
 								<Badge variant="outline">Refund in progress</Badge>
 							) : null}
+							{booking.status === "refunded" ? <Badge variant="outline">Refunded</Badge> : null}
+							{booking.status === "forfeited" ? <Badge variant="outline">Forfeited</Badge> : null}
 							{booking.status === "pending_payment" && booking.payOnsite ? (
 								<Badge variant="outline">Pay at BOQ cashier</Badge>
 							) : null}
@@ -256,12 +258,14 @@ export function BookingDetailContent({
 									<span className="font-semibold">{item.serviceName}</span>
 									<Badge
 										variant={
-											booking.status === "cancelled"
+											booking.clientStatus === "Cancelled"
 												? "destructive"
 												: itemStatusBadgeVariant(item.status)
 										}
 									>
-										{booking.status === "cancelled" ? "Cancelled" : itemStatusLabel(item.status)}
+										{booking.clientStatus === "Cancelled"
+											? "Cancelled"
+											: itemStatusLabel(item.status)}
 									</Badge>
 									{onReschedule &&
 									item.status === "booked" &&
