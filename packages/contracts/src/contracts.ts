@@ -158,6 +158,40 @@ export type {
 	ResolvePaymentReviewResult,
 } from "./modules/v1/payments/payment-exceptions.schema.js"
 
+// Kiosk contracts + schemas (PAY-9)
+export { kioskContract, kioskDevicesContract } from "./modules/v1/payments/kiosks.contract.js"
+export {
+	KioskTokenSchema,
+	KioskBirthDateSchema,
+	KioskBookingProofSchema,
+	KioskDeviceInputSchema,
+	KioskDeviceSchema,
+	KioskBookingSchema,
+	KioskPayInputSchema,
+	KioskCheckoutSchema,
+	KioskPaymentStatusInputSchema,
+	KioskPaymentStatusSchema,
+	KioskDeviceRowSchema,
+	KioskDeviceListSchema,
+	RegisterKioskSchema,
+	RegisteredKioskSchema,
+	KioskIdParamSchema,
+} from "./modules/v1/payments/kiosks.schema.js"
+export type {
+	KioskBookingProof,
+	KioskDeviceInput,
+	KioskDevice,
+	KioskBooking,
+	KioskPayInput,
+	KioskCheckout,
+	KioskPaymentStatusInput,
+	KioskPaymentStatus,
+	KioskDeviceRow,
+	KioskDeviceList,
+	RegisterKioskInput,
+	RegisteredKiosk,
+} from "./modules/v1/payments/kiosks.schema.js"
+
 // Refund and forfeiture request contracts + schemas (PAY-7)
 export { refundRequestsContract } from "./modules/v1/payments/refund-requests.contract.js"
 export {
