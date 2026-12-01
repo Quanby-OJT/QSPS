@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common"
-import { and, asc, eq, exists, gte, ilike, inArray, isNull, lt, or, sql } from "drizzle-orm"
+import { and, asc, eq, exists, ilike, inArray, sql, type SQL } from "drizzle-orm"
 import { alias } from "drizzle-orm/pg-core"
 
 import type {
@@ -29,6 +29,9 @@ const pageSize = 50
 const batchSize = 250
 const snapshot = { isolationLevel: "repeatable read", accessMode: "read only" } as const
 
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
+type Part = "collections" | "adjustments"
+
 @Injectable()
 export class SalesReportService {
 	async run(query: SalesReportQuery, scope: ResolvedScope): Promise<SalesReport> {
@@ -41,7 +44,7 @@ export class SalesReportService {
 				totals.add(row)
 				const collection = row.section === "collection"
 				const count = collection
-					? totals.net.count
+					? totals.collected.count
 					: totals.refunds.count + totals.forfeitures.count
 				const offset = ((collection ? query.collectionsPage : query.adjustmentsPage) - 1) * pageSize
 				if (count > offset && count <= offset + pageSize) {
@@ -53,6 +56,7 @@ export class SalesReportService {
 				collections,
 				adjustments,
 				pageSize,
+				collected: totals.collected,
 				net: totals.net,
 				refunds: totals.refunds,
 				forfeitures: totals.forfeitures,
@@ -75,10 +79,21 @@ export class SalesReportService {
 		)
 	}
 
+	/** RPT-2 (Sir Sean, 1 Dec 2026): collections by the date received, then refunds and forfeitures by the date settled. */
 	private async *rows(
-		tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+		tx: Tx,
 		filters: SalesReportFilters,
 		scope: ResolvedScope
+	): AsyncGenerator<SalesReportRow> {
+		yield* this.part(tx, filters, scope, "collections")
+		yield* this.part(tx, filters, scope, "adjustments")
+	}
+
+	private async *part(
+		tx: Tx,
+		filters: SalesReportFilters,
+		scope: ResolvedScope,
+		part: Part
 	): AsyncGenerator<SalesReportRow> {
 		const { start } = reportPeriodBounds("day", filters.dateFrom)
 		const { end } = reportPeriodBounds("day", filters.dateTo)
@@ -105,30 +120,32 @@ export class SalesReportService {
 					)
 				)
 		)
-		const settled = (kind: "refund" | "forfeiture") =>
-			exists(
-				tx
-					.select({ id: refundRequests.id })
-					.from(refundRequests)
-					.where(
-						and(
-							eq(refundRequests.bookingId, bookings.id),
-							or(isNull(refundRequests.paymentId), eq(refundRequests.paymentId, payments.id)),
-							eq(refundRequests.status, "settled"),
-							eq(refundRequests.kind, kind)
-						)
-					)
-			).mapWith(Boolean)
 		const cashierName = filters.cashier?.replace(/[\\%_]/g, value => `\\${value}`)
-		// Payments are read in report-date order (receipt date, else recorded date), keyed so batches never skip or repeat.
 		const receivedAt = sql`coalesce(${receipts.issuedAt}, ${payments.createdAt})`
+		// The request that ended this payment: a settled refund, or an approved forfeiture
+		// (a forfeiture has nothing to settle). A refund wins if both apply.
+		const request = (value: SQL) =>
+			sql`(select ${value} from ${refundRequests} where ${refundRequests.bookingId} = ${bookings.id} and (${refundRequests.paymentId} is null or ${refundRequests.paymentId} = ${payments.id}) and ((${refundRequests.kind} = 'refund' and ${refundRequests.status} = 'settled') or (${refundRequests.kind} = 'forfeiture' and ${refundRequests.status} in ('approved', 'settled'))) order by (${refundRequests.kind} = 'refund') desc, ${refundRequests.id} desc limit 1)`
+		const ended = sql`(${payments.status} = 'refunded' or ${bookings.status} in ('refunded', 'forfeited'))`
+		// Without a request (old-system history, MIG-3) the settle date is unknown, so the
+		// adjustment stays in the payment's own period.
+		const adjustedAt = sql`coalesce(${request(sql`coalesce(${refundRequests.settledAt}, ${refundRequests.decidedAt})`)}, case when ${ended} then ${receivedAt} end)`
+		const adjustedKind = sql<
+			string | null
+		>`coalesce(${request(sql`${refundRequests.kind}`)}, case when ${payments.status} = 'refunded' or ${bookings.status} = 'refunded' then 'refund' when ${bookings.status} = 'forfeited' then 'forfeiture' end)`
+		const reportAt = part === "collections" ? receivedAt : adjustedAt
+		// Compared as epoch seconds, since timestamps are stored in UTC without a zone.
+		const epoch = sql`extract(epoch from ${reportAt})`
+		const inRange = sql`${epoch} >= ${start.getTime() / 1000} and ${epoch} < ${end.getTime() / 1000}`
+		const utc = (value: SQL) =>
+			sql<string | null>`to_char(${value}, 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`
 		let last: { key: string; id: number } | null = null
 
 		while (true) {
 			const batch = await tx
 				.select({
 					paymentId: payments.id,
-					sortKey: sql<string>`extract(epoch from ${receivedAt})::text`,
+					sortKey: sql<string>`${epoch}::text`,
 					bookingId: bookings.id,
 					referenceNumber: bookings.referenceNumber,
 					client: sql<string>`coalesce(${receipts.clientName}, ${client.name})`,
@@ -136,16 +153,14 @@ export class SalesReportService {
 					channel: sql<string>`coalesce(${paymentChannels.name}, upper(left(${payments.channelCode}, 1)) || substr(${payments.channelCode}, 2))`,
 					totalCentavos: payments.amountCentavos,
 					convenienceFeeCentavos: payments.convenienceFeeCentavos,
-					paymentStatus: payments.status,
-					bookingStatus: bookings.status,
 					// MIG-3: an old-system payment has no QSPS receipt; show its old reference.
 					receiptNumber: sql<
 						string | null
 					>`coalesce(${receipts.receiptNumber}, case when ${payments.providerCode} = 'legacy' then ${payments.providerReference} end)`,
 					issuedAt: receipts.issuedAt,
 					createdAt: payments.createdAt,
-					settledRefund: settled("refund"),
-					settledForfeiture: settled("forfeiture"),
+					adjustedKind,
+					adjustedAt: utc(adjustedAt),
 				})
 				.from(payments)
 				.innerJoin(bookings, eq(bookings.id, payments.bookingId))
@@ -157,18 +172,16 @@ export class SalesReportService {
 					and(
 						last === null
 							? undefined
-							: sql`(extract(epoch from ${receivedAt}), ${payments.id}) > (${last.key}::numeric, ${last.id})`,
+							: sql`(${epoch}, ${payments.id}) > (${last.key}::numeric, ${last.id})`,
 						inArray(payments.status, ["succeeded", "refunded"]),
-						or(
-							and(gte(receipts.issuedAt, start), lt(receipts.issuedAt, end)),
-							and(isNull(receipts.id), gte(payments.createdAt, start), lt(payments.createdAt, end))
-						),
+						inRange,
+						part === "adjustments" ? sql`${adjustedKind} is not null` : undefined,
 						filters.channel === undefined ? undefined : eq(payments.channelCode, filters.channel),
 						cashierName === undefined ? undefined : ilike(cashier.name, `%${cashierName}%`),
 						visibleItem
 					)
 				)
-				.orderBy(asc(receivedAt), asc(payments.id))
+				.orderBy(asc(reportAt), asc(payments.id))
 				.limit(batchSize)
 
 			const final = batch.at(-1)
@@ -195,23 +208,27 @@ export class SalesReportService {
 			}
 
 			for (const entry of batch) {
-				const {
-					issuedAt,
-					createdAt,
-					paymentStatus,
-					bookingStatus,
-					settledRefund,
-					settledForfeiture,
-					...payment
-				} = entry
 				const row = salesRow(
 					{
-						...payment,
-						receivedAt: (issuedAt ?? createdAt).toISOString(),
-						refunded: paymentStatus === "refunded" || bookingStatus === "refunded" || settledRefund,
-						forfeited: bookingStatus === "forfeited" || settledForfeiture,
+						paymentId: entry.paymentId,
+						bookingId: entry.bookingId,
+						referenceNumber: entry.referenceNumber,
+						client: entry.client,
+						cashier: entry.cashier,
+						channel: entry.channel,
+						totalCentavos: entry.totalCentavos,
+						convenienceFeeCentavos: entry.convenienceFeeCentavos,
+						receiptNumber: entry.receiptNumber,
+						receivedAt: (entry.issuedAt ?? entry.createdAt).toISOString(),
+						adjustedAt: part === "collections" ? null : entry.adjustedAt,
+						section:
+							part === "collections"
+								? "collection"
+								: entry.adjustedKind === "forfeiture"
+									? "forfeiture"
+									: "refund",
 					},
-					byBooking.get(payment.bookingId) ?? [],
+					byBooking.get(entry.bookingId) ?? [],
 					filters,
 					scope
 				)

@@ -17,6 +17,7 @@ jest.mock("@/common/audit/audit.service", () => ({ AuditService: jest.fn() }))
 const row: SalesReportRow = {
 	paymentId: 1,
 	receivedAt: "2026-11-25T09:30:00.000Z",
+	adjustedAt: null,
 	receiptNumber: "R-001",
 	referenceNumber: "B-001",
 	client: "=Test Client",

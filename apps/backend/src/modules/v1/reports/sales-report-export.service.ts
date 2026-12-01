@@ -23,6 +23,7 @@ const mimeTypes = {
 const columns = [
 	{ key: "section", header: "Section" },
 	{ key: "receivedAt", header: "Received (UTC)" },
+	{ key: "adjustedAt", header: "Settled (UTC)" },
 	{ key: "receiptNumber", header: "Receipt number" },
 	{ key: "referenceNumber", header: "Reference number" },
 	{ key: "client", header: "Client" },
@@ -52,6 +53,7 @@ function paymentCells(row: SalesReportRow) {
 					? "Refunded"
 					: "Forfeited",
 		receivedAt: row.receivedAt,
+		adjustedAt: row.adjustedAt ?? "",
 		receiptNumber: row.receiptNumber,
 		referenceNumber: row.referenceNumber,
 		client: row.client,
@@ -112,7 +114,7 @@ export class SalesReportExportService {
 				newValue: {
 					format,
 					filters: { ...filters, cashier: filters.cashier ? "[filtered]" : undefined },
-					collections: totals.net.count,
+					collections: totals.collected.count,
 					refunds: totals.refunds.count,
 					forfeitures: totals.forfeitures.count,
 				},
@@ -156,7 +158,11 @@ export class SalesReportExportService {
 				...moneyCells(subtotal),
 			}
 		}
-		yield { section: "Net collections", count: String(totals.net.count), ...moneyCells(totals.net) }
+		yield {
+			section: "Total collected",
+			count: String(totals.collected.count),
+			...moneyCells(totals.collected),
+		}
 		yield { section: "Refunds and forfeitures" }
 		if (totals.refunds.count + totals.forfeitures.count > 0) {
 			for await (const row of rows) {
@@ -174,6 +180,8 @@ export class SalesReportExportService {
 			count: String(totals.forfeitures.count),
 			...moneyCells(totals.forfeitures),
 		}
+		// RPT-2: collected, less the refunds and forfeitures settled in this range.
+		yield { section: "Net collections", count: String(totals.net.count), ...moneyCells(totals.net) }
 	}
 
 	private async removeExport(path: string, directory: string) {

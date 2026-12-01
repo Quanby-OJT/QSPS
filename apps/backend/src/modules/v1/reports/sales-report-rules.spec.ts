@@ -9,6 +9,7 @@ const payment: SalesPayment = {
 	paymentId: 1,
 	bookingId: 1,
 	receivedAt: "2026-11-25T09:30:00.000Z",
+	adjustedAt: null,
 	receiptNumber: "QSPS-R-001",
 	referenceNumber: "QSPS-B-001",
 	client: "Test client",
@@ -16,8 +17,7 @@ const payment: SalesPayment = {
 	cashier: "Test cashier",
 	totalCentavos: 401,
 	convenienceFeeCentavos: 100,
-	refunded: false,
-	forfeited: false,
+	section: "collection",
 }
 const items = [
 	{
@@ -75,12 +75,10 @@ describe("sales report rules", () => {
 		expect(salesRow(payment, items, filters, { nationwide: false, entries: [] })).toBeUndefined()
 	})
 
-	it("excludes refunded and forfeited payments from net and channel subtotals", () => {
+	it("keeps every received payment collected and subtracts the adjustments settled in the range", () => {
 		const totals = new SalesTotals()
 		for (const input of [
 			payment,
-			{ ...payment, paymentId: 2, channel: "online", refunded: true },
-			{ ...payment, paymentId: 3, forfeited: true },
 			{
 				...payment,
 				paymentId: 4,
@@ -88,12 +86,24 @@ describe("sales report rules", () => {
 				totalCentavos: 500,
 				convenienceFeeCentavos: 0,
 			},
+			{
+				...payment,
+				paymentId: 2,
+				section: "refund" as const,
+				adjustedAt: "2026-11-26T02:00:00.000Z",
+			},
+			{
+				...payment,
+				paymentId: 3,
+				section: "forfeiture" as const,
+				adjustedAt: "2026-11-27T02:00:00.000Z",
+			},
 		]) {
 			const row = salesRow(input, items, filters, NATIONWIDE_SCOPE)
 			if (!row) throw new Error("Expected a matching payment")
 			totals.add(row)
 		}
-		expect(totals.net).toEqual({
+		expect(totals.collected).toEqual({
 			count: 2,
 			feeCentavos: 801,
 			convenienceFeeCentavos: 100,
@@ -101,6 +111,12 @@ describe("sales report rules", () => {
 		})
 		expect(totals.refunds).toMatchObject({ count: 1, totalCentavos: 401 })
 		expect(totals.forfeitures).toMatchObject({ count: 1, totalCentavos: 401 })
+		expect(totals.net).toEqual({
+			count: 2,
+			feeCentavos: 199,
+			convenienceFeeCentavos: -100,
+			totalCentavos: 99,
+		})
 		expect(totals.channelSubtotals).toMatchObject([
 			{ channel: "online", count: 1, totalCentavos: 500 },
 			{ channel: "onsite", count: 1, totalCentavos: 401 },
