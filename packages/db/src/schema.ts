@@ -815,7 +815,8 @@ export const paymentEvents = createTable(
 /**
  * A request to return or forfeit a Booking's money (DOMAIN-MODEL.md
  * `refund_requests`). Created by PAY-6 when staff resolve a payment exception
- * by opening a refund; deciding and settling it is PAY-7.
+ * by opening a refund, and by PAY-7 when staff file one against a paid
+ * Booking. PAY-7 decides and settles it; the money itself moves outside QSPS.
  */
 export const refundRequests = createTable(
 	"refund_requests",
@@ -839,6 +840,14 @@ export const refundRequests = createTable(
 			.notNull()
 			.references(() => users.id, { onDelete: "restrict" }),
 		decidedBy: t.text("decided_by").references(() => users.id, { onDelete: "restrict" }),
+		/** PAY-7: when it was approved or rejected. */
+		decidedAt: t.timestamp("decided_at"),
+		/** PAY-7: the approver's note; required when rejecting. */
+		decisionNote: t.text("decision_note"),
+		/** PAY-7: the reference of the refund made outside QSPS (e.g. bank or check number). */
+		settlementReference: t.text("settlement_reference"),
+		settledBy: t.text("settled_by").references(() => users.id, { onDelete: "restrict" }),
+		settledAt: t.timestamp("settled_at"),
 		createdAt: t.timestamp("created_at").notNull().defaultNow(),
 		updatedAt: t.timestamp("updated_at").notNull().defaultNow(),
 	}),

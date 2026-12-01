@@ -19,6 +19,16 @@ const messages: Record<NotificationTemplate, [string, string]> = {
 		"Payment received",
 		"We have received a second payment for a booking that was already paid. BOQ staff will review it and contact you about a refund or a new booking.",
 	],
+	// PAY-7: the refund was returned to the client outside QSPS.
+	refund_settled: [
+		"Refund completed",
+		"BOQ has returned your payment for this booking. Sign in to view the booking; its electronic receipt now shows it was refunded.",
+	],
+	// PAY-7: an approved forfeiture after a no-show (TOR VIII.3).
+	booking_forfeited: [
+		"Booking forfeited",
+		"You did not arrive for your booking, so its payment has been forfeited under the BOQ refund and forfeiture policy. Sign in to view the booking.",
+	],
 	booking_cancelled: ["Booking cancelled", "Your booking has been cancelled."],
 	booking_rescheduled: [
 		"Booking rescheduled",
