@@ -1,7 +1,7 @@
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
 import 'package:dio_cookie_manager/dio_cookie_manager.dart';
-import 'package:path_provider/path_provider.dart';
+import 'package:mobile/services/api/secure_cookie_storage.dart';
 import 'package:mobile/core/constants/api_constants.dart';
 import 'package:mobile/services/storage/secure_storage_service.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -11,8 +11,8 @@ part 'api_client.g.dart';
 /// Creates a configured [Dio] client.
 ///
 /// - Sets the base URL from [ApiConstants].
-/// - Attaches a [PersistCookieJar] backed by the app's document directory
-///   (via `path_provider`) so Better Auth session cookies survive app restarts.
+/// - Attaches a [PersistCookieJar] backed by the platform's secure storage
+///   (Keystore / Keychain) so Better Auth session cookies survive app restarts.
 ///
 /// The jar is the SINGLE cookie store. A second interceptor used
 /// to copy the session cookie into secure storage and re-inject it as a header,
@@ -68,10 +68,8 @@ class ApiClient {
 
 /// Build the [Dio] client and hand back its jar alongside it.
 Future<ApiClient> createApiClient(SecureStorageService storage) async {
-  final appDocDir = await getApplicationDocumentsDirectory();
-  final cookieJar = PersistCookieJar(
-    storage: FileStorage('${appDocDir.path}/.cookies/'),
-  );
+  // The session cookie is kept encrypted by the device, not in a plain file.
+  final cookieJar = PersistCookieJar(storage: SecureCookieStorage());
   return ApiClient(
     dio: await createDio(storage, cookieJar: cookieJar),
     cookieJar: cookieJar,

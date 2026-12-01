@@ -40,6 +40,18 @@ String? _fromCode(Object? body) {
   switch (body['code']) {
     case 'CAPTCHA_FAILED':
       return 'Please complete the security check and try again.';
+    case 'INVALID_CODE':
+    case 'INVALID_BACKUP_CODE':
+      return 'That code is not correct. Check it and try again.';
+    case 'OTP_HAS_EXPIRED':
+      return 'That code has expired. Ask for a new one.';
+    case 'TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE':
+      return 'Too many wrong tries. Ask for a new code.';
+    case 'INVALID_TWO_FACTOR_COOKIE':
+      return 'Your sign-in took too long. Go back and sign in again.';
+    case 'EMAIL_NOT_VERIFIED':
+      return 'Please verify your email first. We sent you a link: open it, '
+          'then sign in.';
     case 'ACCOUNT_LOCKED':
       return 'Too many failed sign-ins. This account is locked for a while. '
           'Please try again later.';

@@ -1,11 +1,14 @@
 import 'package:awesome_snackbar_content/awesome_snackbar_content.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:mobile/core/navigation/app_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:toastification/toastification.dart';
 import 'package:mobile/core/widgets/tour_item.dart';
 import 'package:mobile/features/auth/presentation/providers/auth_provider.dart';
 import 'package:mobile/features/home/presentation/providers/tour_provider.dart';
 import 'package:mobile/features/home/presentation/widgets/notification_settings_tile.dart';
+import 'package:mobile/features/auth/presentation/widgets/biometric_unlock_tile.dart';
 import 'package:mobile/features/home/presentation/widgets/preview_features_tile.dart';
 import 'package:mobile/features/onboarding/presentation/providers/onboarding_provider.dart';
 import 'package:mobile/core/theme/theme_provider.dart';
@@ -133,6 +136,27 @@ class SettingsTab extends ConsumerWidget {
 
           // Shown only while the `mobile-preview` PostHog flag is on.
           const PreviewFeaturesTile(),
+
+          // Shown only on a device that can ask for a fingerprint, face or
+          // screen lock.
+          const BiometricUnlockTile(),
+
+          // Help and contact: the Bureau's phone, email and service hours.
+          const SectionHeader(title: 'Support'),
+          SettingsGroup(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.support_agent_outlined),
+                title: const Text('Help and contact'),
+                subtitle: const Text('Phone, email and service hours'),
+                trailing: Icon(
+                  Icons.chevron_right,
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.3),
+                ),
+                onTap: () => context.push(AppRoutes.help),
+              ),
+            ],
+          ),
 
           // Actions section
           const SectionHeader(title: 'Account'),

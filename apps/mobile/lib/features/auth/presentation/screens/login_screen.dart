@@ -5,11 +5,13 @@ import 'package:mobile/features/auth/presentation/utils/auth_validation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile/core/navigation/app_router.dart';
+import 'package:mobile/features/auth/data/auth_repository.dart';
 import 'package:mobile/features/auth/presentation/providers/auth_provider.dart';
 import 'package:mobile/features/auth/presentation/widgets/turnstile_captcha.dart';
 import 'package:mobile/core/constants/captcha_constants.dart';
 import 'package:mobile/shared/widgets/app_text_field.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
+import 'package:mobile/shared/widgets/brand_logo.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -63,6 +65,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     _resetCaptcha();
 
     final authState = ref.read(authStateProvider);
+    if (authState.error is TwoFactorRequiredException) {
+      // The password was accepted; the account needs its second step.
+      context.push(AppRoutes.twoFactor);
+      return;
+    }
     if (authState.hasError) {
       if (!context.mounted) return;
 
@@ -120,11 +127,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(
-                    Icons.rocket_launch_rounded,
-                    size: 64,
-                    color: theme.colorScheme.primary,
-                  ),
+                  const BrandLogo(size: 88),
                   const SizedBox(height: 32),
                   Text(
                     'Welcome Back',
@@ -194,6 +197,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     },
                     onFieldSubmitted: (_) => _handleSignIn(),
                   ),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: AppTextButton(
+                      onPressed: () => context.push(AppRoutes.forgotPassword),
+                      child: const Text('Forgot password?'),
+                    ),
+                  ),
                   if (CaptchaConstants.isEnabled) ...[
                     const SizedBox(height: 16),
                     TurnstileCaptcha(
@@ -226,6 +236,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         child: const Text('Sign Up'),
                       ),
                     ],
+                  ),
+                  Center(
+                    child: AppTextButton(
+                      onPressed: () => context.push(AppRoutes.help),
+                      child: const Text('Need help?'),
+                    ),
                   ),
                 ],
               ),
