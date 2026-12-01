@@ -1411,8 +1411,12 @@ export class BookingService {
 		}
 		this.refuseLegacyHistory(booking)
 		// Back to paid only from refund_requested: markPaid is the only other way in.
+		// PAY-7 (Sir Sean, 1 Dec): an all-no-show Booking auto-completes; a forfeiture may still end it. The caller checks every item is no_show.
 		const allowed =
-			to === "paid" ? booking.status === "refund_requested" : canTransition(booking.status, to)
+			to === "paid"
+				? booking.status === "refund_requested"
+				: (to === "forfeited" && booking.status === "completed") ||
+					canTransition(booking.status, to)
 		if (!allowed) {
 			throw new ORPCError("CONFLICT", {
 				message: `This booking is ${booking.status.replaceAll("_", " ")} and cannot become ${to.replaceAll("_", " ")}.`,

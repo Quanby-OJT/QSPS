@@ -188,9 +188,11 @@ export class RefundRequestService {
 					.from(bookings)
 					.where(eq(bookings.id, booking.id))
 					.for("update")
-				if (!locked || locked.status !== "paid") {
+				// A forfeiture may also be filed on a completed Booking (all no-show, checked below).
+				const forfeitable = input.kind === "forfeiture" && locked?.status === "completed"
+				if (!locked || (locked.status !== "paid" && !forfeitable)) {
 					throw new ORPCError("CONFLICT", {
-						message: `Only a paid booking can be refunded or forfeited. This booking is ${(locked?.status ?? "missing").replaceAll("_", " ")}.`,
+						message: `Only a paid booking can be refunded or forfeited (a completed one can be forfeited when every service was a no-show). This booking is ${(locked?.status ?? "missing").replaceAll("_", " ")}.`,
 					})
 				}
 

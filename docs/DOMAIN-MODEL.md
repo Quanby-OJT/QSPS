@@ -178,6 +178,7 @@ pending_approval ───┤                         (expedite only)
 | `paid` → `completed` | Every Booking Item is `issued`, `rejected`, or `no_show` |  |
 | `completed` → `paid` | An approver overrides a rejected Booking Item to `cleared` (PRC-3) | Only through `BookingService.overrideItem`, audited as `booking.reopened` with the reason. The Booking completes again once every item is final. Items of a cancelled, refund-requested, refunded or forfeited Booking cannot be overridden. |
 | `paid` → `forfeited` | Forfeiture Policy applies after a no-show | Refund Request of kind `forfeiture` approved; `payment.forfeit_on_no_show` on and every item `no_show` |
+| `completed` → `forfeited` | Forfeiture after a no-show on a Booking that auto-completed (PAY-7, Sir Sean 1 Dec 2026) | Only through `BookingService.moveForRefund` for an approved Refund Request of kind `forfeiture`: the Booking has a succeeded Payment, every item is `no_show` and `payment.forfeit_on_no_show` is on. A completed Booking with any attended item cannot be forfeited. `completed` stays final otherwise |
 | `paid` → `refund_requested` → `refunded` | A Refund Request of kind `refund` is filed (PAY-7), approved, then marked settled | Filed with `payments.refunds:request` inside `payment.refund_window_days`; approved and settled with `payments.refunds:approve` by someone other than the requester. Places still held by `booked` items are released when it becomes `refunded`. |
 | `refund_requested` → `paid` | The Refund Request is rejected (PAY-7) | `payments.refunds:approve`, not the requester |
 
