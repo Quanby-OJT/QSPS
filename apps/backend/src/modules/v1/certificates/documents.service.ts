@@ -1152,7 +1152,12 @@ export class DocumentService {
 			status: row.status === "valid" && hasExpired(validUntil, now) ? "expired" : row.status,
 			validUntil,
 			// Revoking or superseding is the last change to a document row.
-			statusChangedAt: row.status === "valid" ? null : row.updatedAt,
+			// A document imported as already revoked (MIG-4) was never changed in QSPS:
+			// its row still has the issue time, and no change date is shown.
+			statusChangedAt:
+				row.status === "valid" || row.updatedAt.getTime() === row.issuedAt.getTime()
+					? null
+					: row.updatedAt,
 			...(row.documentType === WATER_ANALYSIS_DOCUMENT_TYPE &&
 			(outcome === "pass" || outcome === "fail")
 				? { analysisOutcome: outcome }

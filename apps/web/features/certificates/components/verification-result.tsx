@@ -16,6 +16,15 @@ function manilaDateTime(instant: Date): string {
 	}).format(instant)
 }
 
+/** A legacy document issued on a date with no time (MIG-4) is shown as the date alone. */
+function manilaIssued(instant: Date): string {
+	const manilaOffsetMs = 8 * 60 * 60 * 1000
+	if ((instant.getTime() + manilaOffsetMs) % 86_400_000 !== 0) return manilaDateTime(instant)
+	return new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", dateStyle: "long" }).format(
+		instant
+	)
+}
+
 /** A calendar day such as 2027-11-18, shown as written: no time zone shifts it. */
 function calendarDate(value: string): string {
 	return new Intl.DateTimeFormat("en-PH", { timeZone: "UTC", dateStyle: "long" }).format(
@@ -81,7 +90,7 @@ function StatusBanner({
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
 	return (
 		<div className="flex flex-col gap-0.5 py-3 first:pt-0 last:pb-0">
-			<dt className="text-muted-foreground text-xs font-semibold uppercase tracking-wide">
+			<dt className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
 				{label}
 			</dt>
 			{children}
@@ -139,7 +148,9 @@ export function VerificationResult({
 					<p className="text-sm">{status.explanation}</p>
 					{data.statusChangedAt ? (
 						<p className="text-sm font-medium">Since {manilaDateTime(data.statusChangedAt)}</p>
-					) : null}
+					) : (
+						<p className="text-sm font-medium">Withdrawn before this record moved to QSPS.</p>
+					)}
 				</div>
 			) : null}
 
@@ -165,7 +176,7 @@ export function VerificationResult({
 					<dd>{data.issuingLocation}</dd>
 				</Field>
 				<Field label="Date issued (Asia/Manila)">
-					<dd>{manilaDateTime(data.issuedAt)}</dd>
+					<dd>{manilaIssued(data.issuedAt)}</dd>
 				</Field>
 				{data.documentType === "water-analysis-certificate" && data.analysisOutcome ? (
 					<Field label="Water analysis outcome">
