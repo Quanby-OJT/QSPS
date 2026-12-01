@@ -9,6 +9,7 @@ import { Button } from "@/core/components/ui/button"
 import { Input } from "@/core/components/ui/input"
 import { Label } from "@/core/components/ui/label"
 import { ApiError } from "@/core/lib/api-error"
+import { formatReferenceInput } from "@/core/lib/reference-number"
 import {
 	useKioskDeviceQuery,
 	useKioskLookupMutation,
@@ -233,7 +234,7 @@ function KioskFlow({
 					{scanning ? (
 						<QrCameraScanner
 							onScan={value => {
-								setReference(value.trim().toUpperCase())
+								setReference(formatReferenceInput(value))
 								setScanning(false)
 							}}
 							onClose={() => setScanning(false)}
@@ -255,7 +256,7 @@ function KioskFlow({
 						<Input
 							id="kiosk-reference"
 							value={reference}
-							onChange={event => setReference(event.target.value)}
+							onChange={event => setReference(formatReferenceInput(event.target.value))}
 							placeholder="QSPS-261201-AB12CD"
 							autoComplete="off"
 							autoCapitalize="characters"

@@ -14,6 +14,7 @@ import { Label } from "@/core/components/ui/label"
 import { Textarea } from "@/core/components/ui/textarea"
 import { useHydrated } from "@/core/hooks/use-hydrated"
 import { ApiError } from "@/core/lib/api-error"
+import { formatReferenceInput } from "@/core/lib/reference-number"
 import {
 	useDecideRefundRequestMutation,
 	useFileRefundRequestMutation,
@@ -193,7 +194,7 @@ function FileRequestForm() {
 				<Input
 					id="refund-reference"
 					value={reference}
-					onChange={event => setReference(event.target.value)}
+					onChange={event => setReference(formatReferenceInput(event.target.value))}
 					placeholder="QSPS-261201-AB12CD"
 					autoComplete="off"
 				/>
@@ -390,7 +391,7 @@ function SettleForm({ request }: { request: RefundRequest }) {
 				<Input
 					id={`settlement-${request.id}`}
 					value={reference}
-					onChange={event => setReference(event.target.value)}
+					onChange={event => setReference(formatReferenceInput(event.target.value))}
 					maxLength={100}
 					autoComplete="off"
 				/>

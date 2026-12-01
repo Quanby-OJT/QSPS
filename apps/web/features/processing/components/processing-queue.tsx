@@ -21,6 +21,7 @@ import {
 	TableRow,
 } from "@/core/components/ui/table"
 import { useHydrated } from "@/core/hooks/use-hydrated"
+import { formatReferenceInput } from "@/core/lib/reference-number"
 import { cn } from "@/core/lib/utils"
 import { useIsQueryLoading } from "@/services/tanstack-query/use-query-loading"
 import {
@@ -116,7 +117,7 @@ export function ProcessingQueue({ canUseOffline = false }: { canUseOffline?: boo
 						id="reference-number"
 						ref={inputRef}
 						value={referenceNumber}
-						onChange={event => setReferenceNumber(event.target.value)}
+						onChange={event => setReferenceNumber(formatReferenceInput(event.target.value))}
 						placeholder="QSPS-261117-AB12CD"
 						autoComplete="off"
 						autoFocus

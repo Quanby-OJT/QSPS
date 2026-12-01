@@ -14,6 +14,7 @@ import { Label } from "@/core/components/ui/label"
 import { Textarea } from "@/core/components/ui/textarea"
 import { useHydrated } from "@/core/hooks/use-hydrated"
 import { ApiError } from "@/core/lib/api-error"
+import { formatReferenceInput } from "@/core/lib/reference-number"
 import {
 	usePaymentExceptionsQuery,
 	useResolvePaymentExceptionMutation,
@@ -226,7 +227,7 @@ function ResolveForm({
 					<Input
 						id={`rebooked-${exception.paymentId}`}
 						value={reference}
-						onChange={event => setReference(event.target.value)}
+						onChange={event => setReference(formatReferenceInput(event.target.value))}
 						placeholder="QSPS-261124-AB12CD"
 						autoComplete="off"
 					/>
