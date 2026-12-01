@@ -91,6 +91,25 @@ export function shouldPersistQuery(query: {
  * Creates a QueryClient with oRPC-compatible key hashing, dehydration/hydration,
  * and registered offline mutation defaults.
  */
+/**
+ * Retry server and network failures up to three times, but never a client
+ * error: a 401, 403 or 404 gives the same answer again, and each forbidden
+ * call is written to the audit log. 408 and 429 are worth retrying.
+ */
+export function shouldRetryQuery(failureCount: number, error: unknown): boolean {
+	const status = (error as { status?: unknown } | null)?.status
+	if (
+		typeof status === "number" &&
+		status >= 400 &&
+		status < 500 &&
+		status !== 408 &&
+		status !== 429
+	) {
+		return false
+	}
+	return failureCount < 3
+}
+
 export const createQueryClient = () => {
 	const client = new QueryClient({
 		defaultOptions: {
@@ -101,6 +120,7 @@ export const createQueryClient = () => {
 				},
 				networkMode: "offlineFirst",
 				staleTime: 30 * 1000,
+				retry: shouldRetryQuery,
 				gcTime: 1000 * 60 * 60 * 24,
 			},
 			mutations: {
