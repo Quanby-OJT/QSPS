@@ -94,6 +94,13 @@ export const navItems: readonly DashboardNavItem[] = [
 		requiredPermission: "payments.transactions:read",
 	},
 	{
+		// PAY-7: file, approve and settle refunds and forfeitures.
+		label: "Refunds",
+		href: "/refunds",
+		icon: File01Icon,
+		requiredPermission: ["payments.refunds:request", "payments.refunds:approve"],
+	},
+	{
 		label: "User Management",
 		href: "/user-management",
 		icon: UserMultipleIcon,
