@@ -65,7 +65,16 @@ function Amounts({ totals }: { totals: Omit<SalesReportTotals, "count"> }) {
 	)
 }
 
-function PaymentTable({ rows, label }: { rows: SalesReportRow[]; label: string }) {
+function PaymentTable({
+	rows,
+	label,
+	settled = false,
+}: {
+	rows: SalesReportRow[]
+	label: string
+	/** RPT-2: refunds and forfeitures show when they were settled and the original payment date. */
+	settled?: boolean
+}) {
 	if (!rows.length) return <p className="text-muted-foreground text-sm">No matching payments.</p>
 	return (
 		<div className="overflow-x-auto rounded-lg border">
@@ -73,7 +82,9 @@ function PaymentTable({ rows, label }: { rows: SalesReportRow[]; label: string }
 				<thead className="bg-muted/50">
 					<tr>
 						{[
-							"Received (Manila)",
+							...(settled
+								? ["Settled (Manila)", "Original payment (Manila)"]
+								: ["Received (Manila)"]),
 							"Receipt number",
 							"Reference number",
 							"Client",
@@ -96,6 +107,11 @@ function PaymentTable({ rows, label }: { rows: SalesReportRow[]; label: string }
 				<tbody>
 					{rows.map(row => (
 						<tr key={row.paymentId} className="border-t">
+							{settled && (
+								<td className="px-3 py-2">
+									{row.adjustedAt ? dateTime.format(new Date(row.adjustedAt)) : "\u2014"}
+								</td>
+							)}
 							<td className="px-3 py-2">{dateTime.format(new Date(row.receivedAt))}</td>
 							<td className="px-3 py-2">{row.receiptNumber ?? "—"}</td>
 							<td className="px-3 py-2">{row.referenceNumber}</td>
@@ -347,7 +363,7 @@ export function SalesReport() {
 							label="Collections pages"
 							page={applied.collectionsPage}
 							size={result.pageSize}
-							count={result.net.count}
+							count={result.collected.count}
 							onChange={collectionsPage => setApplied({ ...applied, collectionsPage })}
 						/>
 						<div className="overflow-x-auto">
@@ -385,10 +401,10 @@ export function SalesReport() {
 								<tfoot>
 									<tr className="border-t font-semibold">
 										<th className="px-3 py-2 text-left" scope="row">
-											Net collections
+											Total collected
 										</th>
-										<td className="px-3 py-2 text-right">{result.net.count}</td>
-										<Amounts totals={result.net} />
+										<td className="px-3 py-2 text-right">{result.collected.count}</td>
+										<Amounts totals={result.collected} />
 									</tr>
 								</tfoot>
 							</table>
@@ -401,8 +417,15 @@ export function SalesReport() {
 						<h2 id="sales-adjustments" className="text-lg font-bold">
 							Refunds and forfeitures
 						</h2>
-						<p className="text-muted-foreground text-sm">Excluded from net collections.</p>
-						<PaymentTable rows={result.adjustments} label="Refunded and forfeited payments" />
+						<p className="text-muted-foreground text-sm">
+							Counted in the range they were settled, so closed periods stay fixed. Each line shows
+							its original payment date.
+						</p>
+						<PaymentTable
+							rows={result.adjustments}
+							label="Refunded and forfeited payments"
+							settled
+						/>
 						<Pages
 							label="Refund and forfeiture pages"
 							page={applied.adjustmentsPage}
@@ -425,6 +448,10 @@ export function SalesReport() {
 								</dd>
 							</div>
 						</dl>
+						<p className="text-sm font-semibold">
+							Net collections (collected, less refunds and forfeitures settled in this range):{" "}
+							{money.format(result.net.totalCentavos / 100)}
+						</p>
 					</section>
 				</>
 			)}

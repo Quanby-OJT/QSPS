@@ -17,6 +17,8 @@ describe("booking state machine", () => {
 		["paid", "forfeited"],
 		["paid", "refund_requested"],
 		["refund_requested", "refunded"],
+		// PAY-7: a rejected Refund Request gives the Booking back.
+		["refund_requested", "paid"],
 	] as const)("allows %s to %s", (from, to) => {
 		expect(canTransition(from, to)).toBe(true)
 	})
@@ -30,6 +32,8 @@ describe("booking state machine", () => {
 		["completed", "paid"],
 		["refunded", "paid"],
 		["pending_approval", "paid"],
+		["refund_requested", "forfeited"],
+		["forfeited", "paid"],
 	] as const)("refuses %s to %s", (from, to) => {
 		expect(canTransition(from, to)).toBe(false)
 	})

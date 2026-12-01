@@ -14,6 +14,7 @@ import { turnoverContract } from "./migration/turnover.contract.js"
 import { cashierContract } from "./payments/cashier.contract.js"
 import { paymentExceptionsContract } from "./payments/payment-exceptions.contract.js"
 import { paymentChannelsContract, paymentsContract } from "./payments/payments.contract.js"
+import { refundRequestsContract } from "./payments/refund-requests.contract.js"
 import { policiesContract } from "./policies/policies.contract.js"
 import { policyDocumentsContract } from "./policies/policy-documents.contract.js"
 import { processingContract } from "./processing/processing.contract.js"
@@ -46,6 +47,8 @@ export const v1Contract = oc.prefix("/v1").router(
 		paymentChannels: paymentChannelsContract,
 		cashier: cashierContract,
 		paymentExceptions: paymentExceptionsContract,
+		// PAY-7: refund and forfeiture requests.
+		refundRequests: refundRequestsContract,
 		policies: policiesContract,
 		policyDocuments: policyDocumentsContract,
 		processing: processingContract,

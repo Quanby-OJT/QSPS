@@ -1,7 +1,7 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "d97d09e9-56ff-48e8-a3ce-7b42b64d7b73",
+  "id": "15e97eeb-7fe7-4925-980b-ce3f5984ce2c",
   "prevIds": [
     "956beb61-379f-40ae-be8e-1c8541950782"
   ],
@@ -63,12 +63,6 @@
     {
       "isRlsEnabled": false,
       "name": "documents",
-      "entityType": "tables",
-      "schema": "public"
-    },
-    {
-      "isRlsEnabled": false,
-      "name": "expedite_requests",
       "entityType": "tables",
       "schema": "public"
     },
@@ -1750,188 +1744,6 @@
       "entityType": "columns",
       "schema": "public",
       "table": "documents"
-    },
-    {
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "booking_id",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "expedite_requests"
-    },
-    {
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "service_id",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "expedite_requests"
-    },
-    {
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "location_id",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "expedite_requests"
-    },
-    {
-      "type": "date",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "requested_date",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "expedite_requests"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "reason",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "expedite_requests"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "travel_document_key",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "expedite_requests"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "travel_document_name",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "expedite_requests"
-    },
-    {
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "form_template_id",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "expedite_requests"
-    },
-    {
-      "type": "jsonb",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "form_answers",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "expedite_requests"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "decided_by",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "expedite_requests"
-    },
-    {
-      "type": "timestamp",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "decided_at",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "expedite_requests"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "rejection_reason",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "expedite_requests"
-    },
-    {
-      "type": "timestamp",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "now()",
-      "generated": null,
-      "identity": null,
-      "name": "created_at",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "expedite_requests"
-    },
-    {
-      "type": "timestamp",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "now()",
-      "generated": null,
-      "identity": null,
-      "name": "updated_at",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "expedite_requests"
     },
     {
       "type": "serial",
@@ -4185,6 +3997,71 @@
     {
       "type": "timestamp",
       "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "decided_at",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "refund_requests"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "decision_note",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "refund_requests"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "settlement_reference",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "refund_requests"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "settled_by",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "refund_requests"
+    },
+    {
+      "type": "timestamp",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "settled_at",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "refund_requests"
+    },
+    {
+      "type": "timestamp",
+      "typeSchema": null,
       "notNull": true,
       "dimensions": 0,
       "default": "now()",
@@ -6248,48 +6125,6 @@
       "nameExplicit": true,
       "columns": [
         {
-          "value": "location_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "concurrently": false,
-      "name": "expedite_requests_location_idx",
-      "entityType": "indexes",
-      "schema": "public",
-      "table": "expedite_requests"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "service_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "concurrently": false,
-      "name": "expedite_requests_service_idx",
-      "entityType": "indexes",
-      "schema": "public",
-      "table": "expedite_requests"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        {
           "value": "form_template_id",
           "isExpression": false,
           "asc": true,
@@ -7603,91 +7438,6 @@
     {
       "nameExplicit": false,
       "columns": [
-        "booking_id"
-      ],
-      "schemaTo": "public",
-      "tableTo": "bookings",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "RESTRICT",
-      "name": "expedite_requests_booking_id_bookings_id_fkey",
-      "entityType": "fks",
-      "schema": "public",
-      "table": "expedite_requests"
-    },
-    {
-      "nameExplicit": false,
-      "columns": [
-        "service_id"
-      ],
-      "schemaTo": "public",
-      "tableTo": "services",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "RESTRICT",
-      "name": "expedite_requests_service_id_services_id_fkey",
-      "entityType": "fks",
-      "schema": "public",
-      "table": "expedite_requests"
-    },
-    {
-      "nameExplicit": false,
-      "columns": [
-        "location_id"
-      ],
-      "schemaTo": "public",
-      "tableTo": "locations",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "RESTRICT",
-      "name": "expedite_requests_location_id_locations_id_fkey",
-      "entityType": "fks",
-      "schema": "public",
-      "table": "expedite_requests"
-    },
-    {
-      "nameExplicit": false,
-      "columns": [
-        "form_template_id"
-      ],
-      "schemaTo": "public",
-      "tableTo": "form_templates",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "RESTRICT",
-      "name": "expedite_requests_form_template_id_form_templates_id_fkey",
-      "entityType": "fks",
-      "schema": "public",
-      "table": "expedite_requests"
-    },
-    {
-      "nameExplicit": false,
-      "columns": [
-        "decided_by"
-      ],
-      "schemaTo": "public",
-      "tableTo": "users",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "RESTRICT",
-      "name": "expedite_requests_decided_by_users_id_fkey",
-      "entityType": "fks",
-      "schema": "public",
-      "table": "expedite_requests"
-    },
-    {
-      "nameExplicit": false,
-      "columns": [
         "form_template_id"
       ],
       "schemaTo": "public",
@@ -8089,6 +7839,23 @@
       "onUpdate": "NO ACTION",
       "onDelete": "RESTRICT",
       "name": "refund_requests_decided_by_users_id_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "refund_requests"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "settled_by"
+      ],
+      "schemaTo": "public",
+      "tableTo": "users",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "RESTRICT",
+      "name": "refund_requests_settled_by_users_id_fkey",
       "entityType": "fks",
       "schema": "public",
       "table": "refund_requests"
@@ -8525,16 +8292,6 @@
       "name": "documents_pkey",
       "schema": "public",
       "table": "documents",
-      "entityType": "pks"
-    },
-    {
-      "columns": [
-        "booking_id"
-      ],
-      "nameExplicit": false,
-      "name": "expedite_requests_pkey",
-      "schema": "public",
-      "table": "expedite_requests",
       "entityType": "pks"
     },
     {

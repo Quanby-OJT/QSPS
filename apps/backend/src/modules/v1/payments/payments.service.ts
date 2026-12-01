@@ -806,6 +806,53 @@ export class PaymentService {
 		})
 	}
 
+	/**
+	 * PAY-7: a settled refund. The Payment moves `succeeded` → `refunded`
+	 * (state machine 5.3), in the caller's transaction, and its e-Receipt then
+	 * reads REFUNDED. The money itself was returned outside QSPS. Throws
+	 * CONFLICT, changing nothing, unless the Payment is `succeeded`.
+	 */
+	async markRefunded(
+		tx: Transaction,
+		paymentId: number,
+		options: { actorId: string; refundRequestId: number; now?: Date }
+	): Promise<void> {
+		const now = options.now ?? new Date()
+		const [payment] = await tx
+			.select({ id: payments.id, status: payments.status, bookingId: payments.bookingId })
+			.from(payments)
+			.where(eq(payments.id, paymentId))
+			.for("update")
+		if (!payment) {
+			throw new ORPCError("NOT_FOUND", { message: "Payment not found" })
+		}
+		if (!canTransitionPayment(payment.status, "refunded")) {
+			throw new ORPCError("CONFLICT", {
+				message: `This payment is ${payment.status} and cannot be refunded.`,
+			})
+		}
+		await tx
+			.update(payments)
+			.set({ status: "refunded", updatedAt: now })
+			.where(eq(payments.id, paymentId))
+		await this.auditService.record(
+			{
+				domain: AUDIT_DOMAIN_PAYMENTS,
+				action: "payment.refunded",
+				actorId: options.actorId,
+				targetType: "payment",
+				targetId: String(paymentId),
+				oldValue: { status: payment.status },
+				newValue: {
+					status: "refunded",
+					bookingId: payment.bookingId,
+					refundRequestId: options.refundRequestId,
+				},
+			},
+			tx
+		)
+	}
+
 	/** Move a Payment to failed or expired, if the state machine allows it. */
 	private async moveTo(
 		paymentId: number,

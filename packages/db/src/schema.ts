@@ -1,6 +1,8 @@
 import { defineRelations, sql, type SQL } from "drizzle-orm"
 import { index, check as pgCheck, primaryKey, uniqueIndex } from "drizzle-orm/pg-core"
 
+import type { CustomReportDefinition } from "@repo/contracts"
+
 import { createTable } from "./utils/table.js"
 
 // ============================================================================
@@ -866,7 +868,8 @@ export const paymentEvents = createTable(
 /**
  * A request to return or forfeit a Booking's money (DOMAIN-MODEL.md
  * `refund_requests`). Created by PAY-6 when staff resolve a payment exception
- * by opening a refund; deciding and settling it is PAY-7.
+ * by opening a refund, and by PAY-7 when staff file one against a paid
+ * Booking. PAY-7 decides and settles it; the money itself moves outside QSPS.
  */
 export const refundRequests = createTable(
 	"refund_requests",
@@ -890,6 +893,14 @@ export const refundRequests = createTable(
 			.notNull()
 			.references(() => users.id, { onDelete: "restrict" }),
 		decidedBy: t.text("decided_by").references(() => users.id, { onDelete: "restrict" }),
+		/** PAY-7: when it was approved or rejected. */
+		decidedAt: t.timestamp("decided_at"),
+		/** PAY-7: the approver's note; required when rejecting. */
+		decisionNote: t.text("decision_note"),
+		/** PAY-7: the reference of the refund made outside QSPS (e.g. bank or check number). */
+		settlementReference: t.text("settlement_reference"),
+		settledBy: t.text("settled_by").references(() => users.id, { onDelete: "restrict" }),
+		settledAt: t.timestamp("settled_at"),
 		createdAt: t.timestamp("created_at").notNull().defaultNow(),
 		updatedAt: t.timestamp("updated_at").notNull().defaultNow(),
 	}),
@@ -1449,6 +1460,34 @@ export const stepResults = createTable(
 	]
 )
 
+export const reportDefinitions = createTable(
+	"report_definitions",
+	t => ({
+		id: t.serial("id").primaryKey(),
+		serviceCategoryId: t
+			.integer("service_category_id")
+			.notNull()
+			.references(() => serviceCategories.id, { onDelete: "cascade" }),
+		name: t.text("name").notNull(),
+		definition: t.jsonb("definition").$type<CustomReportDefinition>().notNull(),
+		createdBy: t.text("created_by").references(() => users.id, { onDelete: "cascade" }),
+		sharedRoleId: t.integer("shared_role_id").references(() => roles.id, { onDelete: "set null" }),
+		isStarter: t.boolean("is_starter").notNull().default(false),
+		createdAt: t.timestamp("created_at").notNull().defaultNow(),
+	}),
+	t => [
+		index("report_definitions_owner_idx").on(t.createdBy),
+		index("report_definitions_shared_role_idx").on(t.sharedRoleId),
+		uniqueIndex("report_definitions_starter_category_uq")
+			.on(t.serviceCategoryId)
+			.where(sql`${t.isStarter}`),
+		pgCheck(
+			"report_definitions_owner_chk",
+			sql`(${t.isStarter} and ${t.createdBy} is null and ${t.sharedRoleId} is null) or (not ${t.isStarter} and ${t.createdBy} is not null)`
+		),
+	]
+)
+
 export const dashboardLayouts = createTable(
 	"dashboard_layouts",
 	t => ({
@@ -1511,6 +1550,7 @@ export const relations = defineRelations(
 		formSubmissions,
 		serviceSteps,
 		stepResults,
+		reportDefinitions,
 	},
 	r => ({
 		users: {
@@ -1756,6 +1796,7 @@ export const schema = Object.assign(
 		formSubmissions,
 		serviceSteps,
 		stepResults,
+		reportDefinitions,
 	},
 	relations
 )

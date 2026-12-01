@@ -26,16 +26,17 @@ export class ExportService {
 		format: ExportFormat
 		fileBaseName: string
 		title: string
+		header?: string[]
 		columns: ExportColumn<T>[]
 		rows: T[]
 	}): Promise<ExportResult> {
-		const { format, fileBaseName, title, columns, rows } = options
+		const { format, fileBaseName, title, header = [], columns, rows } = options
 
 		if (format === "csv") {
 			return {
 				fileName: `${fileBaseName}.csv`,
 				mimeType: "text/csv; charset=utf-8",
-				buffer: this.toCsvBuffer(columns, rows),
+				buffer: this.toCsvBuffer(columns, rows, header),
 			}
 		}
 
@@ -43,14 +44,14 @@ export class ExportService {
 			return {
 				fileName: `${fileBaseName}.xlsx`,
 				mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-				buffer: this.toXlsxBuffer(title, columns, rows),
+				buffer: this.toXlsxBuffer(title, columns, rows, header),
 			}
 		}
 
 		return {
 			fileName: `${fileBaseName}.pdf`,
 			mimeType: "application/pdf",
-			buffer: await this.toPdfBuffer(title, columns, rows),
+			buffer: await this.toPdfBuffer(title, columns, rows, header),
 		}
 	}
 
@@ -64,9 +65,13 @@ export class ExportService {
 
 	private toCsvBuffer<T extends Record<string, unknown>>(
 		columns: ExportColumn<T>[],
-		rows: T[]
+		rows: T[],
+		header: string[]
 	): Buffer {
-		const lines: string[] = [columns.map(col => this.escapeCell(col.header)).join(",")]
+		const lines: string[] = [
+			...header.map(line => this.escapeCell(line)),
+			columns.map(col => this.escapeCell(col.header)).join(","),
+		]
 		for (const row of rows) {
 			lines.push(columns.map(col => this.escapeCell(row[col.key])).join(","))
 		}
@@ -77,17 +82,19 @@ export class ExportService {
 	private toXlsxBuffer<T extends Record<string, unknown>>(
 		sheetTitle: string,
 		columns: ExportColumn<T>[],
-		rows: T[]
+		rows: T[],
+		header: string[]
 	): Buffer {
 		const sheetRowsXml = [
+			...header.map((line, index) => this.xlsxRow([this.toSafeSpreadsheetText(line)], index + 1)),
 			this.xlsxRow(
 				columns.map(column => column.header),
-				1
+				header.length + 1
 			),
 			...rows.map((row, index) =>
 				this.xlsxRow(
 					columns.map(column => this.toSafeSpreadsheetText(row[column.key])),
-					index + 2
+					header.length + index + 2
 				)
 			),
 		].join("")
@@ -173,7 +180,8 @@ export class ExportService {
 	private async toPdfBuffer<T extends Record<string, unknown>>(
 		title: string,
 		columns: ExportColumn<T>[],
-		rows: T[]
+		rows: T[],
+		header: string[]
 	): Promise<Buffer> {
 		return new Promise<Buffer>((resolve, reject) => {
 			const doc = new PDFDocument({
@@ -186,7 +194,7 @@ export class ExportService {
 			doc.on("end", () => resolve(Buffer.concat(chunks)))
 			doc.on("error", reject)
 
-			const drawRow = this.pdfTable(doc, title, columns, rows.length)
+			const drawRow = this.pdfTable(doc, title, columns, rows.length, header)
 
 			for (const row of rows) {
 				drawRow(
@@ -203,9 +211,16 @@ export class ExportService {
 		doc: PDFKit.PDFDocument,
 		title: string,
 		columns: ExportColumn<T>[],
-		rowCount?: number
+		rowCount?: number,
+		header: string[] = []
 	) {
-		doc.fontSize(15).font("Helvetica-Bold").text(title)
+		doc
+			.fontSize(15)
+			.font("Helvetica-Bold")
+			.text(header[0] ?? title)
+		for (const line of header.slice(1)) {
+			doc.fontSize(10).font("Helvetica").text(line)
+		}
 		doc
 			.fontSize(9)
 			.font("Helvetica")
@@ -359,6 +374,8 @@ export class ExportService {
 	 */
 	private toSafeSpreadsheetText(value: unknown): string {
 		const text = this.formatCellValue(value)
+		// A plain number (a negative amount such as -300.00) is not a formula; keep it numeric.
+		if (/^-?\d+(\.\d+)?$/.test(text)) return text
 		return /^[=+\-@\t\r]/.test(text) ? `'${text}` : text
 	}
 
