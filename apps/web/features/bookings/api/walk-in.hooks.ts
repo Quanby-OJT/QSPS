@@ -147,17 +147,7 @@ export function useWalkInSlotsQuery(serviceId: number | null) {
 	return useQuery({
 		queryKey: walkInKeys.slots(serviceId ?? 0),
 		enabled: serviceId !== null,
-		queryFn: async (): Promise<WalkInSlots> => {
-			const body = await getJson<WalkInSlotsJson>(`/walk-in/slots?serviceId=${String(serviceId)}`)
-			return {
-				...body,
-				slots: body.slots.map(slot => ({
-					...slot,
-					startsAt: new Date(slot.startsAt),
-					endsAt: new Date(slot.endsAt),
-				})),
-			}
-		},
+		queryFn: () => fetchWalkInSlots(serviceId ?? 0),
 		staleTime: 0,
 		refetchOnMount: "always",
 	})
@@ -168,8 +158,7 @@ export function useWalkInPoliciesQuery(serviceId: number | null) {
 	return useQuery({
 		queryKey: walkInKeys.policies(serviceId ?? 0),
 		enabled: serviceId !== null,
-		queryFn: () =>
-			getJson<PolicyDocumentSummary[]>(`/walk-in/policies?serviceId=${String(serviceId)}`),
+		queryFn: () => fetchWalkInPolicies(serviceId ?? 0),
 		staleTime: 0,
 		refetchOnMount: "always",
 	})
@@ -180,7 +169,7 @@ export function useWalkInFormQuery(serviceId: number | null) {
 	return useQuery({
 		queryKey: walkInKeys.form(serviceId ?? 0),
 		enabled: serviceId !== null,
-		queryFn: () => getJson<BookingForm | null>(`/walk-in/form?serviceId=${String(serviceId)}`),
+		queryFn: () => fetchWalkInForm(serviceId ?? 0),
 		staleTime: 0,
 		refetchOnMount: "always",
 	})
@@ -213,3 +202,22 @@ export function useCreateWalkInBookingMutation() {
 		},
 	})
 }
+
+/** The walk-in reference fetches, shared by the queries and the OFF-1 offline prefetch. */
+export async function fetchWalkInSlots(serviceId: number): Promise<WalkInSlots> {
+	const body = await getJson<WalkInSlotsJson>(`/walk-in/slots?serviceId=${String(serviceId)}`)
+	return {
+		...body,
+		slots: body.slots.map(slot => ({
+			...slot,
+			startsAt: new Date(slot.startsAt),
+			endsAt: new Date(slot.endsAt),
+		})),
+	}
+}
+
+export const fetchWalkInPolicies = (serviceId: number) =>
+	getJson<PolicyDocumentSummary[]>(`/walk-in/policies?serviceId=${String(serviceId)}`)
+
+export const fetchWalkInForm = (serviceId: number) =>
+	getJson<BookingForm | null>(`/walk-in/form?serviceId=${String(serviceId)}`)

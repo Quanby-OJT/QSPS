@@ -1,9 +1,9 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "988fc52b-eedd-451c-b25b-e78724b03669",
+  "id": "a9f71bd4-0ecf-4da1-903c-4e226527b4ef",
   "prevIds": [
-    "15e97eeb-7fe7-4925-980b-ce3f5984ce2c"
+    "9863088c-bd50-43ef-b9b9-da58ae272515"
   ],
   "ddl": [
     {
@@ -63,6 +63,12 @@
     {
       "isRlsEnabled": false,
       "name": "documents",
+      "entityType": "tables",
+      "schema": "public"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "expedite_requests",
       "entityType": "tables",
       "schema": "public"
     },
@@ -189,6 +195,12 @@
     {
       "isRlsEnabled": false,
       "name": "refund_requests",
+      "entityType": "tables",
+      "schema": "public"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "report_definitions",
       "entityType": "tables",
       "schema": "public"
     },
@@ -1750,6 +1762,188 @@
       "entityType": "columns",
       "schema": "public",
       "table": "documents"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "booking_id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "expedite_requests"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "service_id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "expedite_requests"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "location_id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "expedite_requests"
+    },
+    {
+      "type": "date",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "requested_date",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "expedite_requests"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "reason",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "expedite_requests"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "travel_document_key",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "expedite_requests"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "travel_document_name",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "expedite_requests"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "form_template_id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "expedite_requests"
+    },
+    {
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "form_answers",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "expedite_requests"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "decided_by",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "expedite_requests"
+    },
+    {
+      "type": "timestamp",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "decided_at",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "expedite_requests"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "rejection_reason",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "expedite_requests"
+    },
+    {
+      "type": "timestamp",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "created_at",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "expedite_requests"
+    },
+    {
+      "type": "timestamp",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "updated_at",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "expedite_requests"
     },
     {
       "type": "serial",
@@ -4222,6 +4416,110 @@
       "table": "refund_requests"
     },
     {
+      "type": "serial",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "report_definitions"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "service_category_id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "report_definitions"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "name",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "report_definitions"
+    },
+    {
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "definition",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "report_definitions"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "created_by",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "report_definitions"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "shared_role_id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "report_definitions"
+    },
+    {
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "name": "is_starter",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "report_definitions"
+    },
+    {
+      "type": "timestamp",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "created_at",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "report_definitions"
+    },
+    {
       "type": "integer",
       "typeSchema": null,
       "notNull": true,
@@ -6261,6 +6559,48 @@
       "nameExplicit": true,
       "columns": [
         {
+          "value": "location_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "expedite_requests_location_idx",
+      "entityType": "indexes",
+      "schema": "public",
+      "table": "expedite_requests"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "service_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "expedite_requests_service_idx",
+      "entityType": "indexes",
+      "schema": "public",
+      "table": "expedite_requests"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
           "value": "form_template_id",
           "isExpression": false,
           "asc": true,
@@ -6954,6 +7294,69 @@
       "nameExplicit": true,
       "columns": [
         {
+          "value": "created_by",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "report_definitions_owner_idx",
+      "entityType": "indexes",
+      "schema": "public",
+      "table": "report_definitions"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "shared_role_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "report_definitions_shared_role_idx",
+      "entityType": "indexes",
+      "schema": "public",
+      "table": "report_definitions"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "service_category_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": "\"is_starter\"",
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "report_definitions_starter_category_uq",
+      "entityType": "indexes",
+      "schema": "public",
+      "table": "report_definitions"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
           "value": "service_id",
           "isExpression": false,
           "asc": true,
@@ -7595,6 +7998,91 @@
     {
       "nameExplicit": false,
       "columns": [
+        "booking_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "bookings",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "RESTRICT",
+      "name": "expedite_requests_booking_id_bookings_id_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "expedite_requests"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "service_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "services",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "RESTRICT",
+      "name": "expedite_requests_service_id_services_id_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "expedite_requests"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "location_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "locations",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "RESTRICT",
+      "name": "expedite_requests_location_id_locations_id_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "expedite_requests"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "form_template_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "form_templates",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "RESTRICT",
+      "name": "expedite_requests_form_template_id_form_templates_id_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "expedite_requests"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "decided_by"
+      ],
+      "schemaTo": "public",
+      "tableTo": "users",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "RESTRICT",
+      "name": "expedite_requests_decided_by_users_id_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "expedite_requests"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
         "form_template_id"
       ],
       "schemaTo": "public",
@@ -8071,6 +8559,57 @@
     {
       "nameExplicit": false,
       "columns": [
+        "service_category_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "service_categories",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "name": "report_definitions_z772EvVtZaKz_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "report_definitions"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "created_by"
+      ],
+      "schemaTo": "public",
+      "tableTo": "users",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "name": "report_definitions_created_by_users_id_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "report_definitions"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "shared_role_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "roles",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "SET NULL",
+      "name": "report_definitions_shared_role_id_roles_id_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "report_definitions"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
         "role_id"
       ],
       "schemaTo": "public",
@@ -8504,6 +9043,16 @@
     },
     {
       "columns": [
+        "booking_id"
+      ],
+      "nameExplicit": false,
+      "name": "expedite_requests_pkey",
+      "schema": "public",
+      "table": "expedite_requests",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
         "id"
       ],
       "nameExplicit": false,
@@ -8700,6 +9249,16 @@
       "name": "refund_requests_pkey",
       "schema": "public",
       "table": "refund_requests",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "name": "report_definitions_pkey",
+      "schema": "public",
+      "table": "report_definitions",
       "entityType": "pks"
     },
     {
@@ -9084,6 +9643,13 @@
       "entityType": "checks",
       "schema": "public",
       "table": "dashboard_layouts"
+    },
+    {
+      "value": "(\"is_starter\" and \"created_by\" is null and \"shared_role_id\" is null) or (not \"is_starter\" and \"created_by\" is not null)",
+      "name": "report_definitions_owner_chk",
+      "entityType": "checks",
+      "schema": "public",
+      "table": "report_definitions"
     }
   ],
   "renames": []

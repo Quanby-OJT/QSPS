@@ -117,6 +117,16 @@ describe("navItems", () => {
 					requiredPermission: "processing.queue:read",
 				}),
 				expect.objectContaining({
+					label: "Expedite request",
+					href: "/book/expedite",
+					requiredPermission: "bookings.expedite:request",
+				}),
+				expect.objectContaining({
+					label: "Expedite requests",
+					href: "/expedite-requests",
+					requiredPermission: "bookings.expedite:approve",
+				}),
+				expect.objectContaining({
 					label: "Walk-in",
 					href: "/processing/walk-in",
 					requiredPermission: "bookings.walk-in:create",
@@ -205,7 +215,7 @@ describe("navItems", () => {
 				roles: [],
 				permissions: ["reports.operations:read"],
 			}).map(item => item.label)
-		).toEqual(["Dashboard", "Staff activity", "Operations reports"])
+		).toEqual(["Dashboard", "Staff activity", "Custom reports", "Operations reports"])
 		expect(getAccessibleNavItems(noAccess).map(item => item.label)).toEqual(["Dashboard"])
 
 		expect(
@@ -245,6 +255,19 @@ describe("navItems", () => {
 				permissions: ["processing.queue:read", "bookings.walk-in:create"],
 			}).map(item => item.label)
 		).toEqual(["Dashboard", "Processing", "Walk-in"])
+
+		// BKG-6: clients request expedite bookings; Module Admins approve them.
+		expect(
+			getAccessibleNavItems({
+				roles: [],
+				permissions: ["bookings.own:create", "bookings.expedite:request"],
+			}).map(item => item.label)
+		).toEqual(["Dashboard", "Book an appointment", "Expedite request"])
+		expect(
+			getAccessibleNavItems({ roles: [], permissions: ["bookings.expedite:approve"] }).map(
+				item => item.label
+			)
+		).toEqual(["Dashboard", "Expedite requests"])
 
 		// PRC-3: Approvals needs processing.assessments:approve (Module Admin), not the officer keys.
 		expect(
@@ -312,10 +335,12 @@ describe("navItems", () => {
 		).toEqual([
 			"Dashboard",
 			"Book an appointment",
+			"Expedite request",
 			"My transactions",
 			"My documents",
 			"Processing",
 			"Walk-in",
+			"Expedite requests",
 			"Approvals",
 			"Seminars",
 			"Cashier",
@@ -333,6 +358,7 @@ describe("navItems", () => {
 			"Staff activity",
 			"Transaction monitor",
 			"Sales and collections",
+			"Custom reports",
 			"Operations reports",
 			"Audit log",
 			"Data import",
@@ -350,7 +376,7 @@ describe("navItems", () => {
 				roles: [],
 				permissions: ["reports.operations:read"],
 			}).map(item => item.label)
-		).toEqual(["Dashboard", "Staff activity", "Operations reports"])
+		).toEqual(["Dashboard", "Staff activity", "Custom reports", "Operations reports"])
 	})
 
 	it("resolves mobile header titles from dashboard routes", () => {
@@ -369,6 +395,7 @@ describe("navItems", () => {
 			)
 		).toEqual(["Dashboard", "Sales and collections"])
 		expect(getDashboardRouteTitle("/sales-reports")).toBe("Sales and collections")
+		expect(getDashboardRouteTitle("/custom-reports")).toBe("Custom reports")
 		expect(getDashboardRouteTitle("/operations-reports")).toBe("Operations reports")
 		expect(getDashboardRouteTitle("/audit-log")).toBe("Audit log")
 		expect(getDashboardRouteTitle("/data-import/3")).toBe("Data import")
@@ -381,6 +408,8 @@ describe("navItems", () => {
 		expect(getDashboardRouteTitle("/processing/44")).toBe("Processing")
 		expect(getDashboardRouteTitle("/processing/approvals")).toBe("Approvals")
 		expect(getDashboardRouteTitle("/processing/walk-in")).toBe("Walk-in")
+		expect(getDashboardRouteTitle("/book/expedite")).toBe("Expedite request")
+		expect(getDashboardRouteTitle("/expedite-requests")).toBe("Expedite requests")
 		expect(getDashboardRouteTitle("/account")).toBe("Account")
 		expect(getDashboardRouteTitle("/cashier")).toBe("Cashier")
 		expect(getDashboardRouteTitle("/payment-exceptions")).toBe("Payment exceptions")

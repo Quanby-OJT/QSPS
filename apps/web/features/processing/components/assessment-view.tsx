@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import Link from "next/link"
 import { toast } from "sonner"
 
@@ -15,9 +16,15 @@ import { Label } from "@/core/components/ui/label"
 import { Textarea } from "@/core/components/ui/textarea"
 import { useHydrated } from "@/core/hooks/use-hydrated"
 import { cn } from "@/core/lib/utils"
-import { useIsQueryLoading } from "@/services/tanstack-query/use-query-loading"
+import {
+	createOfflineOperationMeta,
+	offlineMutationKeys,
+	stampOfflineVariables,
+	type OfflineAssessmentVariables,
+} from "@/features/processing/api/offline-mutations"
 import {
 	answerFileUrl,
+	processingKeys,
 	useOpenItemMutation,
 	useProcessingItemQuery,
 	useRecordAssessmentMutation,
@@ -32,6 +39,11 @@ import {
 	IssueDocumentPanel,
 	useDocumentDetailsForm,
 } from "@/features/processing/components/document-panels"
+import {
+	OFFLINE_PERMISSION_EXPLANATION,
+	OfflineBanner,
+} from "@/features/processing/components/offline-banner"
+import { PendingOperationsPanel } from "@/features/processing/components/pending-operations-panel"
 import { PrintoutsPanel } from "@/features/processing/components/printouts-panel"
 import { StepsPanel } from "@/features/processing/components/steps-panel"
 import {
@@ -48,7 +60,9 @@ import {
 	usesStoredCertificateData,
 } from "@/features/processing/lib/labels"
 import { printoutsFor } from "@/features/processing/lib/printouts"
+import { useOnlineStatus } from "@/features/pwa/lib/use-online-status"
 import { manilaDateKey, slotTimeRange } from "@/features/schedules/lib/calendar"
+import { useIsQueryLoading } from "@/services/tanstack-query/use-query-loading"
 
 const OUTCOMES: { value: AssessmentOutcome; label: string; hint: string }[] = [
 	{ value: "cleared", label: "Clear", hint: "Information verified; the service can be rendered." },
@@ -94,16 +108,14 @@ function issuesOnClear(item: ProcessingItem): boolean {
 	)
 }
 
+function nextOfflineStatus(item: ProcessingItem, outcome: AssessmentOutcome): ProcessingItem["status"] {
+	if (outcome === "returned") return "returned"
+	if (outcome === "rejected") return "rejected"
+	return item.service.requiresApproval ? "pending_head_approval" : "cleared"
+}
+
 /**
- * Assessment screen (PRC-1, TOR §VIII.3): the client's profile and Form
- * Submission answers, the assessment history, and the form to clear, return
- * or reject the Booking Item. When clearing issues a document at once
- * (CRT-1), the form also asks for the certificate details, or, for a
- * vaccination, the medical exemption (CRT-3). An issued document can be
- * printed from here, the vaccination record onto the yellow card (CRT-3).
- *
- * Hydration-safe: the server and the client's first render both show the
- * loading line, even when the client already holds a restored copy.
+ * Assessment screen (PRC-1, TOR §VIII.3, OFF-1).
  */
 export function AssessmentView({
 	bookingItemId,
@@ -112,21 +124,17 @@ export function AssessmentView({
 	canRelease = false,
 	canPrint = false,
 	canRevoke = false,
+	canUseOffline = false,
 }: {
 	bookingItemId: number
-	/** PRC-3: the caller holds processing.assessments:approve. */
 	canApprove?: boolean
-	/** CRT-3: the caller holds certificates.documents:issue. */
 	canIssue?: boolean
 	canRelease?: boolean
-	/** CRT-3: the caller holds certificates.documents:print. */
 	canPrint?: boolean
-	/** CRT-8: the caller holds certificates.documents:revoke. */
 	canRevoke?: boolean
+	canUseOffline?: boolean
 }) {
 	const item = useProcessingItemQuery(bookingItemId)
-	// Hydration-safe: loading on the server and on the client's first render,
-	// even when a restored copy is already there, so the two renders agree.
 	const isQueryLoading = useIsQueryLoading()
 	const hydrated = useHydrated()
 	const loading = !hydrated || isQueryLoading(item) || (!item.isError && !item.data)
@@ -142,11 +150,15 @@ export function AssessmentView({
 					</Link>
 				}
 			/>
+
+			<OfflineBanner canUseOffline={canUseOffline} />
+			<PendingOperationsPanel />
+
 			{loading ? (
 				<p className="text-muted-foreground text-sm" role="status">
 					Loading…
 				</p>
-			) : item.error ? (
+			) : item.error && !item.data ? (
 				<p className="text-destructive text-sm" role="alert">
 					{item.error.message}
 				</p>
@@ -158,6 +170,7 @@ export function AssessmentView({
 					canRelease={canRelease}
 					canPrint={canPrint}
 					canRevoke={canRevoke}
+					canUseOffline={canUseOffline}
 				/>
 			) : null}
 		</section>
@@ -171,6 +184,7 @@ function AssessmentBody({
 	canRelease,
 	canPrint,
 	canRevoke,
+	canUseOffline,
 }: {
 	item: ProcessingItem
 	canApprove: boolean
@@ -178,11 +192,22 @@ function AssessmentBody({
 	canRelease: boolean
 	canPrint: boolean
 	canRevoke: boolean
+	canUseOffline: boolean
 }) {
+	const isOnline = useOnlineStatus()
+	const queryClient = useQueryClient()
 	const openItem = useOpenItemMutation(item.bookingItemId)
 	const formAnswers = Object.entries(item.formAnswers)
+	const offlineBlocked = !isOnline && !canUseOffline
 
 	async function startAssessment() {
+		if (offlineBlocked) return
+		if (!isOnline && canUseOffline) {
+			queryClient.setQueryData<ProcessingItem>(processingKeys.item(item.bookingItemId), current =>
+				current ? { ...current, status: "in_assessment" } : current
+			)
+			return
+		}
 		try {
 			await openItem.mutateAsync()
 		} catch (error) {
@@ -271,13 +296,13 @@ function AssessmentBody({
 			</div>
 
 			<div className="flex flex-col gap-6">
-				{/* PRC-4: the Service's steps, recorded before the item can be cleared. */}
-				{/* `?? []`: an item cached before steps existed has none until it refetches. */}
 				{(item.steps ?? []).length > 0 ? (
 					<StepsPanel
 						item={item}
 						canRelease={canRelease}
-						canRecord={item.status === "in_assessment" || item.status === "checked_in"}
+						canRecord={
+							!offlineBlocked && (item.status === "in_assessment" || item.status === "checked_in")
+						}
 					/>
 				) : null}
 
@@ -287,20 +312,22 @@ function AssessmentBody({
 							{item.status === "returned" ? "The client is back" : "Ready to assess"}
 						</h2>
 						<p className="text-muted-foreground text-sm">
-							{item.status === "returned"
-								? "Open the assessment again once the client has made the corrections."
-								: "Open the assessment when the client is in front of you."}
+							{offlineBlocked
+								? OFFLINE_PERMISSION_EXPLANATION
+								: item.status === "returned"
+									? "Open the assessment again once the client has made the corrections."
+									: "Open the assessment when the client is in front of you."}
 						</p>
 						<Button
 							type="button"
 							onClick={() => void startAssessment()}
-							disabled={openItem.isPending}
+							disabled={openItem.isPending || offlineBlocked}
 						>
 							{openItem.isPending ? "Opening…" : "Start assessment"}
 						</Button>
 					</div>
 				) : item.status === "in_assessment" ? (
-					<AssessmentForm item={item} />
+					<AssessmentForm item={item} canUseOffline={canUseOffline} />
 				) : canDecideApproval(item.status) ? (
 					<PendingApprovalPanel item={item} canApprove={canApprove} />
 				) : canOverride(item.status) && canApprove ? (
@@ -320,7 +347,6 @@ function AssessmentBody({
 					/>
 				) : null}
 
-				{/* CRT-4: the application form and the Request for Payment, for Physical Examination. */}
 				<PrintoutsPanel
 					bookingId={item.booking.id}
 					bookingItemId={item.bookingItemId}
@@ -368,15 +394,26 @@ function AssessmentBody({
 	)
 }
 
-function AssessmentForm({ item }: { item: ProcessingItem }) {
+function AssessmentForm({
+	item,
+	canUseOffline,
+}: {
+	item: ProcessingItem
+	canUseOffline: boolean
+}) {
+	const isOnline = useOnlineStatus()
+	const queryClient = useQueryClient()
 	const record = useRecordAssessmentMutation(item.bookingItemId)
+	const offlineRecord = useMutation<ProcessingItem, Error, OfflineAssessmentVariables>({
+		mutationKey: offlineMutationKeys.assessmentRecord,
+	})
 	const [outcome, setOutcome] = useState<AssessmentOutcome>("cleared")
 	const [notes, setNotes] = useState("")
 	const [rows, setRows] = useState(() => [emptyRow()])
 	const documentForm = useDocumentDetailsForm()
-	// One key per decision, so a double click adds one Assessment, not two.
 	const [idempotencyKey, setIdempotencyKey] = useState(newKey)
 
+	const offlineBlocked = !isOnline && !canUseOffline
 	const needsNote = outcome !== "cleared"
 	const noteMissing = needsNote && notes.trim().length === 0
 	const issuesCertificate = outcome === "cleared" && issuesOnClear(item)
@@ -384,23 +421,68 @@ function AssessmentForm({ item }: { item: ProcessingItem }) {
 		issuesCertificate &&
 		item.service.documentType !== "pe-medical-certificate" &&
 		!usesStoredCertificateData(item.service.documentType)
-	// CRT-3: an exempt client gets a Medical Exemption Certificate instead.
 	const allowExemption = allowsExemption(item.service.documentType)
 	const exempt = needsCertificate && allowExemption && documentForm.mode === "exempt"
 	const certificateMissing = needsCertificate && documentForm.missing
-	// PRC-4: clearing waits for every required step's result. Return and reject do not.
 	const stepsPending = outcome === "cleared" ? pendingRequiredSteps(item.steps ?? []) : []
 
 	async function submit(event: React.FormEvent) {
 		event.preventDefault()
-		if (noteMissing || certificateMissing || stepsPending.length > 0) return
+		if (offlineBlocked || noteMissing || certificateMissing || stepsPending.length > 0) return
+
+		const payload = {
+			outcome,
+			notes: notes.trim(),
+			corrections: correctionsFromRows(rows),
+			document: needsCertificate && !exempt ? documentForm.details() : null,
+			exemption: exempt ? documentForm.exemptionDetails() : null,
+		}
+
+		if (!isOnline && canUseOffline) {
+			const op = createOfflineOperationMeta(
+				`${item.client.name} · ${item.service.name} (${outcome})`
+			)
+			const queuedVars = stampOfflineVariables({
+				op,
+				bookingItemId: item.bookingItemId,
+				referenceNumber: item.booking.referenceNumber,
+				clientName: item.client.name,
+				serviceName: item.service.name,
+				...payload,
+			})
+
+			// Enqueue persisted paused mutation under stable key without blocking UI
+			void offlineRecord.mutateAsync(queuedVars).catch(() => {})
+
+			queryClient.setQueryData<ProcessingItem>(processingKeys.item(item.bookingItemId), current =>
+				current
+					? {
+							...current,
+							status: nextOfflineStatus(current, outcome),
+							assessments: [
+								{
+									id: Date.now(),
+									outcome,
+									kind: "assessment",
+									notes: payload.notes || null,
+									corrections: payload.corrections,
+									staffId: "offline",
+									staffName: "Saved offline",
+									createdAt: new Date(op.createdAt),
+								},
+								...current.assessments,
+							],
+						}
+					: current
+			)
+
+			toast.success(`Assessment saved offline (ID: ${op.clientOpId})`)
+			return
+		}
+
 		try {
 			const saved = await record.mutateAsync({
-				outcome,
-				notes: notes.trim(),
-				corrections: correctionsFromRows(rows),
-				document: needsCertificate && !exempt ? documentForm.details() : null,
-				exemption: exempt ? documentForm.exemptionDetails() : null,
+				...payload,
 				idempotencyKey,
 			})
 			setIdempotencyKey(newKey())
@@ -424,7 +506,13 @@ function AssessmentForm({ item }: { item: ProcessingItem }) {
 			) : null}
 			<h2 className="font-semibold">Record assessment</h2>
 
-			<fieldset className="flex flex-col gap-2">
+			{offlineBlocked ? (
+				<p className="text-destructive text-sm" role="alert">
+					{OFFLINE_PERMISSION_EXPLANATION}
+				</p>
+			) : null}
+
+			<fieldset className="flex flex-col gap-2" disabled={offlineBlocked}>
 				<legend className="mb-2 text-sm font-medium">Decision</legend>
 				<div className="grid gap-2 sm:grid-cols-3">
 					{OUTCOMES.map(option => (
@@ -432,7 +520,8 @@ function AssessmentForm({ item }: { item: ProcessingItem }) {
 							key={option.value}
 							className={cn(
 								"flex cursor-pointer flex-col gap-1 rounded-lg border p-3 text-sm transition-colors",
-								outcome === option.value ? "border-primary bg-primary/5" : "hover:bg-muted/50"
+								outcome === option.value ? "border-primary bg-primary/5" : "hover:bg-muted/50",
+								offlineBlocked && "cursor-not-allowed opacity-60"
 							)}
 						>
 							<span className="flex items-center gap-2 font-medium">
@@ -441,6 +530,7 @@ function AssessmentForm({ item }: { item: ProcessingItem }) {
 									name="outcome"
 									value={option.value}
 									checked={outcome === option.value}
+									disabled={offlineBlocked}
 									onChange={() => setOutcome(option.value)}
 								/>
 								{option.label}
@@ -480,11 +570,12 @@ function AssessmentForm({ item }: { item: ProcessingItem }) {
 					onChange={event => setNotes(event.target.value)}
 					maxLength={2000}
 					rows={4}
+					disabled={offlineBlocked}
 					aria-invalid={noteMissing || undefined}
 				/>
 			</div>
 
-			<fieldset className="flex flex-col gap-2">
+			<fieldset className="flex flex-col gap-2" disabled={offlineBlocked}>
 				<legend className="mb-2 text-sm font-medium">Corrections (optional)</legend>
 				{rows.map((row, index) => (
 					<div key={row.id} className="flex gap-2">
@@ -493,6 +584,7 @@ function AssessmentForm({ item }: { item: ProcessingItem }) {
 							placeholder="Field, e.g. Birth date"
 							value={row.field}
 							maxLength={100}
+							disabled={offlineBlocked}
 							onChange={event =>
 								setRows(current =>
 									current.map(entry =>
@@ -506,6 +598,7 @@ function AssessmentForm({ item }: { item: ProcessingItem }) {
 							placeholder="Corrected value"
 							value={row.value}
 							maxLength={500}
+							disabled={offlineBlocked}
 							onChange={event =>
 								setRows(current =>
 									current.map(entry =>
@@ -517,6 +610,7 @@ function AssessmentForm({ item }: { item: ProcessingItem }) {
 						<Button
 							type="button"
 							variant="ghost"
+							disabled={offlineBlocked}
 							onClick={() =>
 								setRows(current =>
 									current.length === 1 ? [emptyRow()] : current.filter(entry => entry.id !== row.id)
@@ -532,6 +626,7 @@ function AssessmentForm({ item }: { item: ProcessingItem }) {
 					variant="outline"
 					size="sm"
 					className="self-start"
+					disabled={offlineBlocked}
 					onClick={() => setRows(current => [...current, emptyRow()])}
 				>
 					Add correction
@@ -540,16 +635,24 @@ function AssessmentForm({ item }: { item: ProcessingItem }) {
 
 			<Button
 				type="submit"
-				disabled={record.isPending || noteMissing || certificateMissing || stepsPending.length > 0}
+				disabled={
+					offlineBlocked ||
+					record.isPending ||
+					noteMissing ||
+					certificateMissing ||
+					stepsPending.length > 0
+				}
 				className="self-start"
 			>
 				{record.isPending
 					? "Saving…"
-					: exempt
-						? "Clear and issue exemption certificate"
-						: issuesCertificate
-							? "Clear and issue certificate"
-							: "Save assessment"}
+					: !isOnline
+						? "Save assessment offline"
+						: exempt
+							? "Clear and issue exemption certificate"
+							: issuesCertificate
+								? "Clear and issue certificate"
+								: "Save assessment"}
 			</Button>
 		</form>
 	)

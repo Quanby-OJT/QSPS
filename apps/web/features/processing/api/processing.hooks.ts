@@ -469,3 +469,7 @@ export function useReissueDocumentMutation(bookingItemId: number) {
 		onSuccess: () => invalidateDocument(queryClient, bookingItemId),
 	})
 }
+
+/** OFF-1: fetch one item so the queue can warm it into the offline cache. */
+export const fetchProcessingItem = async (bookingItemId: number) =>
+	toItem(await apiFetch<ItemJson>(`/processing/items/${bookingItemId}`))

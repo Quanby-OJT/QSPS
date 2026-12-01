@@ -34,3 +34,16 @@ export interface FormSubmissionPreparer {
  * this, not on the class, so it never loads the contracts barrel at runtime.
  */
 export const FORM_SUBMISSIONS = Symbol("FORM_SUBMISSIONS")
+
+/**
+ * BKG-6: what BookingService needs to keep an expedite request's travel
+ * document. The same rules as file answers (FRM-2b): the upload must be the
+ * caller's own, and it is moved out of the pending folder when saved.
+ */
+export interface UploadConfirmer {
+	ownsUpload(fileKey: string, actorId: string): Promise<boolean>
+	confirmUpload(fileKey: string, actorId: string, executor: FormExecutor): Promise<string>
+}
+
+/** Injection token for the `UploadConfirmer` (FormUploadService). */
+export const FORM_UPLOADS = Symbol("FORM_UPLOADS")
