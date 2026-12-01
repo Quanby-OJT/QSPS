@@ -28,7 +28,8 @@ export function PendingOperationsPanel() {
 	useEffect(() => {
 		const refresh = () => setEntries(listPendingOfflineOperations(queryClient))
 		refresh()
-		return queryClient.getMutationCache().subscribe(refresh)
+		// Defer: the mutation cache notifies while other components render.
+		return queryClient.getMutationCache().subscribe(() => queueMicrotask(refresh))
 	}, [queryClient])
 
 	if (entries.length === 0) return null

@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query"
-import { beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { writeCacheIdentity } from "@/services/tanstack-query/cache-persistence"
 import { IDENTITY_FIELD } from "@/services/tanstack-query/paused-mutation-identity"
@@ -39,12 +39,12 @@ describe("offline-mutations", () => {
 		const client = new QueryClient()
 		registerOfflineMutationDefaults(client)
 
-		expect(
-			client.getMutationDefaults(offlineMutationKeys.walkInCreate)?.mutationFn
-		).toBeTypeOf("function")
-		expect(
-			client.getMutationDefaults(offlineMutationKeys.assessmentRecord)?.mutationFn
-		).toBeTypeOf("function")
+		expect(client.getMutationDefaults(offlineMutationKeys.walkInCreate)?.mutationFn).toBeTypeOf(
+			"function"
+		)
+		expect(client.getMutationDefaults(offlineMutationKeys.assessmentRecord)?.mutationFn).toBeTypeOf(
+			"function"
+		)
 	})
 
 	it("stamps identity, client-generated UUID operation ID, and timestamp onto variables", () => {
@@ -119,5 +119,61 @@ describe("offline-mutations", () => {
 			summary: "Walk-in: Maria Santos",
 			status: "pending",
 		})
+	})
+})
+
+describe("offline assessment replay", () => {
+	afterEach(() => {
+		vi.unstubAllGlobals()
+	})
+
+	async function replay(serverStatus: string) {
+		writeCacheIdentity("officer-1")
+		const calls: string[] = []
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async (url: string, init?: RequestInit) => {
+				calls.push(`${init?.method ?? "GET"} ${url.slice(url.indexOf("/processing"))}`)
+				const body = init?.method
+					? { bookingItemId: 44, status: "returned" }
+					: { status: serverStatus }
+				return new Response(JSON.stringify(body), {
+					status: 200,
+					headers: { "Content-Type": "application/json" },
+				})
+			})
+		)
+		const client = new QueryClient()
+		registerOfflineMutationDefaults(client)
+		const variables = stampOfflineVariables({
+			op: createOfflineOperationMeta("Assessment: Juan Dela Cruz"),
+			bookingItemId: 44,
+			referenceNumber: "QSPS-261201-ABC123",
+			clientName: "Juan Dela Cruz",
+			serviceName: "Yellow Fever",
+			outcome: "returned",
+			notes: "Fix the passport number",
+			corrections: {},
+		} satisfies OfflineAssessmentVariables)
+		await client
+			.getMutationCache()
+			.build(client, { mutationKey: offlineMutationKeys.assessmentRecord })
+			.execute(variables)
+		return calls
+	}
+
+	it("opens an item the server still has as checked in before recording the assessment", async () => {
+		expect(await replay("checked_in")).toEqual([
+			"GET /processing/items/44",
+			"POST /processing/items/44/open",
+			"POST /processing/items/44/assessments",
+		])
+	})
+
+	it("records straight away when the item is already in assessment", async () => {
+		expect(await replay("in_assessment")).toEqual([
+			"GET /processing/items/44",
+			"POST /processing/items/44/assessments",
+		])
 	})
 })

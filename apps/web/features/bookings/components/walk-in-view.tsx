@@ -27,6 +27,9 @@ import { ApiError } from "@/core/lib/api-error"
 import { PRIVACY_NOTICE_TEXT } from "@/features/auth/privacy-notice/lib/privacy-notice"
 import { BookingCheckoutError, BookingFormError } from "@/features/bookings/api/bookings.hooks"
 import {
+	fetchWalkInForm,
+	fetchWalkInPolicies,
+	fetchWalkInSlots,
 	useAddWalkInClientEmailMutation,
 	useCreateWalkInBookingMutation,
 	useCreateWalkInClientMutation,
@@ -118,8 +121,9 @@ export function WalkInView({ canUseOffline = false }: { canUseOffline?: boolean 
 	const [draft, setDraft] = useState<WalkInClientDraft>(EMPTY_WALK_IN_CLIENT)
 	const [draftErrors, setDraftErrors] = useState<DraftErrors>({})
 	const [client, setClient] = useState<WalkInClient | null>(null)
-	const [pendingOfflineClient, setPendingOfflineClient] =
-		useState<CreateWalkInClientInput | null>(null)
+	const [pendingOfflineClient, setPendingOfflineClient] = useState<CreateWalkInClientInput | null>(
+		null
+	)
 	const [serviceId, setServiceId] = useState<number | null>(null)
 	const [slot, setSlot] = useState<WalkInSlot | null>(null)
 	const [answers, setAnswers] = useState<Record<string, FormAnswerValue>>({})
@@ -147,9 +151,18 @@ export function WalkInView({ canUseOffline = false }: { canUseOffline?: boolean 
 	useEffect(() => {
 		if (!isOnline || !canUseOffline || !services.data) return
 		for (const item of services.data) {
-			void queryClient.prefetchQuery({ queryKey: walkInKeys.slots(item.id) })
-			void queryClient.prefetchQuery({ queryKey: walkInKeys.form(item.id) })
-			void queryClient.prefetchQuery({ queryKey: walkInKeys.policies(item.id) })
+			void queryClient.prefetchQuery({
+				queryKey: walkInKeys.slots(item.id),
+				queryFn: () => fetchWalkInSlots(item.id),
+			})
+			void queryClient.prefetchQuery({
+				queryKey: walkInKeys.form(item.id),
+				queryFn: () => fetchWalkInForm(item.id),
+			})
+			void queryClient.prefetchQuery({
+				queryKey: walkInKeys.policies(item.id),
+				queryFn: () => fetchWalkInPolicies(item.id),
+			})
 		}
 	}, [isOnline, canUseOffline, services.data, queryClient])
 

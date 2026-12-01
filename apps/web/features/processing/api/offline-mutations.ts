@@ -13,13 +13,13 @@ import type {
 } from "@repo/contracts"
 
 import { ApiError } from "@/core/lib/api-error"
-import { env } from "@/env"
-import { toBooking, type BookingJson } from "@/features/bookings/api/bookings.hooks"
 import {
 	belongsToCurrentIdentity,
 	stampIdentity,
 	type IdentityStamped,
 } from "@/services/tanstack-query/paused-mutation-identity"
+import { toBooking, type BookingJson } from "@/features/bookings/api/bookings.hooks"
+import { env } from "@/env"
 
 const API_BASE = `${env.NEXT_PUBLIC_API_BASE_URL}/${env.NEXT_PUBLIC_API_VERSION}`
 
@@ -121,6 +121,8 @@ async function postOfflineJson<T>(path: string, idempotencyKey: string, body: un
  */
 export function registerOfflineMutationDefaults(queryClient: QueryClient): void {
 	queryClient.setMutationDefaults(offlineMutationKeys.walkInCreate, {
+		// After a replay, reload the queue and the item so the screen shows the server's record.
+		onSuccess: () => queryClient.invalidateQueries({ queryKey: ["processing"] }),
 		mutationFn: async (variables: OfflineWalkInVariables): Promise<Booking> => {
 			if (!belongsToCurrentIdentity(variables)) {
 				throw new ApiError(403, "Offline operation belongs to a different signed-in user")
@@ -156,11 +158,28 @@ export function registerOfflineMutationDefaults(queryClient: QueryClient): void 
 	})
 
 	queryClient.setMutationDefaults(offlineMutationKeys.assessmentRecord, {
+		// After a replay, reload the queue and the item so the screen shows the server's record.
+		onSuccess: () => queryClient.invalidateQueries({ queryKey: ["processing"] }),
 		mutationFn: async (variables: OfflineAssessmentVariables): Promise<ProcessingItem> => {
 			if (!belongsToCurrentIdentity(variables)) {
 				throw new ApiError(403, "Offline operation belongs to a different signed-in user")
 			}
 
+			// Start assessment offline only changes the screen, so open the item on
+			// the server first when it is still checked in or returned.
+			const current = await fetch(`${API_BASE}/processing/items/${variables.bookingItemId}`, {
+				credentials: "include",
+			})
+			if (current.ok) {
+				const { status } = (await current.json()) as { status?: string }
+				if (status === "checked_in" || status === "returned") {
+					await postOfflineJson<ProcessingItem>(
+						`/processing/items/${variables.bookingItemId}/open`,
+						`${variables.op.clientOpId}:open`,
+						{}
+					)
+				}
+			}
 			return postOfflineJson<ProcessingItem>(
 				`/processing/items/${variables.bookingItemId}/assessments`,
 				variables.op.clientOpId,

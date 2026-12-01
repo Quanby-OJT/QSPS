@@ -1,17 +1,17 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { act, render, screen, waitFor } from "@testing-library/react"
+import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { WalkInSlots } from "@repo/contracts"
 
+import { writeCacheIdentity } from "@/services/tanstack-query/cache-persistence"
 import { walkInKeys } from "@/features/bookings/api/walk-in.hooks"
 import {
 	listPendingOfflineOperations,
 	registerOfflineMutationDefaults,
 } from "@/features/processing/api/offline-mutations"
 import { OFFLINE_PERMISSION_EXPLANATION } from "@/features/processing/components/offline-banner"
-import { writeCacheIdentity } from "@/services/tanstack-query/cache-persistence"
 
 import { WalkInView } from "./walk-in-view"
 

@@ -14,6 +14,7 @@ import { Button } from "@/core/components/ui/button"
 import { Input } from "@/core/components/ui/input"
 import { Label } from "@/core/components/ui/label"
 import { useUploadFormFileMutation } from "@/features/bookings/api/bookings.hooks"
+import { useOnlineStatus } from "@/features/pwa/lib/use-online-status"
 
 type Values = Readonly<Record<string, FormAnswerValue | undefined>>
 
@@ -227,6 +228,8 @@ function FileAnswer({
 	uploadPath?: string
 }) {
 	const upload = useUploadFormFileMutation(uploadPath)
+	// OFF-1: uploads need the server, so file questions wait for a connection.
+	const isOnline = useOnlineStatus()
 	const [fileName, setFileName] = useState<string | null>(null)
 	const [problem, setProblem] = useState<string | null>(null)
 	const attached = typeof value === "string" && value.length > 0
@@ -258,12 +261,17 @@ function FileAnswer({
 				id={id}
 				type="file"
 				accept="application/pdf,image/jpeg,image/png"
-				disabled={upload.isPending}
+				disabled={upload.isPending || !isOnline}
 				aria-invalid={invalid || problem ? true : undefined}
 				aria-describedby={describedBy}
 				onChange={event => void choose(event.target.files?.[0])}
 			/>
 			<p className="text-muted-foreground text-xs">PDF, JPG or PNG, up to 5 MB.</p>
+			{!isOnline && !attached ? (
+				<p className="text-muted-foreground text-sm" role="status">
+					File uploads need a connection. Attach this file when you are back online.
+				</p>
+			) : null}
 			{upload.isPending ? (
 				<p className="text-sm" role="status">
 					Uploading…

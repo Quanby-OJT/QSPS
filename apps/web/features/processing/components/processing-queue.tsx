@@ -1,10 +1,10 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { useQueryClient } from "@tanstack/react-query"
 import type { Route } from "next"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
+import { useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
 import { PageHeader } from "@/core/components/page-header"
@@ -22,7 +22,9 @@ import {
 } from "@/core/components/ui/table"
 import { useHydrated } from "@/core/hooks/use-hydrated"
 import { cn } from "@/core/lib/utils"
+import { useIsQueryLoading } from "@/services/tanstack-query/use-query-loading"
 import {
+	fetchProcessingItem,
 	processingKeys,
 	useCheckInMutation,
 	useProcessingQueueQuery,
@@ -32,7 +34,6 @@ import { PendingOperationsPanel } from "@/features/processing/components/pending
 import { itemStatusLabel } from "@/features/processing/lib/labels"
 import { useOnlineStatus } from "@/features/pwa/lib/use-online-status"
 import { manilaDateKey, slotTimeRange } from "@/features/schedules/lib/calendar"
-import { useIsQueryLoading } from "@/services/tanstack-query/use-query-loading"
 
 /**
  * Processing queue (PRC-1 & OFF-1): today's Booking Items at the staff user's
@@ -60,13 +61,15 @@ export function ProcessingQueue({ canUseOffline = false }: { canUseOffline?: boo
 	// Warm today's queue items into the persisted cache while online so staff
 	// with `processing.offline:use` can open and assess them if connectivity drops.
 	useEffect(() => {
-		if (!isOnline || !canUseOffline || items.length === 0) return
-		for (const item of items) {
+		const todays = data?.items ?? []
+		if (!isOnline || !canUseOffline || todays.length === 0) return
+		for (const item of todays) {
 			void queryClient.prefetchQuery({
 				queryKey: processingKeys.item(item.bookingItemId),
+				queryFn: () => fetchProcessingItem(item.bookingItemId),
 			})
 		}
-	}, [isOnline, canUseOffline, items, queryClient])
+	}, [isOnline, canUseOffline, data, queryClient])
 
 	async function checkInByReference(value: string) {
 		if (!value || offlineBlocked) return
