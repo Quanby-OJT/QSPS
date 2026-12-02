@@ -9,6 +9,7 @@ import { toast } from "sonner"
 
 import {
 	checkFormAnswers,
+	cleanMobileInput,
 	type Booking,
 	type BookingItemFormInput,
 	type CreateWalkInClientInput,
@@ -18,6 +19,7 @@ import {
 } from "@repo/contracts"
 
 import { PageHeader } from "@/core/components/page-header"
+import { GenderSelect, NationalitySelect } from "@/core/components/profile-choice-fields"
 import { Badge } from "@/core/components/ui/badge"
 import { Button } from "@/core/components/ui/button"
 import { Input } from "@/core/components/ui/input"
@@ -606,6 +608,7 @@ export function WalkInView({ canUseOffline = false }: { canUseOffline?: boolean 
 								/>
 								<DraftField
 									id="nationality"
+									choice="nationality"
 									label="Nationality"
 									draft={draft}
 									errors={draftErrors}
@@ -614,6 +617,7 @@ export function WalkInView({ canUseOffline = false }: { canUseOffline?: boolean 
 								/>
 								<DraftField
 									id="gender"
+									choice="gender"
 									label="Gender"
 									draft={draft}
 									errors={draftErrors}
@@ -930,6 +934,7 @@ function DraftField({
 	hint,
 	disabled,
 	autoComplete = "off",
+	choice,
 }: {
 	id: DraftTextField
 	label: string
@@ -940,22 +945,51 @@ function DraftField({
 	hint?: string
 	disabled?: boolean
 	autoComplete?: string
+	/** Shows a dropdown instead of a text box. */
+	choice?: "nationality" | "gender"
 }) {
 	const inputId = `walk-in-client-${id}`
 	const error = errors[id]
 	return (
 		<div className="flex flex-col gap-1.5">
 			<Label htmlFor={inputId}>{label}</Label>
-			<Input
-				id={inputId}
-				type={type}
-				value={draft[id]}
-				disabled={disabled}
-				autoComplete={autoComplete}
-				aria-invalid={error ? true : undefined}
-				aria-describedby={error ? `${inputId}-error` : undefined}
-				onChange={event => onChange(id, event.target.value)}
-			/>
+			{choice === "nationality" ? (
+				<NationalitySelect
+					id={inputId}
+					value={draft[id]}
+					onChange={value => onChange(id, value)}
+					disabled={disabled}
+					invalid={Boolean(error)}
+					describedBy={error ? `${inputId}-error` : undefined}
+				/>
+			) : choice === "gender" ? (
+				<GenderSelect
+					id={inputId}
+					value={draft[id]}
+					onChange={value => onChange(id, value)}
+					disabled={disabled}
+					invalid={Boolean(error)}
+					describedBy={error ? `${inputId}-error` : undefined}
+				/>
+			) : (
+				<Input
+					id={inputId}
+					type={type}
+					value={draft[id]}
+					disabled={disabled}
+					autoComplete={autoComplete}
+					inputMode={id === "mobile" ? "tel" : undefined}
+					maxLength={id === "mobile" ? 20 : undefined}
+					aria-invalid={error ? true : undefined}
+					aria-describedby={error ? `${inputId}-error` : undefined}
+					onChange={event =>
+						onChange(
+							id,
+							id === "mobile" ? cleanMobileInput(event.target.value) : event.target.value
+						)
+					}
+				/>
+			)}
 			{hint && !error ? <p className="text-muted-foreground text-xs">{hint}</p> : null}
 			{error ? (
 				<p id={`${inputId}-error`} className="text-destructive text-sm">

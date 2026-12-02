@@ -99,8 +99,8 @@ describe("WalkInView offline mode (OFF-1)", () => {
 		await user.type(screen.getByLabelText(/full name/i), "Maria Santos")
 		await user.type(screen.getByLabelText(/^mobile number$/i), "09171234567")
 		await user.type(screen.getByLabelText(/birth date/i), "1990-02-01")
-		await user.type(screen.getByLabelText(/nationality/i), "Filipino")
-		await user.type(screen.getByLabelText(/^gender/i), "Female")
+		await user.selectOptions(screen.getByLabelText(/nationality/i), "Filipino")
+		await user.selectOptions(screen.getByLabelText(/^gender/i), "Female")
 		await user.click(screen.getByLabelText(/client accepted the privacy notice/i))
 		await user.click(screen.getByRole("button", { name: /create account and continue/i }))
 

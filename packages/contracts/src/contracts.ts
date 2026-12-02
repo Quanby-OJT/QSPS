@@ -708,6 +708,11 @@ export type {
 // Current-user access, profile, SMS settings and push token schemas (AUTH-1, NTF-2, MOB-5)
 export { meContract } from "./modules/v1/me/me.contract.js"
 export {
+	cleanMobileInput,
+	GENDER_OTHER,
+	NATIONALITY_OPTIONS,
+} from "./modules/v1/me/profile-options.js"
+export {
 	MePermissionsSchema,
 	ClientProfileSchema,
 	UpdateClientProfileSchema,

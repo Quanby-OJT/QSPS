@@ -2,8 +2,9 @@
 
 import { useForm } from "@tanstack/react-form"
 
-import { GENDER_OPTIONS, UpdateClientProfileSchema } from "@repo/contracts"
+import { cleanMobileInput, UpdateClientProfileSchema } from "@repo/contracts"
 
+import { GenderSelect, NationalitySelect } from "@/core/components/profile-choice-fields"
 import { Button } from "@/core/components/ui/button"
 import { Card, CardContent } from "@/core/components/ui/card"
 import {
@@ -59,7 +60,7 @@ const FIELDS: Array<{
 		type: "text",
 		placeholder: "Choose or type your own",
 		autoComplete: "sex",
-		description: "Pick a suggestion or describe your gender in your own words.",
+		description: "Choose one, or pick Other to describe it in your own words.",
 	},
 ]
 
@@ -120,28 +121,47 @@ export function CompleteProfileForm({ defaultName }: { defaultName: string }) {
 									return (
 										<Field data-invalid={isInvalid}>
 											<FieldLabel htmlFor={field.name}>{config.label}</FieldLabel>
-											<Input
-												id={field.name}
-												name={field.name}
-												type={config.type}
-												value={field.state.value}
-												onBlur={field.handleBlur}
-												onChange={e =>
-													field.handleChange(
-														config.name === "mobile"
-															? e.target.value.replace(/[^\d+\-() ]/g, "")
-															: e.target.value
-													)
-												}
-												maxLength={config.maxLength}
-												inputMode={config.name === "mobile" ? "tel" : undefined}
-												aria-invalid={isInvalid}
-												placeholder={config.placeholder}
-												autoComplete={config.autoComplete}
-												list={config.name === "gender" ? "gender-options" : undefined}
-												required
-												disabled={isPending}
-											/>
+											{config.name === "nationality" ? (
+												<NationalitySelect
+													id={field.name}
+													value={field.state.value}
+													onChange={value => field.handleChange(value)}
+													onBlur={field.handleBlur}
+													disabled={isPending}
+													invalid={isInvalid}
+												/>
+											) : config.name === "gender" ? (
+												<GenderSelect
+													id={field.name}
+													value={field.state.value}
+													onChange={value => field.handleChange(value)}
+													onBlur={field.handleBlur}
+													disabled={isPending}
+													invalid={isInvalid}
+												/>
+											) : (
+												<Input
+													id={field.name}
+													name={field.name}
+													type={config.type}
+													value={field.state.value}
+													onBlur={field.handleBlur}
+													onChange={e =>
+														field.handleChange(
+															config.name === "mobile"
+																? cleanMobileInput(e.target.value)
+																: e.target.value
+														)
+													}
+													maxLength={config.maxLength}
+													inputMode={config.name === "mobile" ? "tel" : undefined}
+													aria-invalid={isInvalid}
+													placeholder={config.placeholder}
+													autoComplete={config.autoComplete}
+													required
+													disabled={isPending}
+												/>
+											)}
 											{config.description && (
 												<FieldDescription>{config.description}</FieldDescription>
 											)}
@@ -151,12 +171,6 @@ export function CompleteProfileForm({ defaultName }: { defaultName: string }) {
 								}}
 							/>
 						))}
-
-						<datalist id="gender-options">
-							{GENDER_OPTIONS.map(option => (
-								<option key={option} value={option} />
-							))}
-						</datalist>
 
 						<Field>
 							<Button type="submit" disabled={isPending} className="w-full hover:cursor-pointer">
