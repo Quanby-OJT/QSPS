@@ -4,15 +4,16 @@ import { and, asc, eq, inArray, lte } from "drizzle-orm"
 
 import type { MailMessage } from "@repo/auth"
 import { createSmsSender, normalizeSmsNumber, smsDestinationKey } from "@repo/auth/sms"
-import { notifications, users } from "@repo/db/schema"
+import { deviceTokens, notifications, users } from "@repo/db/schema"
 
 import { db } from "@/common/database/database.client"
 import { PdfService } from "@/common/pdf/pdf.service"
 import { ReceiptService } from "@/modules/v1/payments/receipts.service"
 
 import { EMAIL_SENDER, type EmailSender } from "./email-sender.token"
-import { renderNotification } from "./notification-templates"
+import { renderNotification, renderPushNotification } from "./notification-templates"
 import { SMS_EVENT_TEXT, type NotificationTemplate } from "./notification.service"
+import { PUSH_SENDER, type PushMessage, type PushSender } from "./push/push-sender"
 
 const MAX_ATTEMPTS = 5
 const BATCH_SIZE = 20
@@ -37,12 +38,27 @@ function failureReason(error: unknown): string {
 	return "unknown"
 }
 
+/** What a push carries for the app to open the right screen (MOB-5). Strings only. */
+export function pushData(
+	template: string,
+	payload: Record<string, unknown>
+): Record<string, string> {
+	const data: Record<string, string> = { template }
+	if (typeof payload.referenceNumber === "string") data.referenceNumber = payload.referenceNumber
+	if (typeof payload.bookingId === "number") data.bookingId = String(payload.bookingId)
+	if (typeof payload.paymentId === "number") data.paymentId = String(payload.paymentId)
+	return data
+}
+
 /**
- * The outbox worker (NTF-1, NTF-2). Every minute it sends due emails and SMS
- * one at a time: each row is locked with `FOR UPDATE SKIP LOCKED`, so two
- * instances never send the same row. A failed send is retried 1, 2, 4 and 8
- * minutes later and marked `failed` on the fifth attempt. An SMS whose number
- * changed or was turned off since it was queued is marked `failed` unsent.
+ * The outbox worker (NTF-1, NTF-2, MOB-5). Every minute it sends due emails,
+ * SMS and pushes one at a time: each row is locked with `FOR UPDATE SKIP
+ * LOCKED`, so two instances never send the same row. A failed send is retried
+ * 1, 2, 4 and 8 minutes later and marked `failed` on the fifth attempt. An SMS
+ * whose number changed or was turned off since it was queued is marked
+ * `failed` unsent, and so is a push to a client with no phone registered any
+ * more (push turned off, or signed out). A push goes to every phone the client
+ * registered; a token the push service rejects is deleted.
  */
 @Injectable()
 export class NotificationWorker {
@@ -52,7 +68,8 @@ export class NotificationWorker {
 	constructor(
 		@Inject(EMAIL_SENDER) private readonly sender: EmailSender,
 		private readonly receipts: ReceiptService,
-		private readonly pdf: PdfService
+		private readonly pdf: PdfService,
+		@Inject(PUSH_SENDER) private readonly push: PushSender
 	) {}
 
 	@Cron(CronExpression.EVERY_MINUTE)
@@ -77,7 +94,7 @@ export class NotificationWorker {
 				.from(notifications)
 				.where(
 					and(
-						inArray(notifications.channel, ["email", "sms"]),
+						inArray(notifications.channel, ["email", "sms", "push"]),
 						eq(notifications.status, "queued"),
 						lte(notifications.nextAttemptAt, now)
 					)
@@ -109,6 +126,53 @@ export class NotificationWorker {
 
 				if (typeof referenceNumber !== "string") {
 					throw new Error("Missing booking reference")
+				}
+
+				if (row.channel === "push") {
+					const phones = await tx
+						.select({ id: deviceTokens.id, token: deviceTokens.token })
+						.from(deviceTokens)
+						.where(eq(deviceTokens.userId, row.userId))
+
+					if (phones.length === 0) {
+						await tx
+							.update(notifications)
+							.set({ status: "failed", attempts })
+							.where(eq(notifications.id, row.id))
+						return true
+					}
+
+					const message: PushMessage = {
+						...renderPushNotification(row.template, referenceNumber),
+						data: pushData(row.template, row.payload),
+					}
+					let delivered = 0
+					let lastError: unknown
+					const invalid: number[] = []
+					for (const phone of phones) {
+						try {
+							if ((await this.push.send(phone.token, message)) === "invalid") {
+								invalid.push(phone.id)
+							} else {
+								delivered++
+							}
+						} catch (error) {
+							lastError = error
+						}
+					}
+
+					if (invalid.length > 0) {
+						await tx.delete(deviceTokens).where(inArray(deviceTokens.id, invalid))
+					}
+					// Nothing reached any phone and at least one send may work
+					// later: retry. A phone that did get it is not sent it twice.
+					if (delivered === 0 && lastError !== undefined) throw lastError
+
+					await tx
+						.update(notifications)
+						.set({ status: delivered > 0 ? "sent" : "failed", attempts })
+						.where(eq(notifications.id, row.id))
+					return true
 				}
 
 				if (row.channel === "sms") {

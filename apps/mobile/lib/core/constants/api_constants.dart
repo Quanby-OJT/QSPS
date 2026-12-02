@@ -92,6 +92,11 @@ class ApiConstants {
   static String get mePrivacyNotice => '$versionedUrl/me/privacy-notice';
   static String get activeAnnouncement => '$versionedUrl/announcements/active';
 
+  // Push notifications (MOB-5)
+  static String get deviceTokens => '$versionedUrl/me/device-tokens';
+  static String get removeDeviceToken =>
+      '$versionedUrl/me/device-tokens/remove';
+
   // Booking (MOB-2)
   static String get servicesAvailable => '$versionedUrl/services/available';
   static String get locationsAvailable => '$versionedUrl/locations/available';

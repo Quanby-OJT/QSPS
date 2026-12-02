@@ -1,13 +1,16 @@
 import 'dart:async';
 
 import 'package:awesome_notifications/awesome_notifications.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile/app.dart';
+import 'package:mobile/core/constants/firebase_constants.dart';
 import 'package:mobile/core/constants/posthog_constants.dart';
 import 'package:mobile/core/constants/redacted_fields.dart';
 import 'package:mobile/core/constants/sentry_constants.dart';
 import 'package:mobile/features/auth/presentation/providers/auth_provider.dart';
+import 'package:mobile/features/push/presentation/providers/push_providers.dart';
 import 'package:mobile/services/analytics/analytics_identity_marker.dart';
 import 'package:mobile/services/analytics/analytics_service.dart';
 import 'package:mobile/services/api/api_client.dart';
@@ -88,6 +91,17 @@ Future<void> main() async {
 Future<void> _bootstrap() async {
   // Initialize awesome_notifications before runApp so channels are registered.
   await NotificationService.instance.initialize();
+
+  // MOB-5: push notifications, only in a build with the FIREBASE_* defines.
+  // A failure leaves the app working without push (pushMessagingProvider
+  // sees no Firebase app) instead of stopping it at launch.
+  if (FirebaseConstants.isEnabled) {
+    try {
+      await Firebase.initializeApp(options: FirebaseConstants.options);
+    } catch (_) {
+      debugPrint('Push notifications are unavailable: Firebase did not start');
+    }
+  }
 
   // Initialize services in parallel for faster startup
   final results = await Future.wait([
@@ -182,23 +196,13 @@ bool _isRedactedField(String key) {
 /// Global handler for notification tap and action button events.
 ///
 /// This runs on the main isolate after [runApp], so it has access to the
-/// navigator and can route the user to the appropriate screen. Extend this
-/// function to add routing logic based on the payload.
+/// navigator and can route the user to the appropriate screen.
 @pragma('vm:entry-point')
 Future<void> _handleNotificationAction(ReceivedAction receivedAction) async {
   final payload = receivedAction.payload;
   if (payload == null) return;
 
-  final screen = payload['screen'];
-  debugPrint(
-    'Notification action received: '
-    'buttonKey=${receivedAction.buttonKeyPressed}, '
-    'screen=$screen',
-  );
-
-  // TODO: Add navigation logic here once a global navigator key is available.
-  // Example:
-  // if (screen == 'todos') {
-  //   navigatorKey.currentState?.pushNamed('/todos');
-  // }
+  // MOB-5: a push shown while the app was open carries the push's data;
+  // tapping it opens the same screen as tapping the push itself.
+  PushTaps.open(payload);
 }

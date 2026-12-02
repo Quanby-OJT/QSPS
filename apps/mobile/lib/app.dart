@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:toastification/toastification.dart';
 import 'package:mobile/core/navigation/app_router.dart';
 import 'package:mobile/core/theme/theme_provider.dart';
+import 'package:mobile/features/push/presentation/providers/push_providers.dart';
 
 /// Root widget for the application.
 ///
@@ -18,6 +19,8 @@ class App extends ConsumerWidget {
     final light = ref.watch(lightThemeProvider);
     final dark = ref.watch(darkThemeProvider);
     final router = ref.watch(appRouterProvider);
+    // MOB-5: push registration, foreground display and tap navigation.
+    ref.watch(pushBootstrapProvider);
 
     return ToastificationWrapper(
       child: MaterialApp.router(
