@@ -1,0 +1,303 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:mobile/core/navigation/app_router.dart';
+import 'package:mobile/core/theme/app_styles.dart';
+import 'package:mobile/features/bookings/data/booking_format.dart';
+import 'package:mobile/features/bookings/data/manila_time.dart';
+import 'package:mobile/features/bookings/presentation/widgets/wizard_common.dart';
+import 'package:mobile/features/history/data/history_labels.dart';
+import 'package:mobile/features/history/data/history_models.dart';
+import 'package:mobile/features/history/data/history_service.dart';
+import 'package:mobile/features/history/presentation/providers/history_providers.dart';
+import 'package:mobile/features/history/presentation/screens/document_screen.dart';
+import 'package:mobile/features/history/presentation/widgets/booking_qr_card.dart';
+import 'package:mobile/features/history/presentation/widgets/history_widgets.dart';
+import 'package:mobile/features/payments/presentation/providers/pay_controller.dart';
+import 'package:mobile/features/payments/presentation/screens/receipt_screen.dart';
+import 'package:mobile/shared/widgets/app_button.dart';
+import 'package:mobile/shared/widgets/app_card.dart';
+
+/// One booking: its QR code, Services, payment, e-Receipt and documents.
+class TransactionDetailScreen extends ConsumerStatefulWidget {
+  const TransactionDetailScreen({super.key, required this.bookingId});
+
+  final int bookingId;
+
+  @override
+  ConsumerState<TransactionDetailScreen> createState() =>
+      _TransactionDetailScreenState();
+}
+
+class _TransactionDetailScreenState
+    extends ConsumerState<TransactionDetailScreen> {
+  Future<void> _refresh() async {
+    ref.invalidate(bookingDetailProvider(widget.bookingId));
+    await ref.read(bookingDetailProvider(widget.bookingId).future);
+  }
+
+  /// Opens the payment screens, then reloads: the booking may be paid by now.
+  Future<void> _pay(BookingSummary booking) async {
+    await context.push(
+      AppRoutes.pay,
+      extra: PayArgs(
+        bookingId: booking.id,
+        referenceNumber: booking.referenceNumber,
+        holdExpiresAt: booking.holdExpiresAt,
+      ),
+    );
+    if (!mounted) return;
+    ref.invalidate(bookingDetailProvider(widget.bookingId));
+    ref.invalidate(myBookingsProvider);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final detail = ref.watch(bookingDetailProvider(widget.bookingId));
+
+    Widget failed(String message) => RefreshableList(
+      onRefresh: _refresh,
+      children: [
+        LoadFailedView(
+          message: message,
+          onRetry: () =>
+              ref.invalidate(bookingDetailProvider(widget.bookingId)),
+        ),
+      ],
+    );
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Booking')),
+      body: SafeArea(
+        child: detail.when(
+          loading: () => const LoadingView(label: 'Loading your booking'),
+          error: (_, _) => failed('Something went wrong. Please try again.'),
+          data: (lookup) {
+            final result = lookup.data;
+            if (result == null) {
+              return failed(
+                lookup.failure ?? 'Something went wrong. Please try again.',
+              );
+            }
+            return RefreshableList(
+              onRefresh: _refresh,
+              children: _content(context, result),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _content(BuildContext context, HistoryResult<BookingDetail> r) {
+    final theme = Theme.of(context);
+    final detail = r.value;
+    final booking = detail.summary;
+    final hold = booking.holdExpiresAt;
+    final canPayNow =
+        booking.status == 'pending_payment' &&
+        !booking.payOnsite &&
+        !r.fromCache &&
+        (hold == null || hold.isAfter(DateTime.now()));
+
+    return [
+      if (r.fromCache) ...[
+        SavedCopyNotice(savedAt: r.cachedAt!),
+        const SizedBox(height: AppSpacing.s12),
+      ],
+      BookingQrCard(
+        referenceNumber: booking.referenceNumber,
+        status: booking.status,
+      ),
+      const SizedBox(height: AppSpacing.s16),
+      Align(
+        alignment: Alignment.center,
+        child: StatusChip(
+          label: bookingStatusLabel(booking.status),
+          tone: bookingTone(booking.status),
+        ),
+      ),
+      if (booking.status == 'pending_payment') ...[
+        const SizedBox(height: AppSpacing.s12),
+        if (booking.payOnsite)
+          Text(
+            'You chose to pay at the BOQ cashier. Arrive early: an unpaid '
+            'booking is cancelled shortly before its slot starts.',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium,
+          )
+        else if (hold != null)
+          Text(
+            'Pay by ${deadlineLabel(hold)} or the booking is cancelled and '
+            'the slot is released.',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium,
+          ),
+        if (canPayNow) ...[
+          const SizedBox(height: AppSpacing.s12),
+          AppButton(
+            onPressed: () => _pay(booking),
+            child: const Text('Pay now'),
+          ),
+        ],
+      ],
+      const SectionTitle('Services'),
+      AppCard(
+        padding: const EdgeInsets.all(AppSpacing.s16),
+        child: BookingFeeLines(
+          lines: [
+            for (final item in booking.items)
+              FeeLine(
+                serviceName: item.serviceName,
+                detail:
+                    '${slotDetail(item.locationName, item.startsAt, item.endsAt)}'
+                    ' · ${itemStatusLabel(item.status)}',
+                feeCentavos: item.feeCentavos,
+              ),
+          ],
+          totalCentavos: booking.totalCentavos,
+        ),
+      ),
+      if (detail.payment != null) ..._payment(detail.payment!, booking),
+      if (detail.receipt != null) ..._receipt(context, detail.receipt!),
+      if (detail.documents.isNotEmpty) ..._documents(detail.documents),
+    ];
+  }
+
+  List<Widget> _payment(BookingPaymentInfo payment, BookingSummary booking) {
+    final paidAt = payment.paidAt;
+    return [
+      const SectionTitle('Payment'),
+      AppCard(
+        padding: const EdgeInsets.all(AppSpacing.s16),
+        child: Column(
+          children: [
+            DetailRow(
+              label: 'Paid with',
+              value: payment.channelName ?? 'Online payment',
+            ),
+            DetailRow(
+              label: 'Status',
+              value: paymentStatusLabel(payment.status),
+            ),
+            if (paidAt != null)
+              DetailRow(label: 'Paid on', value: deadlineLabel(paidAt)),
+            const Divider(height: AppSpacing.s16),
+            DetailRow(
+              label: 'Service fees',
+              value: formatPesos(booking.totalCentavos),
+            ),
+            if (payment.convenienceFeeCentavos > 0)
+              DetailRow(
+                label: 'Convenience fee',
+                value: formatPesos(payment.convenienceFeeCentavos),
+              ),
+            DetailRow(
+              label: 'Total',
+              value: formatPesos(payment.amountCentavos),
+              bold: true,
+            ),
+          ],
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _receipt(BuildContext context, BookingReceiptInfo receipt) {
+    return [
+      const SectionTitle('e-Receipt'),
+      AppCard(
+        padding: const EdgeInsets.all(AppSpacing.s16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            DetailRow(label: 'Receipt number', value: receipt.receiptNumber),
+            DetailRow(label: 'Issued', value: deadlineLabel(receipt.issuedAt)),
+            const SizedBox(height: AppSpacing.s12),
+            AppButton(
+              isSecondary: true,
+              onPressed: () => context.push(
+                AppRoutes.receipt,
+                extra: ReceiptArgs(
+                  paymentId: receipt.paymentId,
+                  receiptNumber: receipt.receiptNumber,
+                ),
+              ),
+              child: const Text('View e-Receipt'),
+            ),
+          ],
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _documents(List<BookingDocumentInfo> documents) {
+    return [
+      const SectionTitle('Documents'),
+      for (final document in documents)
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.s8),
+          child: _DocumentRow(document: document),
+        ),
+    ];
+  }
+}
+
+class _DocumentRow extends StatelessWidget {
+  const _DocumentRow({required this.document});
+
+  final BookingDocumentInfo document;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final validUntil = document.validUntil;
+    return AppCard(
+      onTap: () => context.push(
+        AppRoutes.document,
+        extra: DocumentArgs(
+          documentId: document.id,
+          documentNumber: document.documentNumber,
+        ),
+      ),
+      padding: const EdgeInsets.all(AppSpacing.s16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  documentTypeLabel(document.documentType),
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  document.documentNumber,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                if (validUntil != null)
+                  Text(
+                    'Valid until ${dateLabel(validUntil)}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.s8),
+          StatusChip(
+            label: documentStatusLabel(document.status),
+            tone: documentTone(document.status),
+          ),
+        ],
+      ),
+    );
+  }
+}

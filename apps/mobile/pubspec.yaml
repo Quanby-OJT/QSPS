@@ -75,6 +75,8 @@ dependencies:
   local_auth: ^3.0.2
   file_picker: 10.0.0
   pdfx: ^2.11.1
+  qr_flutter: ^4.1.0
+  mobile_scanner: ^7.5.0
 
   # Push notifications (MOB-5). Configured only from --dart-define values (see
   # FirebaseConstants); pinned to versions that support Dart 3.11.

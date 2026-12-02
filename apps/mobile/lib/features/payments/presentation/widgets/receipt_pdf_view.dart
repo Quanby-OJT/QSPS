@@ -9,9 +9,16 @@ import 'package:pdfx/pdfx.dart';
 /// If the phone cannot draw it, a short note replaces the page. The receipt can
 /// still be downloaded and opened in another app.
 class ReceiptPdfView extends StatefulWidget {
-  const ReceiptPdfView({super.key, required this.bytes});
+  const ReceiptPdfView({
+    super.key,
+    required this.bytes,
+    this.subject = 'e-Receipt',
+  });
 
   final Uint8List bytes;
+
+  /// What the file is called in the note shown when it cannot be drawn.
+  final String subject;
 
   @override
   State<ReceiptPdfView> createState() => _ReceiptPdfViewState();
@@ -48,7 +55,7 @@ class _ReceiptPdfViewState extends State<ReceiptPdfView> {
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.s24),
           child: Text(
-            'We could not show the e-Receipt on this phone. You can still '
+            'We could not show the ${widget.subject} on this phone. You can still '
             'download it and open it in another app.',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodyMedium,

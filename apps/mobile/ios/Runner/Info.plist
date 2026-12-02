@@ -51,6 +51,8 @@
 	<true/>
 	<!-- Return link after paying, on the app's own address:
 	     qsps://app/payments/return?paymentId=12 -->
+	<key>NSCameraUsageDescription</key>
+	<string>The camera is used to scan the QR code on a Bureau of Quarantine document so you can check that it is genuine.</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
