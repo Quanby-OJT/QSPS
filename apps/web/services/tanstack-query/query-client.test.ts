@@ -72,6 +72,7 @@ describe("shouldPersistQuery", () => {
 			"expedite",
 			"custom-reports",
 			"vip",
+			"staff-bookings",
 		])
 	})
 })

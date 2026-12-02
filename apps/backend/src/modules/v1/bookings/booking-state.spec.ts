@@ -1,4 +1,10 @@
-import { canTransition, initialStatus, isTerminal, toClientBookingStatus } from "./booking-state"
+import {
+	canOverride,
+	canTransition,
+	initialStatus,
+	isTerminal,
+	toClientBookingStatus,
+} from "./booking-state"
 
 describe("booking state machine", () => {
 	it("starts a regular booking awaiting payment and an expedite request awaiting approval", () => {
@@ -50,6 +56,26 @@ describe("booking state machine", () => {
 		] as const) {
 			expect(isTerminal(status)).toBe(false)
 		}
+	})
+})
+
+describe("staff overrides (BKG-8)", () => {
+	it("reinstates a cancelled booking and cancels a paid one, outside the normal arrows", () => {
+		expect(canOverride("cancelled", "pending_payment")).toBe(true)
+		expect(canOverride("paid", "cancelled")).toBe(true)
+		expect(canTransition("cancelled", "pending_payment")).toBe(false)
+		expect(canTransition("paid", "cancelled")).toBe(false)
+	})
+
+	it.each([
+		["pending_payment", "cancelled"],
+		["completed", "cancelled"],
+		["refund_requested", "cancelled"],
+		["refunded", "pending_payment"],
+		["rejected", "pending_payment"],
+		["forfeited", "pending_payment"],
+	] as const)("does not override %s to %s", (from, to) => {
+		expect(canOverride(from, to)).toBe(false)
 	})
 })
 
