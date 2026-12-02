@@ -5,6 +5,8 @@ import 'package:mobile/features/bookings/data/booking_format.dart';
 import 'package:mobile/features/bookings/data/booking_models.dart';
 import 'package:mobile/features/bookings/presentation/providers/bookings_providers.dart';
 import 'package:mobile/features/bookings/presentation/widgets/reschedule_launcher.dart';
+import 'package:mobile/features/payments/presentation/widgets/pay_launcher.dart';
+import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
 
 /// The client's booking awaiting payment, on the Home tab, with a way to move
@@ -127,14 +129,13 @@ class _UnpaidDetails extends StatelessWidget {
               'and the slot is released.',
               style: theme.textTheme.bodyMedium,
             ),
-          const SizedBox(height: 4),
-          Text(
-            'Paying inside the app is coming soon. For now you can pay on the '
-            'website or at the BOQ office.',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+          if (booking.totalCentavos > 0) ...[
+            const SizedBox(height: AppSpacing.s12),
+            AppButton(
+              onPressed: () => openPayment(context, booking),
+              child: const Text('Pay online'),
             ),
-          ),
+          ],
         ],
       ),
     );

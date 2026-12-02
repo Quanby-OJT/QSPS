@@ -6,6 +6,7 @@ import 'package:mobile/features/bookings/data/booking_format.dart';
 import 'package:mobile/features/bookings/data/booking_models.dart';
 import 'package:mobile/features/bookings/presentation/providers/booking_wizard_controller.dart';
 import 'package:mobile/features/bookings/presentation/widgets/reschedule_launcher.dart';
+import 'package:mobile/features/payments/presentation/widgets/pay_launcher.dart';
 import 'package:mobile/features/bookings/presentation/widgets/wizard_common.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
@@ -114,14 +115,24 @@ class DoneStep extends ConsumerWidget {
         const SizedBox(height: AppSpacing.s8),
         Text(
           'Keep your Reference Number. You will need it when you pay and when '
-          'you arrive. Paying inside the app is coming soon; until then you '
-          'can pay on the website or at the BOQ office.',
+          'you arrive.',
           style: theme.textTheme.bodyMedium?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
         const SizedBox(height: AppSpacing.s24),
-        AppButton(onPressed: () => context.pop(), child: const Text('Done')),
+        if (booking.totalCentavos > 0) ...[
+          AppButton(
+            onPressed: () => openPayment(context, booking),
+            child: const Text('Pay online'),
+          ),
+          const SizedBox(height: AppSpacing.s12),
+        ],
+        AppButton(
+          onPressed: () => context.pop(),
+          isSecondary: booking.totalCentavos > 0,
+          child: const Text('Done'),
+        ),
       ],
     );
   }
