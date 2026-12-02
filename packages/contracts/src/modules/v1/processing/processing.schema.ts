@@ -196,6 +196,88 @@ export const ApprovalQueueRequestSchema = z.object({
 	view: ApprovalQueueViewSchema.default("pending"),
 })
 
+export const SyncOperationSchema = z
+	.object({
+		clientOpId: z.string().uuid(),
+		capturedAt: z.string().datetime(),
+		dependsOn: z.array(z.string().uuid()).default([]),
+		kind: z.enum(["walk-in", "assessment"]),
+		payload: z.record(z.string(), z.unknown()),
+	})
+	.superRefine((operation, context) => {
+		if (operation.dependsOn.includes(operation.clientOpId)) {
+			context.addIssue({
+				code: "custom",
+				path: ["dependsOn"],
+				message: "An operation cannot depend on itself",
+			})
+		}
+		if (new Set(operation.dependsOn).size !== operation.dependsOn.length) {
+			context.addIssue({
+				code: "custom",
+				path: ["dependsOn"],
+				message: "Dependencies must be unique",
+			})
+		}
+	})
+
+export const SyncOperationResultSchema = z.object({
+	clientOpId: z.string().uuid(),
+	status: z.enum(["received", "applied", "conflict", "held", "discarded"]),
+	conflictReason: z.string().nullable(),
+	result: z.unknown().nullable(),
+})
+
+export const ResolveSyncOperationSchema = z
+	.object({
+		clientOpId: z.string().uuid(),
+		action: z.enum(["retry", "discard"]),
+		reason: z.string().trim().min(1).max(500),
+		retryChanges: z
+			.object({
+				scheduleSlotId: z.number().int().positive().optional(),
+				notes: z.string().trim().max(MAX_ASSESSMENT_NOTES_LENGTH).optional(),
+			})
+			.optional(),
+	})
+	.refine(
+		value =>
+			value.action !== "retry" ||
+			(value.retryChanges !== undefined &&
+				(value.retryChanges.scheduleSlotId !== undefined ||
+					value.retryChanges.notes !== undefined)),
+		{
+			message: "Provide at least one changed field to retry",
+			path: ["retryChanges"],
+		}
+	)
+	.refine(
+		value =>
+			!(value.retryChanges?.scheduleSlotId !== undefined && value.retryChanges.notes !== undefined),
+		{
+			message: "A retry can change either a schedule slot or the assessment note",
+			path: ["retryChanges"],
+		}
+	)
+	.refine(value => value.action !== "discard" || value.retryChanges === undefined, {
+		message: "Discard does not accept replacement fields",
+		path: ["retryChanges"],
+	})
+
+export const SyncMonitorResponseSchema = z.object({
+	operations: z.array(
+		z.object({
+			clientOpId: z.string().uuid(),
+			status: z.enum(["conflict", "held"]),
+			conflictReason: z.string().nullable(),
+			kind: z.enum(["walk-in", "assessment"]),
+			capturedAt: z.string().datetime(),
+			dependsOn: z.array(z.string().uuid()),
+			targetId: z.number().int().positive().nullable(),
+		})
+	),
+})
+
 export const ApprovalQueueItemSchema = z.object({
 	bookingItemId: z.number().int().positive(),
 	referenceNumber: ReferenceNumberSchema,
@@ -279,6 +361,10 @@ export type CheckInResponse = z.infer<typeof CheckInResponseSchema>
 export type AssessmentKind = z.infer<typeof AssessmentKindSchema>
 export type ApprovalQueueView = z.infer<typeof ApprovalQueueViewSchema>
 export type ApprovalQueueRequest = z.infer<typeof ApprovalQueueRequestSchema>
+export type SyncOperationInput = z.infer<typeof SyncOperationSchema>
+export type SyncOperationResult = z.infer<typeof SyncOperationResultSchema>
+export type ResolveSyncOperationInput = z.infer<typeof ResolveSyncOperationSchema>
+export type SyncMonitorResponse = z.infer<typeof SyncMonitorResponseSchema>
 export type ApprovalQueueItem = z.infer<typeof ApprovalQueueItemSchema>
 export type ApprovalQueue = z.infer<typeof ApprovalQueueSchema>
 export type ApprovalDecision = z.infer<typeof ApprovalDecisionSchema>

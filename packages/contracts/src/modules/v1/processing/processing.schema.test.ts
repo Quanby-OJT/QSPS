@@ -10,6 +10,8 @@ import {
 	OverrideItemSchema,
 	ProcessingQueueRequestSchema,
 	RecordAssessmentSchema,
+	ResolveSyncOperationSchema,
+	SyncOperationSchema,
 } from "./processing.schema.js"
 
 describe("CheckInSchema", () => {
@@ -112,6 +114,54 @@ describe("ApprovalQueueRequestSchema (PRC-3)", () => {
 	it("accepts the rejected view and refuses others", () => {
 		expect(ApprovalQueueRequestSchema.parse({ view: "rejected" })).toEqual({ view: "rejected" })
 		expect(ApprovalQueueRequestSchema.safeParse({ view: "cleared" }).success).toBe(false)
+	})
+})
+
+describe("Offline sync schemas (OFF-2)", () => {
+	const opId = "11111111-1111-4111-8111-111111111111"
+
+	it("requires an operation ID and capture timestamp and defaults dependencies", () => {
+		expect(
+			SyncOperationSchema.parse({
+				clientOpId: opId,
+				capturedAt: "2026-12-01T01:00:00.000Z",
+				kind: "assessment",
+				payload: { bookingItemId: 44 },
+			})
+		).toMatchObject({ clientOpId: opId, dependsOn: [], kind: "assessment" })
+		expect(
+			SyncOperationSchema.safeParse({
+				clientOpId: "not-an-id",
+				capturedAt: "yesterday",
+				kind: "assessment",
+				payload: {},
+			}).success
+		).toBe(false)
+	})
+
+	it("requires a changed payload when retrying, and a reason for either resolution", () => {
+		expect(
+			ResolveSyncOperationSchema.safeParse({
+				clientOpId: opId,
+				action: "retry",
+				reason: "Use another slot",
+			}).success
+		).toBe(false)
+		expect(
+			ResolveSyncOperationSchema.parse({
+				clientOpId: opId,
+				action: "retry",
+				reason: "Use another slot",
+				retryChanges: { scheduleSlotId: 99 },
+			}).action
+		).toBe("retry")
+		expect(
+			ResolveSyncOperationSchema.safeParse({
+				clientOpId: opId,
+				action: "discard",
+				reason: " ",
+			}).success
+		).toBe(false)
 	})
 })
 

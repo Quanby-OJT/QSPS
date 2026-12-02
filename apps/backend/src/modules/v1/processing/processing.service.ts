@@ -47,7 +47,7 @@ import { fileAnswers, readableAnswers } from "@/modules/v1/forms/form-answers-di
 import { BookingService, type Transaction } from "../bookings/bookings.service"
 import { DocumentService } from "../certificates/documents.service"
 import { manilaDateOf, manilaDateTimeToUtc } from "../schedules/manila-time"
-import { itemSteps, missingRequiredSteps } from "./steps/item-steps"
+import { itemSteps, missingRequiredSteps, type StepExecutor } from "./steps/item-steps"
 
 const AUDIT_DOMAIN_PROCESSING = "processing"
 
@@ -263,18 +263,20 @@ export class ProcessingService {
 	async open(
 		input: BookingItemIdParam,
 		actorId: string | null,
-		scope: ResolvedScope = NATIONWIDE_SCOPE
+		scope: ResolvedScope = NATIONWIDE_SCOPE,
+		transaction?: Transaction
 	): Promise<ProcessingItem> {
 		const staffId = requireActor(actorId)
 		await this.requireItemInScope(input.bookingItemId, staffId, "booking_item.open", scope)
 
-		await db.transaction(tx =>
+		const openInTransaction = (tx: Transaction) =>
 			this.bookingService.transitionItem(tx, input.bookingItemId, "in_assessment", {
 				actorId: staffId,
 				allowedFrom: ["checked_in", "returned"],
 			})
-		)
-		return this.loadItem(input.bookingItemId)
+		if (transaction) await openInTransaction(transaction)
+		else await db.transaction(openInTransaction)
+		return this.loadItem(input.bookingItemId, transaction)
 	}
 
 	/**
@@ -290,7 +292,8 @@ export class ProcessingService {
 	async assess(
 		input: RecordAssessmentInput,
 		actorId: string | null,
-		scope: ResolvedScope = NATIONWIDE_SCOPE
+		scope: ResolvedScope = NATIONWIDE_SCOPE,
+		transaction?: Transaction
 	): Promise<ProcessingItem> {
 		const staffId = requireActor(actorId)
 		await this.requireItemInScope(input.bookingItemId, staffId, "assessment.create", scope)
@@ -298,7 +301,7 @@ export class ProcessingService {
 			await this.documentService.assertPeClearancePermission(input.bookingItemId, staffId)
 		}
 
-		await db.transaction(async tx => {
+		const assessInTransaction = async (tx: Transaction): Promise<void> => {
 			// PRC-4: an item stays in_assessment until every required step has a
 			// result. Returning or rejecting it is still allowed.
 			if (input.outcome === "cleared") {
@@ -367,9 +370,11 @@ export class ProcessingService {
 				},
 				tx
 			)
-		})
+		}
+		if (transaction) await assessInTransaction(transaction)
+		else await db.transaction(assessInTransaction)
 
-		return this.loadItem(input.bookingItemId)
+		return this.loadItem(input.bookingItemId, transaction)
 	}
 
 	/**
@@ -733,8 +738,8 @@ export class ProcessingService {
 	 * Everything the assessment screen shows. Call only after the scope check
 	 * (`requireItemInScope`); PRC-4's step results reuse both.
 	 */
-	async loadItem(bookingItemId: number): Promise<ProcessingItem> {
-		const [row] = await db
+	async loadItem(bookingItemId: number, executor: StepExecutor = db): Promise<ProcessingItem> {
+		const [row] = await executor
 			.select({
 				bookingItemId: bookingItems.id,
 				status: bookingItems.status,
@@ -779,7 +784,7 @@ export class ProcessingService {
 			.limit(1)
 		if (!row) throw itemNotFound()
 
-		const history = await db
+		const history = await executor
 			.select({
 				id: assessments.id,
 				outcome: assessments.outcome,
@@ -836,12 +841,12 @@ export class ProcessingService {
 				nationality: row.clientNationality,
 			},
 			// FRM-2: the client's answers, labelled by question, in question order.
-			formAnswers: await readableAnswers(db, bookingItemId),
+			formAnswers: await readableAnswers(executor, bookingItemId),
 			// FRM-2c: which answers are files staff can download.
-			formFiles: await fileAnswers(db, bookingItemId),
+			formFiles: await fileAnswers(executor, bookingItemId),
 			assessments: history,
 			// PRC-4: the Service's steps with their results; empty when it has none.
-			steps: await itemSteps(db, bookingItemId, row.serviceId),
+			steps: await itemSteps(executor, bookingItemId, row.serviceId),
 		}
 	}
 

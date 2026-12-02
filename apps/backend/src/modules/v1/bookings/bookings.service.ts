@@ -252,7 +252,8 @@ export class BookingService {
 		input: CreateBookingInput,
 		actorId: string | null,
 		now: Date = new Date(),
-		staff?: WalkInCheckout | VipCheckout
+		staff?: WalkInCheckout | VipCheckout,
+		transaction?: Transaction
 	): Promise<Booking> {
 		if (!actorId) {
 			throw new ORPCError("UNAUTHORIZED", { message: "Sign in to book" })
@@ -274,7 +275,7 @@ export class BookingService {
 		// BKG-7: how many VIP Bookings one Location may have on one day.
 		const vipDailyLimit = vip ? await this.policyService.get("booking.vip_daily_limit") : 0
 
-		return db.transaction(async tx => {
+		const createInTransaction = async (tx: Transaction): Promise<Booking> => {
 			// Locks the client's own row so two requests from the same client are
 			// handled one after the other, and the unpaid-booking check below holds.
 			await tx.select({ id: users.id }).from(users).where(eq(users.id, clientId)).for("update")
@@ -606,7 +607,8 @@ export class BookingService {
 					status: item.status,
 				})),
 			}
-		})
+		}
+		return transaction ? createInTransaction(transaction) : db.transaction(createInTransaction)
 	}
 
 	/**

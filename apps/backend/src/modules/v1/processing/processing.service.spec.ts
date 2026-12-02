@@ -6,6 +6,8 @@ import type { DocumentService } from "../certificates/documents.service"
 import { ProcessingService } from "./processing.service"
 import { itemSteps, missingRequiredSteps } from "./steps/item-steps"
 
+afterEach(() => jest.restoreAllMocks())
+
 // ADM-6: BookingService now reads PolicyService, which loads @repo/contracts
 // (and the ESM-only @orpc/contract). This spec does not test policies.
 jest.mock("@/common/policy/policy.service", () => ({
@@ -369,6 +371,26 @@ describe("ProcessingService", () => {
 				allowedFrom: ["checked_in", "returned"],
 			})
 		})
+
+		it("uses a caller transaction for offline replay", async () => {
+			selects([{ id: 44, locationId: 2, serviceCategoryId: 1 }], [MANILA])
+			bookingService.transitionItem.mockResolvedValue({
+				from: "returned",
+				to: "in_assessment",
+			})
+			const loadItem = jest
+				.spyOn(processingService, "loadItem")
+				.mockResolvedValue(detailRow as never)
+
+			await processingService.open({ bookingItemId: 44 }, "staff-1", MANILA_SCOPE, tx as never)
+
+			expect(db.transaction).not.toHaveBeenCalled()
+			expect(bookingService.transitionItem).toHaveBeenCalledWith(tx, 44, "in_assessment", {
+				actorId: "staff-1",
+				allowedFrom: ["checked_in", "returned"],
+			})
+			expect(loadItem).toHaveBeenCalledWith(44, tx)
+		})
 	})
 
 	describe("assess", () => {
@@ -421,6 +443,31 @@ describe("ProcessingService", () => {
 				tx
 			)
 			expect(item.status).toBe("returned")
+		})
+
+		it("uses the caller transaction for an offline assessment replay", async () => {
+			selects([{ id: 44, locationId: 2, serviceCategoryId: 1 }], [MANILA])
+			bookingService.transitionItem.mockResolvedValue({ from: "in_assessment", to: "returned" })
+			const values = mockInsert()
+			const loadItem = jest
+				.spyOn(processingService, "loadItem")
+				.mockResolvedValue(detailRow as never)
+
+			await processingService.assess(
+				{ bookingItemId: 44, outcome: "returned", notes: "Reviewed again", corrections: {} },
+				"staff-1",
+				MANILA_SCOPE,
+				tx as never
+			)
+
+			expect(db.transaction).not.toHaveBeenCalled()
+			expect(bookingService.transitionItem).toHaveBeenCalledWith(tx, 44, "returned", {
+				actorId: "staff-1",
+				allowedFrom: ["in_assessment"],
+			})
+			expect(values).toHaveBeenCalled()
+			expect(auditService.record).toHaveBeenCalledWith(expect.any(Object), tx)
+			expect(loadItem).toHaveBeenCalledWith(44, tx)
 		})
 
 		it("refuses to clear while a required step has no result, saving nothing (PRC-4)", async () => {

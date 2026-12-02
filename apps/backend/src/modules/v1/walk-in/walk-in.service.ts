@@ -31,7 +31,7 @@ import {
 	placeholderEmail,
 } from "@/common/users/placeholder-email"
 
-import { BookingService } from "../bookings/bookings.service"
+import { BookingService, type Transaction } from "../bookings/bookings.service"
 import { manilaDateOf, manilaDateTimeToUtc } from "../schedules/manila-time"
 
 const AUDIT_DOMAIN_BOOKINGS = "bookings"
@@ -145,7 +145,9 @@ export class WalkInService {
 	async createClient(
 		input: CreateWalkInClientInput,
 		actorId: string | null,
-		now: Date = new Date()
+		now: Date = new Date(),
+		/** OFF-2: join the sync transaction, so the audit-log lock is not taken twice. */
+		transaction?: Transaction
 	): Promise<WalkInClient> {
 		const staffId = requireActor(actorId)
 		const email = input.email ? input.email.trim().toLowerCase() : null
@@ -156,7 +158,9 @@ export class WalkInService {
 			})
 		}
 
-		const created = await db.transaction(async tx => {
+		const run = <T>(work: (tx: Transaction) => Promise<T>): Promise<T> =>
+			transaction ? work(transaction) : db.transaction(work)
+		const created = await run(async tx => {
 			const [existing] = await tx
 				.select({ id: users.id, email: users.email, accountType: users.accountType })
 				.from(users)
@@ -250,6 +254,47 @@ export class WalkInService {
 		// No invitation without a real address; SMS invitations are NTF-2.
 		if (email) await this.sendInvitation(created.email)
 		return toClient(created)
+	}
+
+	/** OFF-2: reuse an account that appeared after this client was encoded offline. */
+	async createOrMatchOfflineClient(
+		input: CreateWalkInClientInput,
+		actorId: string | null,
+		/** OFF-2: the sync transaction, so the audit-log lock is not taken twice. */
+		transaction?: Transaction
+	): Promise<string> {
+		const email = input.email?.trim().toLowerCase()
+		const key = input.mobile ? mobileKey(input.mobile) : null
+		const run = <T>(work: (tx: Transaction) => Promise<T>): Promise<T> =>
+			transaction ? work(transaction) : db.transaction(work)
+		const matches = await run(reader =>
+			reader
+				.select({ id: users.id })
+				.from(users)
+				.where(
+					and(
+						eq(users.accountType, "client"),
+						isNull(users.deletedAt),
+						isNull(users.disabledAt),
+						or(
+							...(email ? [emailIs(email)] : []),
+							...(key ? [sql`${storedMobileKey()} = ${key}`] : [])
+						)
+					)
+				)
+				.limit(2)
+		)
+
+		if (matches.length > 1) {
+			throw new ORPCError("CONFLICT", {
+				message:
+					"The client's email and mobile match different accounts. Review the client details.",
+			})
+		}
+		if (matches[0]) return matches[0].id
+
+		const created = await this.createClient(input, actorId, new Date(), transaction)
+		return created.id
 	}
 
 	/**
@@ -396,16 +441,18 @@ export class WalkInService {
 		input: CreateWalkInBookingInput,
 		actorId: string | null,
 		scope: ResolvedScope = NATIONWIDE_SCOPE,
-		now: Date = new Date()
+		now: Date = new Date(),
+		transaction?: Transaction
 	): Promise<Booking> {
 		const staffId = requireActor(actorId)
+		const executor = transaction ?? db
 		const location = await this.staffLocation(staffId)
 		if (!location) {
 			await this.recordDenial(staffId, "client", input.clientId, "no_location")
 			throw slotNotHere()
 		}
 
-		const [client] = await db
+		const [client] = await executor
 			.select({ id: users.id })
 			.from(users)
 			.where(
@@ -420,7 +467,7 @@ export class WalkInService {
 		if (!client) throw new ORPCError("NOT_FOUND", { message: "Client not found" })
 
 		const slotIds = input.items.map(item => item.scheduleSlotId)
-		const slotRows = await db
+		const slotRows = await executor
 			.select({
 				id: scheduleSlots.id,
 				locationId: scheduleSlots.locationId,
@@ -449,10 +496,16 @@ export class WalkInService {
 			}
 		}
 
-		return this.bookingService.create(input, staffId, now, {
-			clientId: client.id,
-			locationId: location.id,
-		})
+		return this.bookingService.create(
+			input,
+			staffId,
+			now,
+			{
+				clientId: client.id,
+				locationId: location.id,
+			},
+			transaction
+		)
 	}
 
 	/**
