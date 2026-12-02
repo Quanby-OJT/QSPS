@@ -9,6 +9,7 @@ import {
 	validatePolicyValue,
 	type AnyPolicyValue,
 	type ChangeRequestType,
+	type MobileMinVersion,
 	type Policy,
 	type PolicyKey,
 	type PolicyValue,
@@ -111,6 +112,34 @@ export class PolicyService implements OnModuleInit, OnModuleDestroy {
 			lockoutThreshold: value("auth.lockout_threshold"),
 			lockoutMinutes: value("auth.lockout_minutes"),
 			staffPasswordMaxAgeDays: value("auth.staff_password_max_age_days"),
+		}
+	}
+
+	/**
+	 * The oldest app build each store may still run, and where to update from
+	 * (MOB-6), read together from one lookup. A blank store link is null, so the
+	 * app shows no button. Served from the cache, which a change clears.
+	 */
+	async mobileMinVersion(): Promise<MobileMinVersion> {
+		const stored = await this.storedValues()
+		const read = (key: PolicyKey) => this.effective(key, stored.get(key)).value
+		const build = (key: PolicyKey): number => {
+			const value = read(key)
+			return typeof value === "number" ? value : 1
+		}
+		const link = (key: PolicyKey): string | null => {
+			const value = read(key)
+			return typeof value === "string" && value !== "" ? value : null
+		}
+		return {
+			android: {
+				minBuild: build("mobile.min_build_android"),
+				storeUrl: link("mobile.android_store_url"),
+			},
+			ios: {
+				minBuild: build("mobile.min_build_ios"),
+				storeUrl: link("mobile.ios_store_url"),
+			},
 		}
 	}
 

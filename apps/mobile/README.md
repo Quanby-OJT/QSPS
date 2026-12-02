@@ -290,3 +290,48 @@ iOS needs an Apple Push Notification service key in the Firebase project and the
 Without the backend settings, the worker logs `[push-dev] serialized (not sent)` instead of sending.
 
 Tests: `flutter test test/features/push`.
+
+## App version check (MOB-6)
+
+When the app opens it asks the server, with no session, for the oldest build
+BOQ still allows (`GET /v1/mobile/min-version`). A build below that number sees
+the **Update required** screen instead of the app, with a button to the store.
+It cannot be dismissed; the only ways out are to update or to tap **Check
+again** once BOQ has allowed the build.
+
+- **Where BOQ sets it:** the policy screen, group **Mobile app**:
+  `mobile.min_build_android`, `mobile.min_build_ios` (the number after the `+` in
+  `version: 1.0.0+N`; 1 allows every build) and the two store links
+  (`mobile.android_store_url`, `mobile.ios_store_url`; blank hides the button).
+- **Never a lock-out:** the check runs beside start-up and never delays it. If
+  the server cannot be reached, answers slowly (5 seconds) or fails, the app
+  opens as usual.
+- **How the app knows its own number:** it has no `package_info_plus`, so a
+  release build is given it with `--dart-define=APP_BUILD_NUMBER=N`, the same
+  value it passes to `--build-number` (the release workflow sets both from one
+  variable). Without the define the app uses the number mirrored in
+  `SentryConstants.buildNumber`.
+- **Try it on an emulator:** set `mobile.min_build_android` to 99 on the policy
+  screen, then open the app. Set it back to 1 and tap **Check again**.
+
+## Store releases (MOB-6)
+
+A tag that starts with `mobile-v` (for example `mobile-v1.2.0`) runs
+`.github/workflows/mobile-release.yml`: a signed Android App Bundle goes to the
+Google Play internal track, and an iOS archive goes to TestFlight. The build
+passes `--build-name`, `--build-number` and `--dart-define=APP_BUILD_NUMBER`
+from the tag and the run number, so the number the stores see and the number the
+update check uses are the same.
+
+- **No key is in the repository.** The Android upload key, the Play service
+  account and the App Store Connect key are secrets of BOQ's `mobile-release`
+  environment. A release build without a key refuses to build
+  (`android/app/build.gradle.kts`), and CI fails a pull request that commits a
+  key (`scripts/check-no-signing-keys.sh`).
+- **The setup, the list of secrets and a signing test with a throwaway key:**
+  [`docs/MOBILE-RELEASE.md`](../../docs/MOBILE-RELEASE.md).
+- **Listing text, privacy answers and the pre-submission checklist:**
+  [`docs/mobile-store/`](../../docs/mobile-store/).
+- **Not done here:** BOQ's store accounts do not exist yet, so the uploads and
+  the iOS build have not been run. iOS push notifications still need the Xcode
+  capability (see "Push notifications (MOB-5)" and the checklist).

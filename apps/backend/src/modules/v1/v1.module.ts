@@ -19,6 +19,7 @@ import { ReportsModule } from "./reports/reports.module"
 import { SchedulesModule } from "./schedules/schedules.module"
 import { ServicesModule } from "./services/services.module"
 import { SupportModule } from "./support/support.module"
+import { MobileModule } from "./mobile/mobile.module"
 import { VipModule } from "./vip/vip.module"
 import { WalkInModule } from "./walk-in/walk-in.module"
 
@@ -40,6 +41,7 @@ import { WalkInModule } from "./walk-in/walk-in.module"
 		PaymentsModule,
 		PoliciesModule,
 		SupportModule,
+		MobileModule,
 		ProcessingModule,
 		RbacAdminModule,
 		ReportsModule,

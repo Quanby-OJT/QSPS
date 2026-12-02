@@ -6,6 +6,8 @@ import 'package:mobile/core/constants/sentry_constants.dart';
 import 'package:mobile/core/widgets/startup_screen.dart';
 import 'package:mobile/features/announcements/presentation/providers/announcement_flow_provider.dart';
 import 'package:mobile/features/announcements/presentation/screens/announcement_screen.dart';
+import 'package:mobile/features/app_version/presentation/providers/version_gate_provider.dart';
+import 'package:mobile/features/app_version/presentation/screens/update_required_screen.dart';
 import 'package:mobile/features/auth/presentation/providers/app_lock_provider.dart';
 import 'package:mobile/features/auth/presentation/providers/auth_provider.dart';
 import 'package:mobile/features/auth/presentation/screens/check_email_screen.dart';
@@ -50,6 +52,7 @@ class AppRoutes {
   static const completeProfile = '/complete-profile';
   static const privacyConsent = '/privacy-consent';
   static const announcement = '/announcement';
+  static const updateRequired = '/update-required';
   static const unlock = '/unlock';
   static const help = '/help';
   static const book = '/book';
@@ -109,6 +112,7 @@ String? appRedirect({
   ProfileGate profileGate = ProfileGate.open,
   AnnouncementPhase announcementPhase = AnnouncementPhase.idle,
   AppLockPhase appLock = AppLockPhase.unlocked,
+  VersionPhase versionPhase = VersionPhase.idle,
 }) {
   final isOnOnboarding = location == AppRoutes.onboarding;
   final isOnStartup = location == AppRoutes.startup;
@@ -122,6 +126,16 @@ String? appRedirect({
   final isOnProfileGateRoute =
       location == AppRoutes.completeProfile ||
       location == AppRoutes.privacyConsent;
+
+  // 0. This build is older than the oldest one BOQ allows (MOB-6): nothing
+  // else opens until the app is updated. A check that is still running, or
+  // that could not be answered, holds nobody back.
+  if (versionPhase == VersionPhase.outdated) {
+    return location == AppRoutes.updateRequired
+        ? null
+        : AppRoutes.updateRequired;
+  }
+  if (location == AppRoutes.updateRequired) return AppRoutes.startup;
 
   // 1. Not done with onboarding → force onboarding. It needs no session.
   if (!onboardingDone) {
@@ -274,6 +288,13 @@ GoRouter appRouter(Ref ref) {
   ref.listen(announcementFlowProvider, (_, _) {
     refreshNotifier.value++;
   });
+  ref.listen(versionGateProvider, (_, _) {
+    refreshNotifier.value++;
+  });
+
+  // MOB-6: ask whether this build is still allowed. Started in a microtask
+  // because a provider may not change another provider while it is built.
+  Future.microtask(() => ref.read(versionGateProvider.notifier).begin());
 
   final router = GoRouter(
     initialLocation: AppRoutes.home,
@@ -297,6 +318,7 @@ GoRouter appRouter(Ref ref) {
         authenticated: !authState.isLoading && authState.value != null,
         profileGate: profileGateFor(ref.read(clientProfileProvider)),
         announcementPhase: ref.read(announcementFlowProvider).phase,
+        versionPhase: ref.read(versionGateProvider).phase,
         appLock: restoredLaunch
             ? ref.read(appLockProvider)
             : AppLockPhase.unlocked,
@@ -391,6 +413,10 @@ GoRouter appRouter(Ref ref) {
       GoRoute(
         path: AppRoutes.announcement,
         builder: (context, state) => const AnnouncementScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.updateRequired,
+        builder: (context, state) => const UpdateRequiredScreen(),
       ),
       GoRoute(
         path: AppRoutes.completeProfile,

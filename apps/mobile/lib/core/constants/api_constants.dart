@@ -92,6 +92,9 @@ class ApiConstants {
   static String get mePrivacyNotice => '$versionedUrl/me/privacy-notice';
   static String get activeAnnouncement => '$versionedUrl/announcements/active';
 
+  // App version check (MOB-6)
+  static String get minVersion => '$versionedUrl/mobile/min-version';
+
   // Push notifications (MOB-5)
   static String get deviceTokens => '$versionedUrl/me/device-tokens';
   static String get removeDeviceToken =>

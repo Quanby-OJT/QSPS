@@ -179,3 +179,40 @@ describe("UpdatePolicyRequestSchema", () => {
 		expect(UpdatePolicyRequestSchema.safeParse({ key: "nope", value: 1 }).success).toBe(false)
 	})
 })
+
+describe("mobile app version policies (MOB-6)", () => {
+	const KEYS = [
+		"mobile.min_build_android",
+		"mobile.min_build_ios",
+		"mobile.android_store_url",
+		"mobile.ios_store_url",
+	] as const
+
+	it("registers the four keys in the mobile area", () => {
+		expect(POLICY_AREAS).toContain("mobile")
+		expect(POLICY_KEYS).toEqual(expect.arrayContaining([...KEYS]))
+		for (const key of KEYS) expect(getPolicyDefinition(key)?.area).toBe("mobile")
+	})
+
+	it("allows every build and shows no link until BOQ sets them", () => {
+		expect(getPolicyDefinition("mobile.min_build_android")?.defaultValue).toBe(1)
+		expect(getPolicyDefinition("mobile.min_build_ios")?.defaultValue).toBe(1)
+		expect(getPolicyDefinition("mobile.android_store_url")?.defaultValue).toBe("")
+		expect(getPolicyDefinition("mobile.ios_store_url")?.defaultValue).toBe("")
+	})
+
+	it("accepts a whole build number from 1 and refuses anything else", () => {
+		expect(validatePolicyValue("mobile.min_build_android", 5).ok).toBe(true)
+		expect(validatePolicyValue("mobile.min_build_android", 0).ok).toBe(false)
+		expect(validatePolicyValue("mobile.min_build_ios", 2.5).ok).toBe(false)
+		expect(validatePolicyValue("mobile.min_build_ios", "5").ok).toBe(false)
+	})
+
+	it("accepts an https store link or blank, and refuses plain http", () => {
+		const play = "https://play.google.com/store/apps/details?id=ph.gov.boq.qsps"
+		expect(validatePolicyValue("mobile.android_store_url", play).ok).toBe(true)
+		expect(validatePolicyValue("mobile.ios_store_url", "").ok).toBe(true)
+		expect(validatePolicyValue("mobile.ios_store_url", "http://apps.apple.com/app/id1").ok).toBe(false)
+		expect(validatePolicyValue("mobile.ios_store_url", "not a link").ok).toBe(false)
+	})
+})

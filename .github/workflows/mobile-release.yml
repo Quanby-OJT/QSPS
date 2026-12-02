@@ -1,0 +1,377 @@
+name: Mobile release
+
+# MOB-6: a tagged release builds the signed Android App Bundle and the iOS
+# archive, and uploads them to the Google Play internal track and TestFlight.
+#
+#   git tag mobile-v1.2.0 && git push origin mobile-v1.2.0
+#
+# The signing keys and store credentials are BOQ's. They live in the
+# `mobile-release` environment's secrets, never in the repository (see
+# docs/MOBILE-RELEASE.md for the list and how to set them up). Until BOQ has
+# created its store accounts, run this by hand ("Run workflow") with upload
+# switched off: it then only builds.
+#
+# `mobile-v*` tags are separate from the date tags `release-changelog.yml`
+# creates (`v2026.07.05`), which that workflow finds with `v[0-9]*`.
+
+on:
+  push:
+    tags: ["mobile-v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "App version, e.g. 1.2.0. A tag run takes it from the tag."
+        required: true
+        type: string
+      upload:
+        description: "Upload to Google Play (internal track) and TestFlight. Off only builds."
+        type: boolean
+        default: false
+
+# Least privilege: the jobs only read the repository.
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      name: ${{ steps.v.outputs.name }}
+      number: ${{ steps.v.outputs.number }}
+      upload: ${{ steps.v.outputs.upload }}
+    steps:
+      - name: Work out the version and build number
+        id: v
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_UPLOAD: ${{ inputs.upload }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = "push" ]; then
+            VERSION="${REF_NAME#mobile-v}"
+            UPLOAD=true
+          else
+            VERSION="$INPUT_VERSION"
+            UPLOAD="$INPUT_UPLOAD"
+          fi
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::The version must look like 1.2.0, got '$VERSION'."
+            exit 1
+          fi
+          # Both stores need the build number to go up with every upload. The
+          # run number of this workflow always does, and the same number goes
+          # to the update check (docs/MOBILE-RELEASE.md).
+          {
+            echo "name=$VERSION"
+            echo "number=$RUN_NUMBER"
+            echo "upload=$UPLOAD"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "### Mobile release $VERSION (build $RUN_NUMBER)"
+            echo "Upload to the stores: $UPLOAD"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  android:
+    name: Android bundle
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: mobile-release
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: apps/mobile
+    env:
+      BUILD_NAME: ${{ needs.version.outputs.name }}
+      BUILD_NUMBER: ${{ needs.version.outputs.number }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Check the release settings are in place
+        env:
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          UPLOAD: ${{ needs.version.outputs.upload }}
+        run: |
+          set -euo pipefail
+          missing=""
+          [ -n "$API_BASE_URL" ] || missing="$missing API_BASE_URL(variable)"
+          [ -n "$ANDROID_KEYSTORE_BASE64" ] || missing="$missing ANDROID_KEYSTORE_BASE64"
+          [ -n "$ANDROID_KEYSTORE_PASSWORD" ] || missing="$missing ANDROID_KEYSTORE_PASSWORD"
+          [ -n "$ANDROID_KEY_ALIAS" ] || missing="$missing ANDROID_KEY_ALIAS"
+          [ -n "$ANDROID_KEY_PASSWORD" ] || missing="$missing ANDROID_KEY_PASSWORD"
+          if [ "$UPLOAD" = "true" ] && [ -z "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
+            missing="$missing PLAY_SERVICE_ACCOUNT_JSON"
+          fi
+          if [ -n "$missing" ]; then
+            echo "::error::The mobile-release environment is missing:$missing. BOQ sets these (docs/MOBILE-RELEASE.md)."
+            exit 1
+          fi
+          case "$API_BASE_URL" in
+            https://*) ;;
+            *) echo "::error::API_BASE_URL must start with https://"; exit 1 ;;
+          esac
+
+      - name: Setup Flutter
+        # Commit the `subosito/flutter-action` v2.23.0 tag resolves to.
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: 3.47.1
+          channel: stable
+          cache: true
+
+      - name: Install packages
+        run: flutter pub get
+
+      - name: Write the build settings
+        env:
+          DEFINES_JSON: ${{ secrets.MOBILE_DART_DEFINES_JSON }}
+        run: |
+          set -euo pipefail
+          umask 077
+          # Extra --dart-define values (Sentry, PostHog, Firebase) as one JSON
+          # object, when BOQ has them. Empty means none.
+          if [ -n "${DEFINES_JSON:-}" ]; then
+            printf '%s' "$DEFINES_JSON" > "$RUNNER_TEMP/defines.json"
+          else
+            printf '{}' > "$RUNNER_TEMP/defines.json"
+          fi
+
+      - name: Put the upload key on the runner
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+
+      - name: Build the signed App Bundle
+        env:
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          flutter build appbundle --release \
+            --build-name="$BUILD_NAME" \
+            --build-number="$BUILD_NUMBER" \
+            --dart-define-from-file="$RUNNER_TEMP/defines.json" \
+            --dart-define=API_BASE_URL="$API_BASE_URL" \
+            --dart-define=API_VERSION=v1 \
+            --dart-define=APP_BUILD_NUMBER="$BUILD_NUMBER"
+
+      - name: Check the bundle is signed with the release key
+        run: |
+          set -euo pipefail
+          AAB=build/app/outputs/bundle/release/app-release.aab
+          test -f "$AAB"
+          jarsigner -verify "$AAB" | tee "$RUNNER_TEMP/verify.txt"
+          grep -q "jar verified" "$RUNNER_TEMP/verify.txt"
+          CERT=$(keytool -printcert -jarfile "$AAB")
+          if echo "$CERT" | grep -qi "Android Debug"; then
+            echo "::error::The bundle is signed with the debug key."
+            exit 1
+          fi
+          {
+            echo "#### Android bundle signing certificate"
+            echo '```'
+            echo "$CERT" | grep -E "Owner:|SHA256:|Valid from:"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the bundle
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: android-bundle-${{ needs.version.outputs.name }}-${{ needs.version.outputs.number }}
+          path: apps/mobile/build/app/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload to Google Play (internal track)
+        if: needs.version.outputs.upload == 'true'
+        # Commit the `r0adkll/upload-google-play` v1.1.5 tag resolves to.
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: ph.gov.boq.qsps
+          releaseFiles: apps/mobile/build/app/outputs/bundle/release/app-release.aab
+          track: internal
+          # A brand-new Play app only accepts "draft" until its first release
+          # is made in the Play Console; BOQ can set PLAY_RELEASE_STATUS=draft.
+          status: ${{ vars.PLAY_RELEASE_STATUS || 'completed' }}
+
+      - name: Remove the key from the runner
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks" "$RUNNER_TEMP/defines.json"
+
+  ios:
+    name: iOS archive
+    needs: version
+    runs-on: macos-15
+    timeout-minutes: 60
+    environment: mobile-release
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: apps/mobile
+    env:
+      BUILD_NAME: ${{ needs.version.outputs.name }}
+      BUILD_NUMBER: ${{ needs.version.outputs.number }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Check the release settings are in place
+        env:
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
+          APP_STORE_CONNECT_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_KEY_BASE64 }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          missing=""
+          [ -n "$API_BASE_URL" ] || missing="$missing API_BASE_URL(variable)"
+          [ -n "$APP_STORE_CONNECT_KEY_BASE64" ] || missing="$missing APP_STORE_CONNECT_KEY_BASE64"
+          [ -n "$APP_STORE_CONNECT_KEY_ID" ] || missing="$missing APP_STORE_CONNECT_KEY_ID"
+          [ -n "$APP_STORE_CONNECT_ISSUER_ID" ] || missing="$missing APP_STORE_CONNECT_ISSUER_ID"
+          [ -n "$APPLE_TEAM_ID" ] || missing="$missing APPLE_TEAM_ID"
+          if [ -n "$missing" ]; then
+            echo "::error::The mobile-release environment is missing:$missing. BOQ sets these (docs/MOBILE-RELEASE.md)."
+            exit 1
+          fi
+          case "$API_BASE_URL" in
+            https://*) ;;
+            *) echo "::error::API_BASE_URL must start with https://"; exit 1 ;;
+          esac
+
+      - name: Setup Flutter
+        # Commit the `subosito/flutter-action` v2.23.0 tag resolves to.
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: 3.47.1
+          channel: stable
+          cache: true
+
+      - name: Install packages
+        run: flutter pub get
+
+      - name: Write the build settings
+        env:
+          DEFINES_JSON: ${{ secrets.MOBILE_DART_DEFINES_JSON }}
+        run: |
+          set -euo pipefail
+          umask 077
+          if [ -n "${DEFINES_JSON:-}" ]; then
+            printf '%s' "$DEFINES_JSON" > "$RUNNER_TEMP/defines.json"
+          else
+            printf '{}' > "$RUNNER_TEMP/defines.json"
+          fi
+
+      - name: Prepare the iOS build
+        env:
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
+        run: |
+          set -euo pipefail
+          flutter build ios --release --no-codesign \
+            --build-name="$BUILD_NAME" \
+            --build-number="$BUILD_NUMBER" \
+            --dart-define-from-file="$RUNNER_TEMP/defines.json" \
+            --dart-define=API_BASE_URL="$API_BASE_URL" \
+            --dart-define=API_VERSION=v1 \
+            --dart-define=APP_BUILD_NUMBER="$BUILD_NUMBER"
+
+      - name: Put the App Store Connect key on the runner
+        env:
+          APP_STORE_CONNECT_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_KEY_BASE64 }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s' "$APP_STORE_CONNECT_KEY_BASE64" | base64 -d > "$RUNNER_TEMP/AuthKey_${APP_STORE_CONNECT_KEY_ID}.p8"
+          echo "ASC_KEY_PATH=$RUNNER_TEMP/AuthKey_${APP_STORE_CONNECT_KEY_ID}.p8" >> "$GITHUB_ENV"
+
+      - name: Archive the app (signed by Apple's cloud signing)
+        working-directory: apps/mobile/ios
+        env:
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -workspace Runner.xcworkspace \
+            -scheme Runner \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$GITHUB_WORKSPACE/apps/mobile/build/Runner.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$APP_STORE_CONNECT_KEY_ID" \
+            -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            archive
+
+      - name: Export the archive, and send it to TestFlight
+        env:
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          UPLOAD: ${{ needs.version.outputs.upload }}
+        run: |
+          set -euo pipefail
+          # "upload" sends the build to App Store Connect (TestFlight) as it is
+          # exported; "export" only writes the .ipa, for a build-only run.
+          if [ "$UPLOAD" = "true" ]; then DESTINATION=upload; else DESTINATION=export; fi
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>$DESTINATION</string>
+            <key>teamID</key><string>$APPLE_TEAM_ID</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+          </dict>
+          </plist>
+          PLIST
+          xcodebuild -exportArchive \
+            -archivePath build/Runner.xcarchive \
+            -exportPath build/ipa \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$APP_STORE_CONNECT_KEY_ID" \
+            -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID"
+          echo "iOS: destination $DESTINATION" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the archive
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ios-archive-${{ needs.version.outputs.name }}-${{ needs.version.outputs.number }}
+          path: apps/mobile/build/Runner.xcarchive
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Remove the key from the runner
+        if: always()
+        run: rm -f "$RUNNER_TEMP"/AuthKey_*.p8 "$RUNNER_TEMP/defines.json"

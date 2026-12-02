@@ -1,4 +1,5 @@
 import java.util.Properties
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("com.android.application")
@@ -16,10 +17,6 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
-    }
-
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_11.toString()
     }
 
     defaultConfig {
@@ -87,23 +84,37 @@ android {
     }
 }
 
+// Kotlin 2.2 removed the old `kotlinOptions` block; this is its replacement.
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_11)
+    }
+}
+
 // Fail the build rather than ship a release nobody can update.
 // Without this, an absent keystore produces an unsigned or debug-signed APK
 // that installs fine locally and is rejected — or worse, silently accepted —
 // downstream.
-tasks.whenTaskAdded {
-    if (name.contains("assembleRelease") || name.contains("bundleRelease")) {
-        doFirst {
-            val cfg = android.signingConfigs.getByName("release")
-            if (cfg.storeFile == null) {
-                throw GradleException(
-                    "Release signing is not configured. Provide android/key.properties " +
-                        "(storeFile, storePassword, keyAlias, keyPassword) or the " +
-                        "ANDROID_KEYSTORE_PATH / ANDROID_KEYSTORE_PASSWORD / " +
-                        "ANDROID_KEY_ALIAS / ANDROID_KEY_PASSWORD environment variables. " +
-                        "Never commit the keystore or its passwords."
-                )
-            }
+//
+// This runs once the list of tasks is known, before any of them starts. A check
+// inside the bundle task itself ran too late: Android's own signing task runs
+// before it and crashed with a NullPointerException when no key was set.
+gradle.taskGraph.whenReady {
+    val releaseRequested =
+        allTasks.any {
+            it.project == project &&
+                (it.name.contains("assembleRelease") || it.name.contains("bundleRelease"))
+        }
+    if (releaseRequested) {
+        val cfg = android.signingConfigs.getByName("release")
+        if (cfg.storeFile == null) {
+            throw GradleException(
+                "Release signing is not configured. Provide android/key.properties " +
+                    "(storeFile, storePassword, keyAlias, keyPassword) or the " +
+                    "ANDROID_KEYSTORE_PATH / ANDROID_KEYSTORE_PASSWORD / " +
+                    "ANDROID_KEY_ALIAS / ANDROID_KEY_PASSWORD environment variables. " +
+                    "Never commit the keystore or its passwords."
+            )
         }
     }
 }
