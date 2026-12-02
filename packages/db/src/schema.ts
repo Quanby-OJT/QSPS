@@ -862,11 +862,21 @@ export const payments = createTable(
 			.references(() => bookings.id, { onDelete: "restrict" }),
 		reviewedBy: t.text("reviewed_by").references(() => users.id, { onDelete: "restrict" }),
 		reviewedAt: t.timestamp("reviewed_at"),
+		/**
+		 * PAY-10: the collecting officer's closed day this onsite Payment was
+		 * reported in. Set once, when the day is closed; a Payment that has one
+		 * is locked into that report and cannot be closed again.
+		 */
+		collectionReportId: t
+			.integer("collection_report_id")
+			.references(() => collectionReports.id, { onDelete: "restrict" }),
 		createdAt: t.timestamp("created_at").notNull().defaultNow(),
 		updatedAt: t.timestamp("updated_at").notNull().defaultNow(),
 	}),
 	t => [
 		index("payments_booking_idx").on(t.bookingId),
+		// PAY-10: closing a day reads one officer's onsite collections.
+		index("payments_collected_by_idx").on(t.collectedBy, t.collectionReportId),
 		// PAY-6: the re-query job reads pending payments oldest-checked first.
 		index("payments_status_updated_idx").on(t.status, t.updatedAt),
 		// A provider reference identifies one payment. Nulls (not yet sent to
@@ -876,6 +886,79 @@ export const payments = createTable(
 		// the second success is real money and must still be recorded. It is
 		// kept with needs_review = true instead (PaymentService.confirm).
 	]
+)
+
+/**
+ * A collecting officer's closed day (PAY-10, TOR VIII.1-3, PRD A5): their
+ * onsite Payments at one Location on one Manila date, with the totals by
+ * tender frozen at closing. `closed → verified` (DOMAIN-MODEL.md: a day not
+ * closed yet is "open" and has no row). Written only by
+ * `CollectionReportService`.
+ */
+export const collectionReports = createTable(
+	"collection_reports",
+	t => ({
+		id: t.serial("id").primaryKey(),
+		collectorId: t
+			.text("collector_id")
+			.notNull()
+			.references(() => users.id, { onDelete: "restrict" }),
+		locationId: t
+			.integer("location_id")
+			.notNull()
+			.references(() => locations.id, { onDelete: "restrict" }),
+		/** The Manila calendar date of the collections (YYYY-MM-DD). */
+		businessDate: t.date("business_date").notNull(),
+		status: t.text("status").$type<"closed" | "verified">().notNull().default("closed"),
+		receiptCount: t.integer("receipt_count").notNull(),
+		cashCentavos: t.integer("cash_centavos").notNull(),
+		cardCentavos: t.integer("card_centavos").notNull(),
+		checkCentavos: t.integer("check_centavos").notNull(),
+		totalCentavos: t.integer("total_centavos").notNull(),
+		closedAt: t.timestamp("closed_at").notNull(),
+		verifiedBy: t.text("verified_by").references(() => users.id, { onDelete: "restrict" }),
+		verifiedAt: t.timestamp("verified_at"),
+		createdAt: t.timestamp("created_at").notNull().defaultNow(),
+		updatedAt: t.timestamp("updated_at").notNull().defaultNow(),
+	}),
+	t => [
+		// One closed day per officer, Location and date.
+		uniqueIndex("collection_reports_collector_location_date_uq").on(
+			t.collectorId,
+			t.locationId,
+			t.businessDate
+		),
+		index("collection_reports_location_date_idx").on(t.locationId, t.businessDate),
+	]
+)
+
+/**
+ * A bank deposit recorded against a closed day (PAY-10), with the photo of
+ * the deposit slip kept in private `FileStorage`. Insert-only.
+ */
+export const deposits = createTable(
+	"deposits",
+	t => ({
+		id: t.serial("id").primaryKey(),
+		collectionReportId: t
+			.integer("collection_report_id")
+			.notNull()
+			.references(() => collectionReports.id, { onDelete: "restrict" }),
+		bank: t.text("bank").notNull(),
+		/** The date on the deposit slip (YYYY-MM-DD). */
+		depositedOn: t.date("deposited_on").notNull(),
+		/** The bank's reference or validation number on the slip. */
+		reference: t.text("reference").notNull(),
+		amountCentavos: t.integer("amount_centavos").notNull(),
+		/** `deposit-slips/<userId>/<uuid>.<ext>` in `FileStorage`. */
+		slipKey: t.text("slip_key").notNull(),
+		recordedBy: t
+			.text("recorded_by")
+			.notNull()
+			.references(() => users.id, { onDelete: "restrict" }),
+		createdAt: t.timestamp("created_at").notNull().defaultNow(),
+	}),
+	t => [index("deposits_collection_report_idx").on(t.collectionReportId)]
 )
 
 /**
@@ -1598,6 +1681,8 @@ export const relations = defineRelations(
 		bookingItems,
 		paymentChannels,
 		kioskDevices,
+		collectionReports,
+		deposits,
 		payments,
 		paymentEvents,
 		refundRequests,
@@ -1846,6 +1931,8 @@ export const schema = Object.assign(
 		bookingItems,
 		paymentChannels,
 		kioskDevices,
+		collectionReports,
+		deposits,
 		payments,
 		paymentEvents,
 		refundRequests,
