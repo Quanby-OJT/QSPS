@@ -1,21 +1,41 @@
 import { Injectable } from "@nestjs/common"
 import { ORPCError } from "@orpc/server"
-import { and, asc, desc, eq, ilike, inArray, sql, type SQL } from "drizzle-orm"
+import {
+	and,
+	asc,
+	desc,
+	eq,
+	gte,
+	ilike,
+	inArray,
+	isNotNull,
+	isNull,
+	lt,
+	sql,
+	type SQL,
+} from "drizzle-orm"
 
 import type {
 	CashierBooking,
+	CashierOfflineQueue,
+	CashierOfflineQueueEntry,
 	CashierSearchResult,
+	CashierSession,
+	CashierSessionState,
+	CashierSessionSummary,
 	CollectOnsiteInput,
 	CollectOnsiteResult,
 } from "@repo/contracts"
 import {
 	bookingItems,
 	bookings,
+	cashierSessions,
 	locations,
 	payments,
 	receipts,
 	scheduleSlots,
 	services,
+	syncOperations,
 	users,
 } from "@repo/db/schema"
 
@@ -24,6 +44,7 @@ import { db } from "@/common/database/database.client"
 import { denyOutsideScope } from "@/common/scope/scope-denial"
 import { NATIONWIDE_SCOPE, type ResolvedScope } from "@/common/scope/scope-match"
 import { displayEmail } from "@/common/users/placeholder-email"
+import { manilaDateOf, manilaDateTimeToUtc } from "@/modules/v1/schedules/manila-time"
 
 import { visibleToCashier } from "./cashier-scope"
 import { PaymentService } from "./payments.service"
@@ -37,6 +58,12 @@ const REFERENCE_NUMBER_PATTERN = /^QSPS-\d{6}-[A-Z0-9]{6}$/
 
 /** How many bookings one search returns. */
 const SEARCH_LIMIT = 20
+
+function nextCalendarDate(date: string): string {
+	const next = new Date(`${date}T00:00:00.000Z`)
+	next.setUTCDate(next.getUTCDate() + 1)
+	return next.toISOString().slice(0, 10)
+}
 
 /** `%` and `_` typed by the cashier match themselves, not "anything". */
 function likePattern(text: string): string {
@@ -146,6 +173,196 @@ export class CashierService {
 		const cashierId = requireActor(actorId)
 		const { booking, items } = await this.requireInScope(bookingId, cashierId, scope)
 		return this.toCashierBooking(booking, items)
+	}
+
+	/** Today's minimal, non-personal queue is the only cashier data persisted offline. */
+	async todayQueue(
+		actorId: string | null,
+		scope: ResolvedScope = NATIONWIDE_SCOPE,
+		now: Date = new Date()
+	): Promise<CashierOfflineQueue> {
+		requireActor(actorId)
+		const businessDate = manilaDateOf(now)
+		const start = manilaDateTimeToUtc(businessDate, "00:00")
+		const end = manilaDateTimeToUtc(nextCalendarDate(businessDate), "00:00")
+		const candidates = await db
+			.select({ id: bookings.id })
+			.from(bookings)
+			.innerJoin(bookingItems, eq(bookingItems.bookingId, bookings.id))
+			.innerJoin(scheduleSlots, eq(scheduleSlots.id, bookingItems.scheduleSlotId))
+			.where(
+				and(
+					eq(bookings.status, "pending_payment"),
+					gte(scheduleSlots.startsAt, start),
+					lt(scheduleSlots.startsAt, end)
+				)
+			)
+		const bookingIds = [...new Set(candidates.map(row => row.id))]
+		if (bookingIds.length === 0) return { businessDate, bookings: [] }
+
+		const bookingRows = await this.bookingRows(inArray(bookings.id, bookingIds), bookingIds.length)
+		const items = await this.itemRows(bookingIds)
+		const visible = bookingRows.filter(booking =>
+			this.visible(
+				items.filter(item => item.bookingId === booking.id),
+				scope
+			)
+		)
+
+		return {
+			businessDate,
+			bookings: visible.map(
+				booking =>
+					({
+						bookingId: booking.id,
+						referenceNumber: booking.referenceNumber,
+						status: booking.status,
+						items: items
+							.filter(item => item.bookingId === booking.id)
+							.map(item => ({
+								serviceName: item.serviceName,
+								locationName: item.locationName,
+								startsAt: item.startsAt,
+								endsAt: item.endsAt,
+								feeCentavos: item.feeCentavos,
+							})),
+						totalCentavos: booking.totalCentavos,
+					}) satisfies CashierOfflineQueueEntry
+			),
+		}
+	}
+
+	async currentSession(actorId: string | null): Promise<CashierSessionState> {
+		const cashierId = requireActor(actorId)
+		const [session] = await db
+			.select()
+			.from(cashierSessions)
+			.where(and(eq(cashierSessions.cashierId, cashierId), isNull(cashierSessions.closedAt)))
+			.limit(1)
+		if (session) return { session, latestSession: session }
+		const [latestSession] = await db
+			.select()
+			.from(cashierSessions)
+			.where(and(eq(cashierSessions.cashierId, cashierId), isNotNull(cashierSessions.closedAt)))
+			.orderBy(desc(cashierSessions.closedAt))
+			.limit(1)
+		return { session: null, latestSession: latestSession ?? null }
+	}
+
+	async openSession(actorId: string | null, now: Date = new Date()): Promise<CashierSession> {
+		const cashierId = requireActor(actorId)
+		return db.transaction(async tx => {
+			await tx.execute(
+				sql`select pg_advisory_xact_lock(hashtext(${`cashier-session:${cashierId}`}))`
+			)
+			const [active] = await tx
+				.select({ id: cashierSessions.id })
+				.from(cashierSessions)
+				.where(and(eq(cashierSessions.cashierId, cashierId), isNull(cashierSessions.closedAt)))
+				.limit(1)
+			if (active) {
+				throw new ORPCError("CONFLICT", { message: "A cashier session is already open" })
+			}
+
+			const [session] = await tx
+				.insert(cashierSessions)
+				.values({ cashierId, openedAt: now })
+				.returning()
+			if (!session) throw new Error("Cashier session could not be opened")
+			await this.auditService.record(
+				{
+					domain: "payments",
+					action: "cashier.session.open",
+					actorId: cashierId,
+					targetType: "cashier_session",
+					targetId: String(session.id),
+					oldValue: null,
+					newValue: { status: "open", changedFields: ["openedAt"] },
+				},
+				tx
+			)
+			return session
+		})
+	}
+
+	async closeSession(
+		sessionId: number,
+		actorId: string | null,
+		now: Date = new Date()
+	): Promise<CashierSession> {
+		const cashierId = requireActor(actorId)
+		return db.transaction(async tx => {
+			const [session] = await tx
+				.select()
+				.from(cashierSessions)
+				.where(
+					and(
+						eq(cashierSessions.id, sessionId),
+						eq(cashierSessions.cashierId, cashierId),
+						isNull(cashierSessions.closedAt)
+					)
+				)
+				.for("update")
+				.limit(1)
+			if (!session) throw new ORPCError("NOT_FOUND", { message: "Open cashier session not found" })
+
+			const [closed] = await tx
+				.update(cashierSessions)
+				.set({ closedAt: now })
+				.where(eq(cashierSessions.id, sessionId))
+				.returning()
+			if (!closed) throw new Error("Cashier session could not be closed")
+			await this.auditService.record(
+				{
+					domain: "payments",
+					action: "cashier.session.close",
+					actorId: cashierId,
+					targetType: "cashier_session",
+					targetId: String(session.id),
+					oldValue: { closedAt: null },
+					newValue: { closedAt: now, changedFields: ["closedAt"] },
+				},
+				tx
+			)
+			return closed
+		})
+	}
+
+	async sessionSummary(sessionId: number, actorId: string | null): Promise<CashierSessionSummary> {
+		const cashierId = requireActor(actorId)
+		const [session] = await db
+			.select({ id: cashierSessions.id, cashierId: cashierSessions.cashierId })
+			.from(cashierSessions)
+			.where(eq(cashierSessions.id, sessionId))
+			.limit(1)
+		if (!session || session.cashierId !== cashierId) {
+			throw new ORPCError("NOT_FOUND", { message: "Cashier session not found" })
+		}
+
+		const operations = await db
+			.select({
+				kind: syncOperations.kind,
+				status: syncOperations.status,
+				payload: syncOperations.payload,
+			})
+			.from(syncOperations)
+			.where(eq(syncOperations.cashierSessionId, sessionId))
+
+		let provisionalTotalCentavos = 0
+		let confirmedCount = 0
+		let pendingCount = 0
+		let conflictCount = 0
+		for (const operation of operations) {
+			if (operation.kind !== "onsite-payment") continue
+			const amount = operation.payload.amountDueCentavos
+			if (typeof amount === "number" && Number.isSafeInteger(amount) && amount >= 0) {
+				provisionalTotalCentavos += amount
+			}
+			if (operation.status === "applied") confirmedCount++
+			else if (operation.status === "received" || operation.status === "held") pendingCount++
+			else if (operation.status === "conflict" || operation.status === "discarded") conflictCount++
+		}
+		return { sessionId, provisionalTotalCentavos, confirmedCount, pendingCount, conflictCount }
 	}
 
 	/** Record the payment (PaymentService.collectOnsite), inside Scope. */

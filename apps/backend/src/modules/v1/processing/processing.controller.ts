@@ -27,7 +27,7 @@ function actorId(session?: UserSession): string | null {
 }
 
 function syncTargetId(operation: {
-	kind: "walk-in" | "assessment"
+	kind: "walk-in" | "assessment" | "onsite-payment"
 	payload: Record<string, unknown>
 }): number | null {
 	const booking = operation.payload.booking
@@ -36,9 +36,25 @@ function syncTargetId(operation: {
 			? booking && typeof booking === "object" && "scheduleSlotId" in booking
 				? booking.scheduleSlotId
 				: null
-			: operation.payload.bookingItemId
+			: operation.kind === "onsite-payment"
+				? operation.payload.bookingId
+				: operation.payload.bookingItemId
 	const targetId = Number(raw)
 	return Number.isInteger(targetId) && targetId > 0 ? targetId : null
+}
+
+function syncPaymentId(operation: { kind: string; result: unknown }): number | null {
+	if (
+		operation.kind !== "onsite-payment" ||
+		!operation.result ||
+		typeof operation.result !== "object"
+	) {
+		return null
+	}
+	const paymentId = "paymentId" in operation.result ? operation.result.paymentId : null
+	return typeof paymentId === "number" && Number.isInteger(paymentId) && paymentId > 0
+		? paymentId
+		: null
 }
 
 /**
@@ -197,6 +213,7 @@ export class ProcessingController {
 							capturedAt: operation.capturedAt.toISOString(),
 							dependsOn: operation.dependsOn,
 							targetId: syncTargetId(operation),
+							paymentId: syncPaymentId(operation),
 						},
 					]
 				}),

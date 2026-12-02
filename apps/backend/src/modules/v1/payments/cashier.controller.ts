@@ -61,6 +61,48 @@ export class CashierController {
 		)
 	}
 
+	@RequirePermissions("payments.onsite:collect")
+	@Implement(v1.cashier.todayQueue)
+	async todayQueue(@Session() session?: UserSession) {
+		return implement(v1.cashier.todayQueue).handler(async () =>
+			this.cashierService.todayQueue(actorId(session), await this.scopeOf(session))
+		)
+	}
+
+	@RequirePermissions("payments.onsite:collect")
+	@Implement(v1.cashier.currentSession)
+	async currentSession(@Session() session?: UserSession) {
+		return implement(v1.cashier.currentSession).handler(() =>
+			this.cashierService.currentSession(actorId(session))
+		)
+	}
+
+	@RequirePermissions("payments.onsite:collect")
+	@UseInterceptors(IdempotencyInterceptor)
+	@Implement(v1.cashier.openSession)
+	async openSession(@Session() session?: UserSession) {
+		return implement(v1.cashier.openSession).handler(() =>
+			this.cashierService.openSession(actorId(session))
+		)
+	}
+
+	@RequirePermissions("payments.onsite:collect")
+	@UseInterceptors(IdempotencyInterceptor)
+	@Implement(v1.cashier.closeSession)
+	async closeSession(@Session() session?: UserSession) {
+		return implement(v1.cashier.closeSession).handler(({ input }) =>
+			this.cashierService.closeSession(input.sessionId, actorId(session))
+		)
+	}
+
+	@RequirePermissions("payments.onsite:collect")
+	@Implement(v1.cashier.sessionSummary)
+	async sessionSummary(@Session() session?: UserSession) {
+		return implement(v1.cashier.sessionSummary).handler(({ input }) =>
+			this.cashierService.sessionSummary(input.sessionId, actorId(session))
+		)
+	}
+
 	// Normal throttle, not the strict one: several cashier terminals in one office
 	// share an IP. Idempotent: a double click or a retried request with the same
 	// Idempotency-Key replays the first answer instead of creating a second Payment.

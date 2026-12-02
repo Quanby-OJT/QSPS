@@ -276,8 +276,14 @@ export {
 	CashierBookingItemSchema,
 	CashierBookingSchema,
 	CashierSearchResultSchema,
+	CashierOfflineQueueEntrySchema,
+	CashierOfflineQueueSchema,
+	CashierSessionSchema,
+	CashierSessionStateSchema,
+	CashierSessionSummarySchema,
 	CollectOnsiteSchema,
 	CollectOnsiteResultSchema,
+	OfflineOnsitePaymentResultSchema,
 } from "./modules/v1/payments/cashier.schema.js"
 export type {
 	TenderType,
@@ -285,8 +291,14 @@ export type {
 	CashierBookingItem,
 	CashierBooking,
 	CashierSearchResult,
+	CashierOfflineQueueEntry,
+	CashierOfflineQueue,
+	CashierSession,
+	CashierSessionState,
+	CashierSessionSummary,
 	CollectOnsiteInput,
 	CollectOnsiteResult,
+	OfflineOnsitePaymentResult,
 } from "./modules/v1/payments/cashier.schema.js"
 
 // Walk-in contracts + schemas (PRC-2)

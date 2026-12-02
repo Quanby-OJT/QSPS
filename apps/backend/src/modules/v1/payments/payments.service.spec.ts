@@ -79,7 +79,9 @@ function fakeDatabase(options: { selects?: unknown[][]; inserts?: unknown[][] })
 			limit: () => Promise.resolve(rows),
 			for: (mode: string) => {
 				locks.push(mode)
-				return Promise.resolve(rows)
+				return Object.assign(Promise.resolve(rows), {
+					limit: () => Promise.resolve(rows),
+				})
 			},
 		}
 		return chain
@@ -108,7 +110,7 @@ function fakeDatabase(options: { selects?: unknown[][]; inserts?: unknown[][] })
 	mocked.update.mockImplementation(update)
 	mocked.transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(handle))
 
-	return { inserted, updated, locks }
+	return { inserted, updated, locks, tx: handle }
 }
 
 function stubProvider(parsed?: Partial<ParsedNotification>): PaymentProvider {
@@ -820,6 +822,87 @@ describe("PaymentService", () => {
 		})
 	})
 
+	describe("collectOfflineOnsite (OFF-3)", () => {
+		it("uses the operation ID as the payment reference and issues the official receipt in the sync transaction", async () => {
+			const clientOpId = "11111111-1111-4111-8111-111111111111"
+			const paymentInput = {
+				bookingId: 31,
+				tenderType: "cash" as const,
+				amountDueCentavos: 150000,
+				amountReceivedCentavos: 160000,
+			}
+			const database = fakeDatabase({
+				selects: [
+					[],
+					[{ id: 31 }],
+					[
+						{
+							...savedPayment,
+							id: 91,
+							channelCode: "onsite",
+							providerCode: "onsite",
+							providerReference: clientOpId,
+							collectedBy: "cashier-1",
+							tenderType: "cash",
+							status: "pending",
+						},
+					],
+					[{ totalCentavos: 150000 }],
+					[{ clientName: "Sam Rivera", channelName: null }],
+					receiptLines,
+					[
+						{
+							amountCentavos: 150000,
+							needsReview: false,
+							reviewResolution: null,
+							bookingId: 31,
+						},
+					],
+					[{ status: "paid", totalCentavos: 150000 }],
+					[{ receiptNumber: "QSPS-R-261117-000091" }],
+				],
+				inserts: [[{ id: 91 }], [{ id: 8, receiptNumber: "QSPS-R-261117-000091" }]],
+			})
+
+			const result = await makeService().collectOfflineOnsite(
+				paymentInput,
+				"cashier-1",
+				clientOpId,
+				database.tx as never,
+				NOW
+			)
+
+			expect(result).toEqual({
+				paymentId: 91,
+				provisionalNumber: clientOpId,
+				receiptNumber: "QSPS-R-261117-000091",
+				amountCentavos: 150000,
+				changeCentavos: 10000,
+				bookingStatus: "paid",
+				needsReview: false,
+				reviewResolved: false,
+				conflictReason: null,
+			})
+			expect(database.inserted[0]).toEqual({
+				table: payments,
+				values: expect.objectContaining({
+					providerReference: clientOpId,
+					amountCentavos: 150000,
+					collectedBy: "cashier-1",
+				}),
+			})
+			expect(database.inserted[1]).toMatchObject({
+				table: receipts,
+				values: { clientName: "Sam Rivera", channelName: "Onsite cashier - Cash" },
+			})
+			expect(bookingService.markPaid).toHaveBeenCalledWith(database.tx, 31, "cashier-1", NOW)
+			expect(audit.record).toHaveBeenCalledWith(
+				expect.objectContaining({ action: "payment.succeeded" }),
+				database.tx
+			)
+		})
+	})
+
 	describe("duplicate payments (PAY-6)", () => {
 		it("records a second success on a paid booking as a duplicate, with no second receipt", async () => {
 			// [{ id: 88 }] = the booking was already paid by payment 88.
@@ -857,14 +940,19 @@ describe("PaymentService", () => {
 	})
 
 	describe("reconcilePending (PAY-6)", () => {
-		const due = [{ id: 90, providerCode: "fake", providerReference: "fake_90_abc", amountCentavos: 150000 }]
+		const due = [
+			{ id: 90, providerCode: "fake", providerReference: "fake_90_abc", amountCentavos: 150000 },
+		]
 
 		it("confirms a payment the provider says was paid, through confirm", async () => {
 			const database = fakeDatabase({
 				selects: [due, [savedPayment], receiptNames, receiptLines],
 				inserts: [[{ id: 7, receiptNumber: "QSPS-R-261117-000090" }]],
 			})
-			;(provider.queryStatus as jest.Mock).mockResolvedValue({ status: "succeeded", amountCentavos: 150000 })
+			;(provider.queryStatus as jest.Mock).mockResolvedValue({
+				status: "succeeded",
+				amountCentavos: 150000,
+			})
 
 			const result = await makeService().reconcilePending(NOW)
 
@@ -879,12 +967,17 @@ describe("PaymentService", () => {
 
 		it("marks a payment expired when the provider says so", async () => {
 			const database = fakeDatabase({ selects: [due, [{ status: "pending" }]] })
-			;(provider.queryStatus as jest.Mock).mockResolvedValue({ status: "expired", amountCentavos: null })
+			;(provider.queryStatus as jest.Mock).mockResolvedValue({
+				status: "expired",
+				amountCentavos: null,
+			})
 
 			const result = await makeService().reconcilePending(NOW)
 
 			expect(result).toMatchObject({ checked: 1, closed: 1 })
-			expect(database.updated).toEqual([{ table: payments, values: { status: "expired", updatedAt: NOW } }])
+			expect(database.updated).toEqual([
+				{ table: payments, values: { status: "expired", updatedAt: NOW } },
+			])
 			expect(audit.record).toHaveBeenCalledWith(
 				expect.objectContaining({ action: "payment.expired", actorId: null }),
 				expect.anything()
@@ -893,16 +986,24 @@ describe("PaymentService", () => {
 
 		it("marks a payment failed when the provider says so", async () => {
 			const database = fakeDatabase({ selects: [due, [{ status: "pending" }]] })
-			;(provider.queryStatus as jest.Mock).mockResolvedValue({ status: "failed", amountCentavos: null })
+			;(provider.queryStatus as jest.Mock).mockResolvedValue({
+				status: "failed",
+				amountCentavos: null,
+			})
 
 			await makeService().reconcilePending(NOW)
 
-			expect(database.updated).toEqual([{ table: payments, values: { status: "failed", updatedAt: NOW } }])
+			expect(database.updated).toEqual([
+				{ table: payments, values: { status: "failed", updatedAt: NOW } },
+			])
 		})
 
 		it("touches a payment the provider still reports pending, so it is asked again later", async () => {
 			const database = fakeDatabase({ selects: [due] })
-			;(provider.queryStatus as jest.Mock).mockResolvedValue({ status: "pending", amountCentavos: null })
+			;(provider.queryStatus as jest.Mock).mockResolvedValue({
+				status: "pending",
+				amountCentavos: null,
+			})
 
 			const result = await makeService().reconcilePending(NOW)
 
@@ -913,14 +1014,19 @@ describe("PaymentService", () => {
 
 		it("changes nothing for a success with a different amount, and alerts", async () => {
 			const database = fakeDatabase({ selects: [due] })
-			;(provider.queryStatus as jest.Mock).mockResolvedValue({ status: "succeeded", amountCentavos: 100 })
+			;(provider.queryStatus as jest.Mock).mockResolvedValue({
+				status: "succeeded",
+				amountCentavos: 100,
+			})
 
 			const result = await makeService().reconcilePending(NOW)
 
 			expect(result).toMatchObject({ amountMismatch: 1, confirmed: 0 })
 			expect(bookingService.markPaid).not.toHaveBeenCalled()
 			expect(database.updated).toEqual([{ table: payments, values: { updatedAt: NOW } }])
-			expect(alerts).toHaveBeenCalledWith(expect.objectContaining({ reason: "amount_mismatch", source: "requery" }))
+			expect(alerts).toHaveBeenCalledWith(
+				expect.objectContaining({ reason: "amount_mismatch", source: "requery" })
+			)
 		})
 
 		it("keeps going when one provider cannot be reached", async () => {
@@ -1019,7 +1125,10 @@ describe("PaymentService", () => {
 			)
 
 			expect(database.inserted).toEqual([])
-			expect(database.updated[0]?.values).toMatchObject({ reviewResolution: "rebooked", rebookedBookingId: 40 })
+			expect(database.updated[0]?.values).toMatchObject({
+				reviewResolution: "rebooked",
+				rebookedBookingId: 40,
+			})
 		})
 
 		it("refuses a rebooking that names another client's booking", async () => {
@@ -1029,7 +1138,12 @@ describe("PaymentService", () => {
 
 			await expect(
 				makeService().resolveReview(
-					{ paymentId: 92, resolution: "rebooked", note: "New slot", rebookedReferenceNumber: "QSPS-261124-ZZ99YY" },
+					{
+						paymentId: 92,
+						resolution: "rebooked",
+						note: "New slot",
+						rebookedReferenceNumber: "QSPS-261124-ZZ99YY",
+					},
 					"staff-1",
 					NOW
 				)

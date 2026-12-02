@@ -55,6 +55,7 @@ export const NON_PERSISTED_QUERY_ROOTS = [
 ] as const
 
 const PERSISTED_WALK_IN_SUBKEYS = new Set(["slots", "form", "policies"])
+const PERSISTED_CASHIER_OFFLINE_SUBKEYS = new Set(["today-queue", "session"])
 
 function queryKeyLabels(queryKey: readonly unknown[]): string[] {
 	const [first] = queryKey
@@ -72,6 +73,14 @@ function isAllowedWalkInReferenceQuery(queryKey: readonly unknown[]): boolean {
 	)
 }
 
+function isAllowedCashierOfflineQuery(queryKey: readonly unknown[]): boolean {
+	return (
+		queryKey[0] === "cashier-offline" &&
+		typeof queryKey[1] === "string" &&
+		PERSISTED_CASHIER_OFFLINE_SUBKEYS.has(queryKey[1])
+	)
+}
+
 /**
  * Whether a query may be written to the persisted (IndexedDB) cache.
  */
@@ -81,6 +90,9 @@ export function shouldPersistQuery(query: {
 }) {
 	if (isAllowedWalkInReferenceQuery(query.queryKey)) {
 		return shouldDehydrateQuery(query)
+	}
+	if (query.queryKey[0] === "cashier-offline") {
+		return isAllowedCashierOfflineQuery(query.queryKey) && shouldDehydrateQuery(query)
 	}
 
 	const denied = new Set<string>(NON_PERSISTED_QUERY_ROOTS)

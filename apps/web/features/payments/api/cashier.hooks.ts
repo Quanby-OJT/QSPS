@@ -3,13 +3,22 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import {
+	CashierOfflineQueueSchema,
 	CashierSearchResultSchema,
+	CashierSessionSchema,
+	CashierSessionStateSchema,
+	CashierSessionSummarySchema,
 	type CashierSearchResult,
 	type CollectOnsiteInput,
 	type CollectOnsiteResult,
+	type OfflineOnsitePaymentResult,
 } from "@repo/contracts"
 
 import { ApiError } from "@/core/lib/api-error"
+import {
+	offlineMutationKeys,
+	type OfflineOnsitePaymentVariables,
+} from "@/features/processing/api/offline-mutations"
 import { env } from "@/env"
 
 const API_BASE = `${env.NEXT_PUBLIC_API_BASE_URL}/${env.NEXT_PUBLIC_API_VERSION}`
@@ -17,6 +26,13 @@ const API_BASE = `${env.NEXT_PUBLIC_API_BASE_URL}/${env.NEXT_PUBLIC_API_VERSION}
 /** Under the "payments" root, so cashier lookups are never saved to browser storage. */
 export const cashierKeys = {
 	search: (query: string) => ["payments", "cashier", "search", query] as const,
+}
+
+export const cashierOfflineKeys = {
+	all: ["cashier-offline"] as const,
+	todayQueue: ["cashier-offline", "today-queue"] as const,
+	currentSession: ["cashier-offline", "session", "current"] as const,
+	summary: (sessionId: number) => ["cashier-offline", "session", sessionId, "summary"] as const,
 }
 
 async function readError(response: Response): Promise<ApiError> {
@@ -57,6 +73,97 @@ export function useCashierSearchQuery(query: string | null) {
 			if (!response.ok) throw await readError(response)
 			// Dates arrive as text; the schema turns them back into Dates.
 			return CashierSearchResultSchema.parse(await response.json())
+		},
+	})
+}
+
+async function cashierJson<T>(path: string, schema: { parse(value: unknown): T }): Promise<T> {
+	const response = await fetch(`${API_BASE}${path}`, { credentials: "include" })
+	if (!response.ok) throw await readError(response)
+	return schema.parse(await response.json())
+}
+
+export function useCashierTodayQueueQuery() {
+	return useQuery({
+		queryKey: cashierOfflineKeys.todayQueue,
+		queryFn: () => cashierJson("/cashier/queue/today", CashierOfflineQueueSchema),
+	})
+}
+
+export function useCurrentCashierSessionQuery() {
+	return useQuery({
+		queryKey: cashierOfflineKeys.currentSession,
+		queryFn: () => cashierJson("/cashier/session/current", CashierSessionStateSchema),
+	})
+}
+
+export function useCashierSessionSummaryQuery(sessionId: number | null) {
+	return useQuery({
+		queryKey: cashierOfflineKeys.summary(sessionId ?? 0),
+		enabled: sessionId !== null,
+		queryFn: () =>
+			cashierJson(`/cashier/session/${sessionId}/summary`, CashierSessionSummarySchema),
+	})
+}
+
+export function useOpenCashierSessionMutation() {
+	const queryClient = useQueryClient()
+	return useMutation({
+		mutationFn: async (idempotencyKey: string) => {
+			const response = await fetch(`${API_BASE}/cashier/session/open`, {
+				method: "POST",
+				credentials: "include",
+				headers: {
+					"Content-Type": "application/json",
+					"Idempotency-Key": idempotencyKey,
+				},
+				body: "{}",
+			})
+			if (!response.ok) throw await readError(response)
+			return CashierSessionSchema.parse(await response.json())
+		},
+		onSuccess: () => {
+			void queryClient.invalidateQueries({ queryKey: cashierOfflineKeys.currentSession })
+		},
+	})
+}
+
+export function useCloseCashierSessionMutation() {
+	const queryClient = useQueryClient()
+	return useMutation({
+		mutationFn: async ({
+			sessionId,
+			idempotencyKey,
+		}: {
+			sessionId: number
+			idempotencyKey: string
+		}) => {
+			const response = await fetch(`${API_BASE}/cashier/session/${sessionId}/close`, {
+				method: "POST",
+				credentials: "include",
+				headers: {
+					"Content-Type": "application/json",
+					"Idempotency-Key": idempotencyKey,
+				},
+				body: JSON.stringify({ sessionId }),
+			})
+			if (!response.ok) throw await readError(response)
+			return CashierSessionSchema.parse(await response.json())
+		},
+		onSuccess: () => {
+			void queryClient.invalidateQueries({ queryKey: cashierOfflineKeys.currentSession })
+			void queryClient.invalidateQueries({ queryKey: cashierOfflineKeys.all })
+		},
+	})
+}
+
+export function useOfflineOnsitePaymentMutation() {
+	const queryClient = useQueryClient()
+	return useMutation<OfflineOnsitePaymentResult, Error, OfflineOnsitePaymentVariables>({
+		mutationKey: offlineMutationKeys.onsitePayment,
+		onSettled: () => {
+			void queryClient.invalidateQueries({ queryKey: cashierOfflineKeys.all })
+			void queryClient.invalidateQueries({ queryKey: ["payments", "cashier"] })
 		},
 	})
 }

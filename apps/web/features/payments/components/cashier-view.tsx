@@ -1,11 +1,17 @@
 "use client"
 
-import { useCallback, useState, type FormEvent } from "react"
+import { useCallback, useEffect, useState, type FormEvent } from "react"
 import { Search01Icon, Ticket01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
+import { useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
-import type { CashierBooking, CollectOnsiteResult, TenderType } from "@repo/contracts"
+import type {
+	CashierBooking,
+	CashierOfflineQueueEntry,
+	CollectOnsiteResult,
+	TenderType,
+} from "@repo/contracts"
 
 import { PageHeader } from "@/core/components/page-header"
 import { Badge } from "@/core/components/ui/badge"
@@ -16,7 +22,13 @@ import { ApiError } from "@/core/lib/api-error"
 import {
 	cashierReceiptUrl,
 	useCashierSearchQuery,
+	useCashierSessionSummaryQuery,
+	useCashierTodayQueueQuery,
+	useCloseCashierSessionMutation,
 	useCollectOnsiteMutation,
+	useCurrentCashierSessionQuery,
+	useOfflineOnsitePaymentMutation,
+	useOpenCashierSessionMutation,
 } from "@/features/payments/api/cashier.hooks"
 import {
 	canScanWithCamera,
@@ -28,6 +40,14 @@ import {
 	checkAmountReceived,
 	TENDER_LABELS,
 } from "@/features/payments/lib/cashier"
+import {
+	createOfflineOperationMeta,
+	listPendingOfflineOperations,
+	stampOfflineVariables,
+	type OfflineOnsitePaymentVariables,
+	type PendingOfflineOperation,
+} from "@/features/processing/api/offline-mutations"
+import { useOnlineStatus } from "@/features/pwa/lib/use-online-status"
 import { slotTimeRange } from "@/features/schedules/lib/calendar"
 import { feeInPesos } from "@/features/services/lib/fee"
 
@@ -63,6 +83,7 @@ export function CashierView() {
 	const [query, setQuery] = useState<string | null>(null)
 	const [selectedId, setSelectedId] = useState<number | null>(null)
 	const [scanning, setScanning] = useState(false)
+	const isOnline = useOnlineStatus()
 	const search = useCashierSearchQuery(query)
 
 	const results = search.data?.bookings ?? []
@@ -104,68 +125,81 @@ export function CashierView() {
 
 	return (
 		<section className="flex w-full flex-col gap-6">
-			<PageHeader
-				icon={Ticket01Icon}
-				title="Cashier"
-				description="Find the client's booking, check the fees, record the payment and print the receipt."
-			/>
+			<div className="print:hidden">
+				<PageHeader
+					icon={Ticket01Icon}
+					title="Cashier"
+					description="Find the client's booking, check the fees, record the payment and print the receipt."
+				/>
+			</div>
 
-			<form
-				onSubmit={submit}
-				className="bg-card flex flex-wrap items-end gap-3 rounded-xl border p-4"
-			>
-				<div className="flex min-w-0 flex-1 basis-64 flex-col gap-2">
-					<Label htmlFor="cashier-search">
-						Scan the QR code, or enter the Reference Number, email or name
-					</Label>
-					<Input
-						id="cashier-search"
-						value={text}
-						onChange={event => setText(event.target.value)}
-						placeholder="QSPS-261124-AB12CD, sam@example.com or Rivera"
-						autoComplete="off"
-						autoFocus
-					/>
-				</div>
-				<Button type="submit" disabled={search.isFetching}>
-					<HugeiconsIcon icon={Search01Icon} strokeWidth={2} data-icon="inline-start" />
-					{search.isFetching ? "Searching…" : "Search"}
-				</Button>
-				<Button
-					type="button"
-					variant="outline"
-					onClick={() => {
-						if (!canScanWithCamera()) {
-							toast.error(
-								"This browser cannot read QR codes from the camera. Use a handheld scanner or type the Reference Number."
-							)
-							return
-						}
-						setScanning(true)
-					}}
+			<CashierOfflinePanel isOnline={isOnline} />
+
+			{isOnline ? (
+				<form
+					onSubmit={submit}
+					className="bg-card flex flex-wrap items-end gap-3 rounded-xl border p-4 print:hidden"
 				>
-					Scan with camera
-				</Button>
-			</form>
+					<div className="flex min-w-0 flex-1 basis-64 flex-col gap-2">
+						<Label htmlFor="cashier-search">
+							Scan the QR code, or enter the Reference Number, email or name
+						</Label>
+						<Input
+							id="cashier-search"
+							value={text}
+							onChange={event => setText(event.target.value)}
+							placeholder="QSPS-261124-AB12CD, sam@example.com or Rivera"
+							autoComplete="off"
+							autoFocus
+						/>
+					</div>
+					<Button type="submit" disabled={search.isFetching}>
+						<HugeiconsIcon icon={Search01Icon} strokeWidth={2} data-icon="inline-start" />
+						{search.isFetching ? "Searching…" : "Search"}
+					</Button>
+					<Button
+						type="button"
+						variant="outline"
+						onClick={() => {
+							if (!canScanWithCamera()) {
+								toast.error(
+									"This browser cannot read QR codes from the camera. Use a handheld scanner or type the Reference Number."
+								)
+								return
+							}
+							setScanning(true)
+						}}
+					>
+						Scan with camera
+					</Button>
+				</form>
+			) : (
+				<p role="status" className="text-sm">
+					You are offline. Use a booking from today&apos;s cached queue and an open cashier session
+					to record cash temporarily.
+				</p>
+			)}
 
-			{scanning ? <QrCameraScanner onScan={onScan} onClose={() => setScanning(false)} /> : null}
+			{isOnline && scanning ? (
+				<QrCameraScanner onScan={onScan} onClose={() => setScanning(false)} />
+			) : null}
 
-			{forbidden ? (
+			{isOnline && forbidden ? (
 				<p role="alert" className="text-sm">
 					You do not have access to the cashier. Collecting payments needs the
 					payments.onsite:collect permission. This attempt has been recorded.
 				</p>
-			) : search.isError ? (
+			) : isOnline && search.isError ? (
 				<p role="alert" className="text-sm">
 					{search.error.message}
 				</p>
-			) : query && !search.isFetching && results.length === 0 ? (
+			) : isOnline && query && !search.isFetching && results.length === 0 ? (
 				<p className="text-muted-foreground text-sm">
 					No booking matches “{query}” at your location.
 				</p>
 			) : null}
 
-			{results.length > 1 && !selected ? (
+			{isOnline && results.length > 1 && !selected ? (
 				<ul className="bg-card divide-y rounded-xl border" aria-label="Matching bookings">
 					{results.map(booking => (
 						<li key={booking.bookingId}>
@@ -190,7 +224,7 @@ export function CashierView() {
 				</ul>
 			) : null}
 
-			{shown ? (
+			{isOnline && shown ? (
 				<BookingPanel
 					key={shown.bookingId}
 					booking={shown}
@@ -199,6 +233,320 @@ export function CashierView() {
 				/>
 			) : null}
 		</section>
+	)
+}
+
+function CashierOfflinePanel({ isOnline }: { isOnline: boolean }) {
+	const queryClient = useQueryClient()
+	const queue = useCashierTodayQueueQuery()
+	const currentSession = useCurrentCashierSessionQuery()
+	const activeSession = currentSession.data?.session ?? null
+	const latestSession = currentSession.data?.latestSession ?? activeSession
+	const sessionId = activeSession?.id ?? null
+	const summarySessionId = activeSession?.id ?? latestSession?.id ?? null
+	const summary = useCashierSessionSummaryQuery(summarySessionId)
+	const openSession = useOpenCashierSessionMutation()
+	const closeSession = useCloseCashierSessionMutation()
+	const payment = useOfflineOnsitePaymentMutation()
+	const [selectedBookingId, setSelectedBookingId] = useState<number | null>(null)
+	const [capturedBookingIds, setCapturedBookingIds] = useState<Set<number>>(() => new Set())
+	const [slip, setSlip] = useState<{
+		clientOpId: string
+		referenceNumber: string
+		amountDueCentavos: number
+		amountReceivedCentavos: number
+	} | null>(null)
+	const [pendingEntries, setPendingEntries] = useState<PendingOfflineOperation[]>(() =>
+		listPendingOfflineOperations(queryClient)
+	)
+
+	useEffect(() => {
+		const refresh = () => setPendingEntries(listPendingOfflineOperations(queryClient))
+		refresh()
+		return queryClient.getMutationCache().subscribe(() => queueMicrotask(refresh))
+	}, [queryClient])
+
+	const bookings = queue.data?.bookings ?? []
+	const selectedBooking = bookings.find(booking => booking.bookingId === selectedBookingId) ?? null
+	const localOperations = pendingEntries.filter(
+		entry => entry.kind === "onsite-payment" && entry.cashierSessionId === summarySessionId
+	)
+	const queuedBookingIds = new Set([
+		...localOperations.flatMap(entry => (entry.bookingId === undefined ? [] : [entry.bookingId])),
+		...capturedBookingIds,
+	])
+	const localUnrecorded = isOnline ? [] : localOperations.filter(entry => !entry.serverConflict)
+	const provisionalTotalCentavos =
+		(summary.data?.provisionalTotalCentavos ?? 0) +
+		localUnrecorded.reduce((total, entry) => total + (entry.amountCentavos ?? 0), 0)
+	const pendingCount = (summary.data?.pendingCount ?? 0) + localUnrecorded.length
+	const conflictCount =
+		(summary.data?.conflictCount ?? 0) +
+		(summary.data ? 0 : localOperations.filter(entry => entry.serverConflict).length)
+	const confirmedCount = summary.data?.confirmedCount ?? 0
+
+	function startSession() {
+		openSession.mutate(crypto.randomUUID(), {
+			onError: error => toast.error(error.message),
+		})
+	}
+
+	function endSession() {
+		if (!sessionId) return
+		closeSession.mutate(
+			{ sessionId, idempotencyKey: crypto.randomUUID() },
+			{ onError: error => toast.error(error.message) }
+		)
+	}
+
+	function capturePayment(booking: CashierOfflineQueueEntry, amountReceivedCentavos: number) {
+		if (!sessionId) return
+		const op = createOfflineOperationMeta(`Onsite payment · ${booking.referenceNumber}`)
+		const variables = stampOfflineVariables({
+			op,
+			cashierSessionId: sessionId,
+			bookingId: booking.bookingId,
+			referenceNumber: booking.referenceNumber,
+			tenderType: "cash",
+			amountDueCentavos: booking.totalCentavos,
+			amountReceivedCentavos,
+		} satisfies Omit<OfflineOnsitePaymentVariables, "__identity">)
+		payment.mutate(variables, {
+			onError: error => {
+				if (!(error instanceof ApiError && error.status === 409)) toast.error(error.message)
+			},
+		})
+		setCapturedBookingIds(previous => new Set(previous).add(booking.bookingId))
+		setSlip({
+			clientOpId: op.clientOpId,
+			referenceNumber: booking.referenceNumber,
+			amountDueCentavos: booking.totalCentavos,
+			amountReceivedCentavos,
+		})
+		setSelectedBookingId(null)
+	}
+
+	return (
+		<section
+			aria-label="Offline cashier"
+			className="bg-card flex flex-col gap-4 rounded-xl border p-4"
+		>
+			<div className="flex flex-wrap items-start justify-between gap-3 print:hidden">
+				<div>
+					<h2 className="font-semibold">Offline cashier</h2>
+					<p className="text-muted-foreground text-sm">
+						Today&apos;s minimal booking queue is cached on this device. Client names and contact
+						details are not stored offline.
+					</p>
+				</div>
+				<div className="flex flex-wrap gap-2">
+					{activeSession ? (
+						<>
+							<Badge variant="secondary">Session open</Badge>
+							{isOnline ? (
+								<Button
+									type="button"
+									variant="outline"
+									onClick={endSession}
+									disabled={closeSession.isPending}
+								>
+									Close cashier session
+								</Button>
+							) : null}
+						</>
+					) : isOnline ? (
+						<Button type="button" onClick={startSession} disabled={openSession.isPending}>
+							{openSession.isPending ? "Opening session…" : "Open cashier session"}
+						</Button>
+					) : (
+						<Badge variant="destructive">No cached open session</Badge>
+					)}
+				</div>
+			</div>
+			{!activeSession && latestSession ? (
+				<p className="text-muted-foreground text-sm">
+					Latest session closed{" "}
+					{DATE_FORMAT.format(latestSession.closedAt ?? latestSession.openedAt)}.
+				</p>
+			) : null}
+
+			{isOnline && currentSession.isError ? (
+				<p role="alert" className="text-destructive text-sm">
+					{currentSession.error.message}
+				</p>
+			) : null}
+			{queue.isError && !queue.data ? (
+				<p role="alert" className="text-destructive text-sm">
+					Today&apos;s cashier queue is not available on this device. Open the cashier while online
+					to cache it.
+				</p>
+			) : null}
+			{summarySessionId ? (
+				<div
+					className="grid gap-2 text-sm sm:grid-cols-4 print:hidden"
+					aria-label="Cashier session summary"
+				>
+					<p>
+						Provisional total: <strong>{pesos(provisionalTotalCentavos)}</strong>
+					</p>
+					<p>
+						Confirmed: <strong>{confirmedCount}</strong>
+					</p>
+					<p>
+						Pending: <strong>{pendingCount}</strong>
+					</p>
+					<p>
+						In conflict: <strong>{conflictCount}</strong>
+					</p>
+				</div>
+			) : null}
+			{summary.isError && !summary.data ? (
+				<p role="alert" className="text-destructive text-sm">
+					{summary.error.message}
+				</p>
+			) : null}
+
+			{sessionId && bookings.length > 0 ? (
+				<ul
+					className="divide-y rounded-lg border print:hidden"
+					aria-label="Today's cached cashier queue"
+				>
+					{bookings.map(booking => (
+						<li
+							key={booking.bookingId}
+							className="flex flex-wrap items-center justify-between gap-3 p-3"
+						>
+							<div className="flex flex-col">
+								<span className="font-mono text-sm font-semibold">{booking.referenceNumber}</span>
+								<span className="text-muted-foreground text-xs">
+									{booking.items.map(item => item.serviceName).join(", ")}
+								</span>
+							</div>
+							<div className="flex items-center gap-3">
+								<span className="font-semibold">{pesos(booking.totalCentavos)}</span>
+								{!isOnline ? (
+									<Button
+										type="button"
+										variant="outline"
+										onClick={() => setSelectedBookingId(booking.bookingId)}
+										disabled={queuedBookingIds.has(booking.bookingId)}
+									>
+										{queuedBookingIds.has(booking.bookingId)
+											? "Payment queued for sync"
+											: "Record offline cash"}
+									</Button>
+								) : (
+									<span className="text-muted-foreground text-xs print:hidden">
+										Use cashier search to collect online
+									</span>
+								)}
+							</div>
+						</li>
+					))}
+				</ul>
+			) : sessionId ? (
+				<p className="text-muted-foreground text-sm print:hidden">
+					No pending-payment bookings in today&apos;s cached queue.
+				</p>
+			) : (
+				<p className="text-muted-foreground text-sm print:hidden">
+					Open a cashier session while online before recording payments offline.
+				</p>
+			)}
+
+			{selectedBooking ? (
+				<OfflineCollectForm
+					booking={selectedBooking}
+					pending={payment.isPending}
+					onCancel={() => setSelectedBookingId(null)}
+					onCapture={amount => capturePayment(selectedBooking, amount)}
+				/>
+			) : null}
+
+			{slip ? (
+				<div className="flex flex-col gap-3 rounded-lg border border-dashed p-4 print:block print:border-0">
+					<h3 className="font-semibold">Temporary payment acknowledgement</h3>
+					<p className="text-destructive text-sm font-semibold">
+						NOT AN OFFICIAL RECEIPT. The service must not proceed until the payment is confirmed
+						online.
+					</p>
+					<p>
+						Provisional number: <span className="font-mono">{slip.clientOpId}</span>
+					</p>
+					<p>
+						Booking: <span className="font-mono">{slip.referenceNumber}</span>
+					</p>
+					<p>Amount due: {pesos(slip.amountDueCentavos)}</p>
+					<p>Cash received: {pesos(slip.amountReceivedCentavos)}</p>
+					<p>Change: {pesos(slip.amountReceivedCentavos - slip.amountDueCentavos)}</p>
+					<div className="print:hidden">
+						<Button type="button" onClick={() => window.print()}>
+							Print temporary slip
+						</Button>
+					</div>
+				</div>
+			) : null}
+		</section>
+	)
+}
+
+function OfflineCollectForm({
+	booking,
+	pending,
+	onCancel,
+	onCapture,
+}: {
+	booking: CashierOfflineQueueEntry
+	pending: boolean
+	onCancel: () => void
+	onCapture: (amountReceivedCentavos: number) => void
+}) {
+	const [received, setReceived] = useState(() => feeInPesos(booking.totalCentavos))
+	const [error, setError] = useState<string | null>(null)
+	const amount = checkAmountReceived(received, booking.totalCentavos, "cash")
+
+	function submit(event: FormEvent) {
+		event.preventDefault()
+		if (!amount.ok) {
+			setError(amount.message)
+			return
+		}
+		setError(null)
+		onCapture(amount.receivedCentavos)
+	}
+
+	return (
+		<form onSubmit={submit} className="flex flex-col gap-3 rounded-lg border p-4">
+			<p className="font-medium">
+				Record cash for <span className="font-mono">{booking.referenceNumber}</span>
+			</p>
+			<p className="text-sm">Amount due: {pesos(booking.totalCentavos)}</p>
+			<label className="flex max-w-xs flex-col gap-2 text-sm" htmlFor="offline-amount-received">
+				Cash received (₱)
+				<Input
+					id="offline-amount-received"
+					inputMode="decimal"
+					value={received}
+					onChange={event => setReceived(event.target.value)}
+				/>
+			</label>
+			{amount.ok && amount.changeCentavos > 0 ? (
+				<p className="text-sm">Change: {pesos(amount.changeCentavos)}</p>
+			) : null}
+			{error ? (
+				<p role="alert" className="text-destructive text-sm">
+					{error}
+				</p>
+			) : null}
+			<div className="flex gap-2">
+				<Button type="submit" disabled={!amount.ok || pending}>
+					Queue offline payment
+				</Button>
+				<Button type="button" variant="outline" onClick={onCancel}>
+					Cancel
+				</Button>
+			</div>
+		</form>
 	)
 }
 

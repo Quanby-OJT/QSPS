@@ -76,6 +76,61 @@ export const CashierSearchResultSchema = z.object({
 })
 
 /**
+ * The deliberately minimal, today-only cache used for offline collection.
+ * Names and contact details are not needed to identify the Booking or take
+ * payment, and therefore are not persisted in the browser cache.
+ */
+export const CashierOfflineQueueEntrySchema = z.object({
+	bookingId: z.number().int().positive(),
+	referenceNumber: ReferenceNumberSchema,
+	status: BookingStatusSchema,
+	items: z.array(CashierBookingItemSchema),
+	totalCentavos: z.number().int().min(0),
+})
+
+export const CashierOfflineQueueSchema = z.object({
+	businessDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+	bookings: z.array(CashierOfflineQueueEntrySchema),
+})
+
+export const CashierSessionSchema = z.object({
+	id: z.number().int().positive(),
+	openedAt: dateField,
+	closedAt: dateField.nullable(),
+})
+
+export const CashierSessionStateSchema = z.object({
+	session: CashierSessionSchema.nullable(),
+	latestSession: CashierSessionSchema.nullable(),
+})
+
+export const CashierSessionSummarySchema = z.object({
+	sessionId: z.number().int().positive(),
+	provisionalTotalCentavos: z.number().int().min(0),
+	confirmedCount: z.number().int().min(0),
+	pendingCount: z.number().int().min(0),
+	conflictCount: z.number().int().min(0),
+})
+
+export const CashierSessionIdParamSchema = z.object({
+	sessionId: z.coerce.number().int().positive(),
+})
+
+export const CashierSessionOpenInputSchema = z.object({})
+
+export const OfflineOnsitePaymentResultSchema = z.object({
+	paymentId: z.number().int().positive(),
+	provisionalNumber: z.string().uuid(),
+	receiptNumber: z.string().nullable(),
+	amountCentavos: z.number().int().min(0),
+	changeCentavos: z.number().int().min(0),
+	bookingStatus: BookingStatusSchema,
+	needsReview: z.boolean(),
+	reviewResolved: z.boolean(),
+	conflictReason: z.string().nullable(),
+})
+
+/**
  * Record a payment at the cashier. `amountDueCentavos` is the total the
  * cashier saw on screen; if the booking changed since, the API refuses
  * instead of charging a different amount. Cash may be more than the amount
@@ -118,5 +173,11 @@ export type CashierSearchInput = z.infer<typeof CashierSearchSchema>
 export type CashierBookingItem = z.infer<typeof CashierBookingItemSchema>
 export type CashierBooking = z.infer<typeof CashierBookingSchema>
 export type CashierSearchResult = z.infer<typeof CashierSearchResultSchema>
+export type CashierOfflineQueueEntry = z.infer<typeof CashierOfflineQueueEntrySchema>
+export type CashierOfflineQueue = z.infer<typeof CashierOfflineQueueSchema>
+export type CashierSession = z.infer<typeof CashierSessionSchema>
+export type CashierSessionState = z.infer<typeof CashierSessionStateSchema>
+export type CashierSessionSummary = z.infer<typeof CashierSessionSummarySchema>
+export type OfflineOnsitePaymentResult = z.infer<typeof OfflineOnsitePaymentResultSchema>
 export type CollectOnsiteInput = z.infer<typeof CollectOnsiteSchema>
 export type CollectOnsiteResult = z.infer<typeof CollectOnsiteResultSchema>

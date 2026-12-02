@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
 
 import type { SyncMonitorResponse } from "@repo/contracts"
 
@@ -19,6 +20,15 @@ function SyncOperationResolution({ operation }: Readonly<{ operation: SyncOperat
 	const [reason, setReason] = useState("")
 
 	function retry() {
+		if (operation.kind === "onsite-payment") {
+			resolve.mutate({
+				clientOpId: operation.clientOpId,
+				action: "retry",
+				reason,
+				retrySameOperation: true,
+			})
+			return
+		}
 		if (operation.kind === "walk-in") {
 			const scheduleSlotId = Number(replacementId)
 			if (
@@ -46,23 +56,37 @@ function SyncOperationResolution({ operation }: Readonly<{ operation: SyncOperat
 	}
 
 	const hasReplacement =
-		operation.kind === "walk-in"
-			? Number.isInteger(Number(replacementId)) &&
-				Number(replacementId) > 0 &&
-				Number(replacementId) !== operation.targetId
-			: Boolean(replacementId.trim())
+		operation.kind === "onsite-payment"
+			? true
+			: operation.kind === "walk-in"
+				? Number.isInteger(Number(replacementId)) &&
+					Number(replacementId) > 0 &&
+					Number(replacementId) !== operation.targetId
+				: Boolean(replacementId.trim())
 
 	return (
 		<li className="flex flex-col gap-3 rounded-lg border p-4">
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<div className="flex flex-col">
 					<span className="font-medium">
-						{operation.kind === "walk-in" ? "Walk-in" : "Assessment"} · {operation.status}
+						{operation.kind === "walk-in"
+							? "Walk-in"
+							: operation.kind === "onsite-payment"
+								? "Onsite payment"
+								: "Assessment"}{" "}
+						· {operation.status}
 					</span>
 					<span className="text-muted-foreground text-xs">
-						{operation.kind === "walk-in" ? "Current slot" : "Booking item"}:{" "}
-						{operation.targetId ?? "Unknown"}
+						{operation.kind === "walk-in"
+							? "Current slot"
+							: operation.kind === "onsite-payment"
+								? "Booking"
+								: "Booking item"}
+						: {operation.targetId ?? "Unknown"}
 					</span>
+					{operation.paymentId ? (
+						<span className="text-muted-foreground text-xs">Payment {operation.paymentId}</span>
+					) : null}
 					<span className="font-mono text-xs">{operation.clientOpId}</span>
 				</div>
 				<time className="text-muted-foreground text-xs" dateTime={operation.capturedAt}>
@@ -76,18 +100,29 @@ function SyncOperationResolution({ operation }: Readonly<{ operation: SyncOperat
 			<p className="text-destructive text-sm">
 				{operation.conflictReason ?? "Waiting for a dependency"}
 			</p>
+			{operation.kind === "onsite-payment" ? (
+				<p className="text-sm">
+					The Payment is retained for review. Retrying uses the same operation ID; discarding this
+					sync item does not delete or resolve the Payment.{" "}
+					<Link className="underline" href="/payment-exceptions">
+						Open Payment Exceptions
+					</Link>
+				</p>
+			) : null}
 			<div className="grid gap-3 sm:grid-cols-2">
-				<label className="flex flex-col gap-1 text-sm">
-					{operation.kind === "walk-in"
-						? "Replacement schedule slot ID"
-						: "Replacement assessment note"}
-					<Input
-						type={operation.kind === "walk-in" ? "number" : "text"}
-						min={operation.kind === "walk-in" ? 1 : undefined}
-						value={replacementId}
-						onChange={event => setReplacementId(event.target.value)}
-					/>
-				</label>
+				{operation.kind !== "onsite-payment" ? (
+					<label className="flex flex-col gap-1 text-sm">
+						{operation.kind === "walk-in"
+							? "Replacement schedule slot ID"
+							: "Replacement assessment note"}
+						<Input
+							type={operation.kind === "walk-in" ? "number" : "text"}
+							min={operation.kind === "walk-in" ? 1 : undefined}
+							value={replacementId}
+							onChange={event => setReplacementId(event.target.value)}
+						/>
+					</label>
+				) : null}
 				<label className="flex flex-col gap-1 text-sm">
 					Resolution reason
 					<Input value={reason} onChange={event => setReason(event.target.value)} />
@@ -99,7 +134,7 @@ function SyncOperationResolution({ operation }: Readonly<{ operation: SyncOperat
 					disabled={!reason.trim() || !hasReplacement || resolve.isPending}
 					onClick={retry}
 				>
-					Retry with change
+					{operation.kind === "onsite-payment" ? "Retry unchanged" : "Retry with change"}
 				</Button>
 				<Button
 					type="button"

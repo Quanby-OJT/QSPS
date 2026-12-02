@@ -3,6 +3,7 @@ import { ORPCError } from "@orpc/server"
 import { and, asc, eq, inArray, sql } from "drizzle-orm"
 
 import {
+	CollectOnsiteSchema,
 	CreateWalkInBookingSchema,
 	CreateWalkInClientSchema,
 	RecordAssessmentSchema,
@@ -12,6 +13,7 @@ import {
 } from "@repo/contracts"
 import {
 	bookingItems,
+	cashierSessions,
 	idempotencyKeys,
 	scheduleSlots,
 	services,
@@ -26,20 +28,36 @@ import { SCOPE_RESOLVER, type ScopeResolver } from "@/common/scope/scope.token"
 import { IDEMPOTENCY_TTL_MS } from "@/shared/interceptors/idempotency-key"
 
 import type { Transaction } from "../bookings/bookings.service"
+import { PaymentService, type OfflineOnsiteCollectResult } from "../payments/payments.service"
 import { WalkInService } from "../walk-in/walk-in.service"
 import { ProcessingService } from "./processing.service"
 
 const ACTION_PERMISSION = {
 	"walk-in": "bookings.walk-in:create",
 	"assessment": "processing.assessments:perform",
+	"onsite-payment": "payments.onsite:collect",
 } as const
 
 type SyncRow = typeof syncOperations.$inferSelect
 type SyncState = SyncRow["status"]
 
+function isOpenPaymentReview(result: unknown): result is OfflineOnsiteCollectResult {
+	return (
+		typeof result === "object" &&
+		result !== null &&
+		"needsReview" in result &&
+		result.needsReview === true &&
+		"reviewResolved" in result &&
+		result.reviewResolved === false &&
+		"conflictReason" in result &&
+		typeof result.conflictReason === "string"
+	)
+}
+
 function isLogicalConflict(error: unknown): error is ORPCError<string, unknown> {
 	return (
 		error instanceof ORPCError &&
+		typeof error.code === "string" &&
 		["BAD_REQUEST", "CONFLICT", "FORBIDDEN", "NOT_FOUND", "UNAUTHORIZED"].includes(error.code)
 	)
 }
@@ -53,6 +71,7 @@ export class SyncService {
 		private readonly walkInService: WalkInService,
 		private readonly auditService: AuditService,
 		private readonly rbacService: RbacService,
+		private readonly paymentService: PaymentService,
 		@Optional() @Inject(SCOPE_RESOLVER) private readonly scopeResolver?: ScopeResolver
 	) {}
 
@@ -81,6 +100,7 @@ export class SyncService {
 					.values({
 						clientOpId: input.clientOpId,
 						staffId,
+						cashierSessionId: input.cashierSessionId ?? null,
 						kind: input.kind,
 						payload: input.payload,
 						capturedAt: new Date(input.capturedAt),
@@ -133,6 +153,9 @@ export class SyncService {
 
 			try {
 				const result = await tx.transaction(applyTx => this.apply(current, staffId, applyTx))
+				if (current.kind === "onsite-payment" && isOpenPaymentReview(result)) {
+					return this.transition(tx, current, "conflict", result.conflictReason, result)
+				}
 				return this.transition(tx, current, "applied", null, result)
 			} catch (error) {
 				if (!isLogicalConflict(error)) throw error
@@ -202,7 +225,7 @@ export class SyncService {
 			return this.toResult(discarded)
 		}
 
-		const payload = this.replacementPayload(operation, input.retryChanges!)
+		const payload = this.replacementPayload(operation, input.retryChanges, input.retrySameOperation)
 		const retried = await db.transaction(async tx => {
 			const [updated] = await tx
 				.update(syncOperations)
@@ -225,7 +248,8 @@ export class SyncService {
 					oldValue: { status: operation.status },
 					newValue: {
 						status: "received",
-						changedFields: Object.keys(input.retryChanges!),
+						changedFields: input.retryChanges ? Object.keys(input.retryChanges) : [],
+						...(input.retrySameOperation ? { idempotentRetry: true } : {}),
 					},
 					reason: input.reason,
 				},
@@ -239,6 +263,7 @@ export class SyncService {
 				clientOpId: retried.clientOpId,
 				capturedAt: retried.capturedAt.toISOString(),
 				dependsOn: retried.dependsOn,
+				cashierSessionId: retried.cashierSessionId ?? undefined,
 				kind: retried.kind,
 				payload: retried.payload,
 			},
@@ -248,9 +273,21 @@ export class SyncService {
 
 	private replacementPayload(
 		operation: SyncRow,
-		changes: NonNullable<ResolveSyncOperationInput["retryChanges"]>
+		changes: ResolveSyncOperationInput["retryChanges"],
+		retrySameOperation?: boolean
 	): Record<string, unknown> {
 		const payload = { ...operation.payload }
+		if (operation.kind === "onsite-payment") {
+			if (changes !== undefined || retrySameOperation !== true) {
+				throw new ORPCError("BAD_REQUEST", {
+					message: "An onsite payment can only be retried unchanged",
+				})
+			}
+			return payload
+		}
+		if (!changes || retrySameOperation === true) {
+			throw new ORPCError("BAD_REQUEST", { message: "A replacement value is required" })
+		}
 		if (operation.kind === "walk-in") {
 			if (changes.scheduleSlotId === undefined || changes.notes !== undefined) {
 				throw new ORPCError("BAD_REQUEST", {
@@ -295,6 +332,43 @@ export class SyncService {
 				)
 			}
 			return this.processingService.assess(input, staffId, scope, tx)
+		}
+
+		if (operation.kind === "onsite-payment") {
+			const input = CollectOnsiteSchema.parse(operation.payload)
+			if (!operation.cashierSessionId) {
+				throw new ORPCError("BAD_REQUEST", {
+					message: "The onsite payment has no cashier session",
+				})
+			}
+			const [session] = await tx
+				.select({
+					id: cashierSessions.id,
+					cashierId: cashierSessions.cashierId,
+				})
+				.from(cashierSessions)
+				.where(eq(cashierSessions.id, operation.cashierSessionId))
+				.limit(1)
+			if (!session || session.cashierId !== staffId) {
+				throw new ORPCError("FORBIDDEN", {
+					message: "The cashier session belongs to another staff user",
+				})
+			}
+			const [item] = await tx
+				.select({
+					locationId: bookingItems.locationId,
+					serviceCategoryId: services.serviceCategoryId,
+				})
+				.from(bookingItems)
+				.innerJoin(services, eq(services.id, bookingItems.serviceId))
+				.where(eq(bookingItems.bookingId, input.bookingId))
+				.limit(1)
+			if (!item || !inScope(scope, item)) {
+				throw new ORPCError("FORBIDDEN", {
+					message: "The Booking is outside the cashier's current Scope",
+				})
+			}
+			return this.paymentService.collectOfflineOnsite(input, staffId, operation.clientOpId, tx)
 		}
 
 		const payload = walkInPayload(operation.payload)
@@ -349,6 +423,7 @@ export class SyncService {
 						clientOpId: operation.clientOpId,
 						capturedAt: operation.capturedAt.toISOString(),
 						dependsOn: operation.dependsOn,
+						cashierSessionId: operation.cashierSessionId ?? undefined,
 						kind: operation.kind,
 						payload: operation.payload,
 					},
@@ -456,6 +531,20 @@ export class SyncService {
 				.where(eq(scheduleSlots.id, slotId))
 				.limit(1)
 			return Boolean(row && inScope(scope, row))
+		}
+
+		if (operation.kind === "onsite-payment") {
+			const bookingId = Number(raw.bookingId)
+			if (!Number.isInteger(bookingId)) return false
+			const rows = await db
+				.select({
+					locationId: bookingItems.locationId,
+					serviceCategoryId: services.serviceCategoryId,
+				})
+				.from(bookingItems)
+				.innerJoin(services, eq(services.id, bookingItems.serviceId))
+				.where(eq(bookingItems.bookingId, bookingId))
+			return rows.some(row => inScope(scope, row))
 		}
 
 		const itemId = Number(raw.bookingItemId)

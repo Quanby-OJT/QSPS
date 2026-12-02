@@ -32,6 +32,12 @@ describe("shouldPersistQuery", () => {
 		expect(shouldPersistQuery(query(["walk-in", "policies", 1]))).toBe(true)
 	})
 
+	it("persists only the minimal cashier queue and session data needed for offline collection", () => {
+		expect(shouldPersistQuery(query(["cashier-offline", "today-queue"]))).toBe(true)
+		expect(shouldPersistQuery(query(["cashier-offline", "session", "current"]))).toBe(true)
+		expect(shouldPersistQuery(query(["cashier-offline", "client-search"]))).toBe(false)
+	})
+
 	it("never saves a payment's status to browser storage", () => {
 		expect(shouldPersistQuery(query(["payments", 1]))).toBe(false)
 	})
