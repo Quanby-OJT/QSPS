@@ -217,6 +217,22 @@ class SettingsTab extends ConsumerWidget {
                 },
               ),
               ListTile(
+                leading: Icon(
+                  Icons.person_remove_outlined,
+                  color: theme.colorScheme.error,
+                ),
+                title: Text(
+                  'Delete account',
+                  style: TextStyle(color: theme.colorScheme.error),
+                ),
+                subtitle: const Text('Remove your personal details'),
+                trailing: Icon(
+                  Icons.chevron_right,
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.3),
+                ),
+                onTap: () => context.push(AppRoutes.deleteAccount),
+              ),
+              ListTile(
                 leading: Icon(Icons.logout, color: theme.colorScheme.error),
                 title: Text(
                   'Sign Out',

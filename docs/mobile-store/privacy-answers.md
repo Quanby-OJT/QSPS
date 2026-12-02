@@ -97,3 +97,7 @@ App Tracking Transparency prompt is needed.
 tells clients it collects), `apps/mobile/lib/features/profile/data/client_profile.dart`,
 `apps/mobile/README.md`, `docs/sentry.md`, `docs/posthog.md`,
 `docs/DOMAIN-MODEL.md` (`device_tokens`, `notifications`, `payments`).
+
+## Account deletion (AUTH-5)
+
+Users can delete their account in the app (Settings > Delete account), on the website (Account > Delete account), and the steps are on the public `/account-deletion` page. Deletion removes personal details (name, email, mobile number, birth date, nationality, gender) and ends every session. Booking, payment, receipt and document records are kept without those details for the retention period set by BOQ.

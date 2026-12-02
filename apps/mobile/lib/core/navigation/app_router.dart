@@ -8,6 +8,7 @@ import 'package:mobile/features/announcements/presentation/providers/announcemen
 import 'package:mobile/features/announcements/presentation/screens/announcement_screen.dart';
 import 'package:mobile/features/app_version/presentation/providers/version_gate_provider.dart';
 import 'package:mobile/features/app_version/presentation/screens/update_required_screen.dart';
+import 'package:mobile/features/account_deletion/presentation/screens/delete_account_screen.dart';
 import 'package:mobile/features/auth/presentation/providers/app_lock_provider.dart';
 import 'package:mobile/features/auth/presentation/providers/auth_provider.dart';
 import 'package:mobile/features/auth/presentation/screens/check_email_screen.dart';
@@ -62,6 +63,7 @@ class AppRoutes {
   static const updateRequired = '/update-required';
   static const unlock = '/unlock';
   static const help = '/help';
+  static const deleteAccount = '/delete-account';
   static const book = '/book';
   static const reschedule = '/reschedule';
   static const pay = '/pay';
@@ -366,6 +368,10 @@ GoRouter appRouter(Ref ref) {
       GoRoute(
         path: AppRoutes.unlock,
         builder: (context, state) => const UnlockScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.deleteAccount,
+        builder: (context, state) => const DeleteAccountScreen(),
       ),
       GoRoute(
         path: AppRoutes.help,

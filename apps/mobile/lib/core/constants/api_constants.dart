@@ -95,6 +95,10 @@ class ApiConstants {
   // App version check (MOB-6)
   static String get minVersion => '$versionedUrl/mobile/min-version';
 
+  // Account deletion (AUTH-5)
+  static String get meAccountDeletion => '$versionedUrl/me/account/deletion';
+  static String get meAccountDelete => '$versionedUrl/me/account/delete';
+
   // Push notifications (MOB-5)
   static String get deviceTokens => '$versionedUrl/me/device-tokens';
   static String get removeDeviceToken =>

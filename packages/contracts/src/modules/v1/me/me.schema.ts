@@ -153,3 +153,24 @@ export const DeviceTokenResultSchema = z.object({ ok: z.literal(true) })
 export type DevicePlatform = z.infer<typeof DevicePlatformSchema>
 export type RegisterDeviceTokenInput = z.infer<typeof RegisterDeviceTokenSchema>
 export type RemoveDeviceTokenInput = z.infer<typeof RemoveDeviceTokenSchema>
+
+/** AUTH-5: delete my own account. Typing DELETE confirms it; the password is needed when the account has one. */
+export const DeleteAccountSchema = z.object({
+	confirm: z.literal("DELETE"),
+	password: z.string().min(1).max(200).optional(),
+})
+export type DeleteAccountInput = z.infer<typeof DeleteAccountSchema>
+
+export const DeleteAccountResultSchema = z.object({ deleted: z.literal(true) })
+export type DeleteAccountResult = z.infer<typeof DeleteAccountResultSchema>
+
+/** AUTH-5: what the Delete account screen needs to know about the caller. */
+export const AccountDeletionInfoSchema = z.object({
+	/** Only client accounts can delete themselves; staff are removed by an administrator. */
+	allowed: z.boolean(),
+	/** True when the password must be entered; false for accounts that sign in with SMS codes only. */
+	hasPassword: z.boolean(),
+	/** How recent the sign-in must be when there is no password. */
+	recentSignInMinutes: z.number().int(),
+})
+export type AccountDeletionInfo = z.infer<typeof AccountDeletionInfoSchema>

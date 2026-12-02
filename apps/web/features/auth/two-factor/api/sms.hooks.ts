@@ -21,7 +21,7 @@ type ErrorBody = {
 	data?: { issues?: { message?: string }[] }
 }
 
-async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
 	const response = await fetch(`${API_BASE}${path}`, {
 		...init,
 		credentials: "include",
