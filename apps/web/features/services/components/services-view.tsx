@@ -31,6 +31,7 @@ import {
 } from "@/core/components/ui/table"
 import { useHydrated } from "@/core/hooks/use-hydrated"
 import { useIsQueryLoading } from "@/services/tanstack-query/use-query-loading"
+import { pendingApprovalMessage } from "@/features/change-approvals/lib/change-values"
 import {
 	useCreateServiceMutation,
 	useServiceCategoriesQuery,
@@ -150,7 +151,7 @@ export function ServicesView() {
 		try {
 			if (editing) {
 				// The code is fixed at creation, so it is not sent on update.
-				await updateService.mutateAsync({
+				const saved = await updateService.mutateAsync({
 					id: editing.id,
 					serviceCategoryId: form.serviceCategoryId,
 					name: form.name,
@@ -159,7 +160,12 @@ export function ServicesView() {
 					documentType,
 					autoIssue: form.autoIssue,
 				})
-				toast.success("Service updated")
+				if (saved.pendingChangeRequestId) {
+					// ADM-10: the other fields are saved; the fee waits for approval.
+					toast.info(pendingApprovalMessage(`${saved.name} fee`, saved.pendingChangeRequestId))
+				} else {
+					toast.success("Service updated")
+				}
 			} else {
 				const input: CreateServiceInput = {
 					serviceCategoryId: form.serviceCategoryId,

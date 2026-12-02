@@ -63,6 +63,7 @@ describe("RbacAdminService", () => {
 	let cacheService: { invalidate: jest.Mock; clear: jest.Mock }
 	let auditService: { record: jest.Mock; list: jest.Mock }
 	let exportService: ExportService
+	let changeApproval: { register: jest.Mock; submit: jest.Mock }
 
 	beforeEach(() => {
 		jest.clearAllMocks()
@@ -86,11 +87,14 @@ describe("RbacAdminService", () => {
 			list: jest.fn(),
 		}
 		exportService = new ExportService()
+		changeApproval = { register: jest.fn(), submit: jest.fn().mockResolvedValue(null) }
 		service = new RbacAdminService(
 			rbacService as unknown as RbacService,
 			cacheService as unknown as RbacCacheService,
 			auditService as unknown as AuditService,
-			exportService
+			exportService,
+			// ADM-10: approval off unless a test turns it on.
+			changeApproval as never
 		)
 	})
 
@@ -609,11 +613,13 @@ describe("RbacAdminService", () => {
 					{ id: 2, name: "users.roles:manage" },
 				],
 				[{ name: "users.accounts:read" }, { name: "audit.logs:read" }], // before
+				[{ name: "users.accounts:read" }, { name: "audit.logs:read" }], // before, read again in the write
 				[roleRow(20, "Port Inspector")], // buildRole: the role
 				[{ name: "users.accounts:read" }, { name: "users.roles:manage" }], // buildRole: its permissions
 				[{ count: 0 }], // buildRole: holders
 			])
 			const tx = mockTransaction({
+				select: (...args: unknown[]) => (db.select as jest.Mock)(...args),
 				delete: jest.fn().mockReturnValue({ where: jest.fn() }),
 				insert: jest.fn().mockReturnValue({ values: jest.fn() }),
 			})
@@ -637,6 +643,62 @@ describe("RbacAdminService", () => {
 				tx
 			)
 			expect(cacheService.clear).toHaveBeenCalled()
+		})
+		it("ADM-10: holds a permission change for approval and leaves the role as it was", async () => {
+			changeApproval.submit.mockResolvedValue(11)
+			queueSelects([
+				[roleRow(20, "Port Inspector")],
+				[{ id: 2, name: "users.roles:manage" }],
+				[{ name: "audit.logs:read" }], // before
+				[roleRow(20, "Port Inspector")], // buildRole: the role
+				[{ name: "audit.logs:read" }], // buildRole: unchanged permissions
+				[{ count: 0 }], // buildRole: holders
+			])
+
+			const role = await service.setRolePermissions(
+				{ id: 20, permissions: ["users.roles:manage"] },
+				"super-1"
+			)
+
+			expect(role.pendingChangeRequestId).toBe(11)
+			expect(changeApproval.submit).toHaveBeenCalledWith(
+				"role_permissions",
+				expect.objectContaining({
+					targetId: "20",
+					targetLabel: "Port Inspector",
+					payload: { roleId: 20, permissions: ["users.roles:manage"] },
+					oldValue: { permissions: ["audit.logs:read"] },
+					newValue: {
+						permissions: ["users.roles:manage"],
+						granted: ["users.roles:manage"],
+						revoked: ["audit.logs:read"],
+					},
+				}),
+				"super-1"
+			)
+			expect(db.transaction).not.toHaveBeenCalled()
+			expect(cacheService.clear).not.toHaveBeenCalled()
+		})
+
+		it("ADM-10: does not hold a save that changes nothing", async () => {
+			queueSelects([
+				[roleRow(20, "Port Inspector")],
+				[{ id: 3, name: "audit.logs:read" }],
+				[{ name: "audit.logs:read" }], // before
+				[{ name: "audit.logs:read" }], // before, read again in the write
+				[roleRow(20, "Port Inspector")],
+				[{ name: "audit.logs:read" }],
+				[{ count: 0 }],
+			])
+			mockTransaction({
+				select: (...args: unknown[]) => (db.select as jest.Mock)(...args),
+				delete: jest.fn().mockReturnValue({ where: jest.fn() }),
+				insert: jest.fn().mockReturnValue({ values: jest.fn() }),
+			})
+
+			await service.setRolePermissions({ id: 20, permissions: ["audit.logs:read"] }, "super-1")
+
+			expect(changeApproval.submit).not.toHaveBeenCalled()
 		})
 	})
 })

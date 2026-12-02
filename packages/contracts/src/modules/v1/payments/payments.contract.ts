@@ -1,12 +1,13 @@
 import { oc } from "@orpc/contract"
 
+import { pendingChangeRequestField } from "../change-requests/change-requests.schema.js"
 import {
 	CheckoutChannelsParamSchema,
 	CheckoutChannelsSchema,
 	CreatePaymentSchema,
-	PaymentCheckoutSchema,
-	PaymentChannelSettingsSchema,
 	PaymentChannelSchema,
+	PaymentChannelSettingsSchema,
+	PaymentCheckoutSchema,
 	PaymentIdParamSchema,
 	PaymentStatusResponseSchema,
 	ReceiptTokenParamSchema,
@@ -88,5 +89,6 @@ export const paymentChannelsContract = {
 			tags: ["Settings"],
 		})
 		.input(UpdatePaymentChannelSchema)
-		.output(PaymentChannelSchema),
+		// ADM-10: the change may be held for approval; the channel returned is then the live one.
+		.output(PaymentChannelSchema.extend(pendingChangeRequestField)),
 }

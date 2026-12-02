@@ -224,6 +224,26 @@ describe("navItems", () => {
 		)
 	})
 
+	it("ADM-10: shows Change approvals only with settings.changes:approve", () => {
+		expect(
+			getAccessibleNavItems({ roles: [], permissions: ["settings.changes:approve"] }).map(
+				item => item.label
+			)
+		).toContain("Change approvals")
+		// A System Admin holds every other settings key, but not this one.
+		expect(
+			getAccessibleNavItems({
+				roles: ["System Admin"],
+				permissions: [
+					"settings.policies:manage",
+					"settings.services:manage",
+					"settings.payment-channels:manage",
+					"users.roles:manage",
+				],
+			}).map(item => item.label)
+		).not.toContain("Change approvals")
+	})
+
 	it("filters visible items from the shared access helper", () => {
 		expect(
 			getAccessibleNavItems({
@@ -381,6 +401,7 @@ describe("navItems", () => {
 			"Kiosks",
 			"Announcements",
 			"Policies",
+			"Change approvals",
 			"Staff activity",
 			"Transaction monitor",
 			"Sales and collections",

@@ -122,7 +122,12 @@ export class NotificationWorker {
 					throw new Error("Notification recipient not found")
 				}
 
-				const referenceNumber = row.payload.referenceNumber
+				// ADM-10: staff emails name a change request instead of a Booking.
+				const changeRequestId = row.payload.changeRequestId
+				const referenceNumber =
+					typeof changeRequestId === "number" ? `#${changeRequestId}` : row.payload.referenceNumber
+				const referenceLabel =
+					typeof changeRequestId === "number" ? "Change request" : "Booking reference"
 
 				if (typeof referenceNumber !== "string") {
 					throw new Error("Missing booking reference")
@@ -202,7 +207,7 @@ export class NotificationWorker {
 
 				const message: MailMessage = {
 					to: user.email,
-					...renderNotification(row.template, referenceNumber),
+					...renderNotification(row.template, referenceNumber, referenceLabel),
 				}
 
 				if (RECEIPT_TEMPLATES.has(row.template)) {
