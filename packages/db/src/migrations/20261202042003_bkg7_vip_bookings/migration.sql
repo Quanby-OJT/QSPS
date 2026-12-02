@@ -1,0 +1,2 @@
+ALTER TABLE "bookings" ADD COLUMN "vip_justification" text;--> statement-breakpoint
+ALTER TABLE "bookings" ADD CONSTRAINT "bookings_vip_justification_chk" CHECK ("kind" <> 'vip' or "source" = 'legacy' or "vip_justification" is not null);

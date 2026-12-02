@@ -8,6 +8,7 @@ import {
 	File01Icon,
 	SecurityCheckIcon,
 	ShieldKeyIcon,
+	StarIcon,
 	Ticket01Icon,
 	UserGroupIcon,
 	UserMultipleIcon,
@@ -79,6 +80,13 @@ export const navItems: readonly DashboardNavItem[] = [
 		href: "/expedite-requests",
 		icon: Clock01Icon,
 		requiredPermission: "bookings.expedite:approve",
+	},
+	{
+		// BKG-7: book a designated person regardless of capacity.
+		label: "VIP booking",
+		href: "/vip-bookings",
+		icon: StarIcon,
+		requiredPermission: "bookings.vip:create",
 	},
 	{
 		// PRC-3: head approval and overrides. Processing Officers do not hold this key.

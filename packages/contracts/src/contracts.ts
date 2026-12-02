@@ -314,6 +314,23 @@ export type {
 	CreateWalkInBookingInput,
 } from "./modules/v1/bookings/walk-in.schema.js"
 
+// VIP booking contracts + schemas (BKG-7)
+export { vipContract } from "./modules/v1/bookings/vip.contract.js"
+export {
+	MIN_VIP_JUSTIFICATION_LENGTH,
+	MAX_VIP_JUSTIFICATION_LENGTH,
+	VipSlotsRequestSchema,
+	VipSlotSchema,
+	VipSlotsSchema,
+	CreateVipBookingSchema,
+} from "./modules/v1/bookings/vip.schema.js"
+export type {
+	VipSlotsRequest,
+	VipSlot,
+	VipSlots,
+	CreateVipBookingInput,
+} from "./modules/v1/bookings/vip.schema.js"
+
 // Expedite booking contracts + schemas (BKG-6)
 export { expediteContract } from "./modules/v1/bookings/expedite.contract.js"
 export {

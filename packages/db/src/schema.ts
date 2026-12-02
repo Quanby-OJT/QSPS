@@ -505,6 +505,11 @@ export const bookings = createTable(
 		source: t.text("source").notNull().default("qsps").$type<"qsps" | "legacy">(),
 		/** MIG-3: the booking's id in the legacy system; set only by the legacy import. */
 		legacyId: t.text("legacy_id").unique(),
+		/**
+		 * BKG-7: why staff created a VIP Booking (who the designated person is
+		 * and on whose authority). Required for `kind = vip`, null otherwise.
+		 */
+		vipJustification: t.text("vip_justification"),
 		/** Who created it: the client, or staff for VIP and walk-in bookings. */
 		createdBy: t
 			.text("created_by")
@@ -516,6 +521,10 @@ export const bookings = createTable(
 	t => [
 		index("bookings_client_status_idx").on(t.clientId, t.status),
 		index("bookings_status_hold_idx").on(t.status, t.holdExpiresAt),
+		// BKG-7: a VIP Booking always states why it was made; legacy imports are left as they are.
+		check("bookings_vip_justification_chk").on(
+			sql`${t.kind} <> 'vip' or ${t.source} = 'legacy' or ${t.vipJustification} is not null`
+		),
 	]
 )
 

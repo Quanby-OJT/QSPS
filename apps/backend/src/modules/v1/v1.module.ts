@@ -19,6 +19,7 @@ import { ReportsModule } from "./reports/reports.module"
 import { SchedulesModule } from "./schedules/schedules.module"
 import { ServicesModule } from "./services/services.module"
 import { SupportModule } from "./support/support.module"
+import { VipModule } from "./vip/vip.module"
 import { WalkInModule } from "./walk-in/walk-in.module"
 
 @Module({
@@ -28,6 +29,8 @@ import { WalkInModule } from "./walk-in/walk-in.module"
 		BookingsModule,
 		// BKG-6: expedite requests and their approval.
 		ExpediteModule,
+		// BKG-7: VIP bookings.
+		VipModule,
 		HealthModule,
 		LocationsModule,
 		MeModule,
