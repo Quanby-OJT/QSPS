@@ -116,7 +116,7 @@ flutter run --dart-define=API_BASE_URL=http://10.0.2.2:3000/api --dart-define=AP
 - **Book:** Home > Book a service. Steps: service, location, date and time, cart, questions, review. Several services can go in one booking (up to 10). One Reference Number covers the cart.
 - **See the unpaid booking:** Home shows a card with the Reference Number, items, total and pay-by time.
 - **Reschedule:** Reschedule on the Home card or on the confirmation screen. The button only shows while the server would allow it.
-- Paying is not in this ticket (MOB-3). Cancelling and expedite requests stay on the web.
+- Paying is in the next section (MOB-3). Cancelling and expedite requests stay on the web.
 
 ### Server refusals
 
@@ -166,3 +166,70 @@ You need the backend running with at least one active service, a location, sched
 
 - If a test account has two-step verification on, the email code is not printed anywhere in local development. Use a test account without it.
 - To check a file question, put a small PDF, JPG or PNG on the emulator with `adb push <file> /sdcard/Download/`.
+
+## Paying a booking (MOB-3)
+
+A client can pay an unpaid booking from the app. The app never marks a booking paid: only the server does, after the payment provider confirms.
+
+### What the client can do
+
+- **Pay:** Pay online on the Home card or the confirmation screen. It only shows when the total is more than ₱0. The client picks a channel, sees the total with its convenience fee, and the provider's checkout opens in an in-app browser.
+- **Wait for the result:** when checkout finishes or is closed, a status screen asks the server every 3 seconds (up to 40 times, about 2 minutes). It shows "Payment received" only when the server says the payment succeeded. After that it says "Still confirming" and offers Check again.
+- **Come back from a wallet app:** a return link brings the client back to the same status screen.
+- **Receipt:** after a successful payment, View e-Receipt shows the PDF on screen and Download PDF saves it.
+- Native wallet SDKs and in-app purchases are out of scope.
+
+### Calls it makes
+
+The payment API is the one the web app uses. Paths are relative to the API base.
+
+| Step | Call |
+| --- | --- |
+| Channels and totals | `GET /payments/checkout/{bookingId}/channels` |
+| Start a payment | `POST /payments` with `bookingId` and `channelCode`, plus an `Idempotency-Key` header |
+| Check the status | `GET /payments/{id}` |
+| Receipt PDF | `GET /payments/{id}/receipt` |
+
+The server fixes the payment's return address. The app never sends one.
+
+### What the app does
+
+| Situation | What the app does |
+| --- | --- |
+| Provider has not confirmed yet | Shows "Confirming payment" and keeps asking. Never shows paid. |
+| Payment failed or expired | Shows "Payment not completed". Pay again only shows if the booking can still be paid. |
+| Money arrived but the booking is not paid (late payment) | Shows "Payment received" and says BOQ staff will review it. |
+| Payment was refunded | Says so. |
+| Connection lost while starting a payment | Keeps the same `Idempotency-Key`, so a retry cannot charge twice. |
+| Receipt not ready or not the client's | Shows the server's message and a Try again button. |
+
+### Return links
+
+The app claims two addresses (Android: `AndroidManifest.xml`, iOS: `Info.plist`):
+
+- `qsps://app/payments/return?paymentId=N` works as it is.
+- `https://qsps.boq.gov.ph/payments/return?paymentId=N` is an Android App Link. Android only opens it in the app without asking after the web host serves `/.well-known/assetlinks.json` for this app. If the production host is different, change it in the manifest.
+
+Not done yet: iOS universal links need Associated Domains and an Apple team, so on iOS only the `qsps://` link works for now.
+
+### Code map
+
+`lib/features/payments/`
+
+- `data/`: models, repository, failure messages, rules for what the checkout browser may open
+- `presentation/providers/`: pay controller, status polling controller, receipt providers
+- `presentation/screens/`: pay, checkout browser, payment status, e-Receipt
+- `presentation/widgets/`: pay button launcher, PDF viewer (`pdfx`)
+
+### Trying it locally
+
+You need the backend with `PAYMENT_FAKE_ENABLED=true` and channels switched on for the fake provider. The fake provider has no checkout page, so the in-app browser lands on the return address at once and the app shows "Confirming payment". It turns to paid when the backend receives the provider's signed notification for that payment. Send one with the secret from `FAKE_PAYMENT_SECRET`.
+
+- Test the return link on an emulator:
+
+```bash
+adb shell am start -a android.intent.action.VIEW -d "qsps://app/payments/return?paymentId=N" ph.gov.boq.qsps
+```
+
+- If the PDF cannot be drawn on a device, the screen says so and Download PDF still works.
+- Tests: `flutter test test/features/payments`.

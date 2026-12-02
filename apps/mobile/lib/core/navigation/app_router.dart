@@ -17,6 +17,12 @@ import 'package:mobile/features/auth/presentation/screens/unlock_screen.dart';
 import 'package:mobile/features/bookings/presentation/providers/reschedule_controller.dart';
 import 'package:mobile/features/bookings/presentation/screens/booking_wizard_screen.dart';
 import 'package:mobile/features/bookings/presentation/screens/reschedule_screen.dart';
+import 'package:mobile/features/payments/data/checkout_navigation.dart';
+import 'package:mobile/features/payments/presentation/providers/pay_controller.dart';
+import 'package:mobile/features/payments/presentation/screens/checkout_browser_screen.dart';
+import 'package:mobile/features/payments/presentation/screens/payment_return_screen.dart';
+import 'package:mobile/features/payments/presentation/screens/payment_screen.dart';
+import 'package:mobile/features/payments/presentation/screens/receipt_screen.dart';
 import 'package:mobile/features/support/presentation/screens/help_screen.dart';
 import 'package:mobile/features/home/presentation/screens/home_screen.dart';
 import 'package:mobile/features/profile/data/client_profile.dart';
@@ -48,6 +54,12 @@ class AppRoutes {
   static const help = '/help';
   static const book = '/book';
   static const reschedule = '/reschedule';
+  static const pay = '/pay';
+  static const checkout = '/checkout';
+  static const receipt = '/receipt';
+
+  /// Also the address the app claims as a return link after paying.
+  static const paymentReturn = kPaymentReturnPath;
   static const home = '/';
 
   /// Shown only until the launch's first session check answers.
@@ -337,6 +349,44 @@ GoRouter appRouter(Ref ref) {
           }
           return RescheduleScreen(args: args);
         },
+      ),
+      GoRoute(
+        path: AppRoutes.pay,
+        builder: (context, state) {
+          final args = state.extra;
+          if (args is! PayArgs) {
+            return const Scaffold(body: Center(child: Text('Nothing to pay')));
+          }
+          return PaymentScreen(args: args);
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.checkout,
+        builder: (context, state) {
+          final args = state.extra;
+          if (args is! CheckoutArgs) {
+            return const Scaffold(body: Center(child: Text('Nothing to pay')));
+          }
+          return CheckoutBrowserScreen(args: args);
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.receipt,
+        builder: (context, state) {
+          final args = state.extra;
+          if (args is! ReceiptArgs) {
+            return const Scaffold(
+              body: Center(child: Text('No e-Receipt to show')),
+            );
+          }
+          return ReceiptScreen(args: args);
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.paymentReturn,
+        builder: (context, state) => PaymentReturnScreen(
+          paymentId: paymentIdFrom(state.uri.queryParameters['paymentId']),
+        ),
       ),
       GoRoute(
         path: AppRoutes.announcement,

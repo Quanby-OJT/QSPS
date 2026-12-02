@@ -104,4 +104,13 @@ class ApiConstants {
   static String get unpaidBooking => '$versionedUrl/bookings/unpaid';
   static String rescheduleBookingItem(int bookingId, int bookingItemId) =>
       '$versionedUrl/bookings/$bookingId/items/$bookingItemId/reschedule';
+
+  // Payments (MOB-3)
+  static String get payments => '$versionedUrl/payments';
+  static String paymentStatus(int paymentId) =>
+      '$versionedUrl/payments/$paymentId';
+  static String paymentReceipt(int paymentId) =>
+      '$versionedUrl/payments/$paymentId/receipt';
+  static String checkoutChannels(int bookingId) =>
+      '$versionedUrl/payments/checkout/$bookingId/channels';
 }
