@@ -157,6 +157,16 @@ describe("navItems", () => {
 					requiredPermission: ["payments.refunds:request", "payments.refunds:approve"],
 				}),
 				expect.objectContaining({
+					label: "My collections",
+					href: "/my-collections",
+					requiredPermission: "payments.onsite:collect",
+				}),
+				expect.objectContaining({
+					label: "Collection reports",
+					href: "/collection-reports",
+					requiredPermission: "payments.deposits:verify",
+				}),
+				expect.objectContaining({
 					label: "User Management",
 					href: "/user-management",
 					section: "Administration",
@@ -335,7 +345,7 @@ describe("navItems", () => {
 					"reports.dashboard:read",
 				],
 			}).map(item => item.label)
-		).toEqual(["Dashboard", "Cashier", "Payment exceptions", "Refunds"])
+		).toEqual(["Dashboard", "Cashier", "Payment exceptions", "Refunds", "My collections"])
 
 		// ADM-3: the Audit log link needs audit.logs:read.
 		expect(
@@ -359,6 +369,8 @@ describe("navItems", () => {
 			"Cashier",
 			"Payment exceptions",
 			"Refunds",
+			"My collections",
+			"Collection reports",
 			"User Management",
 			"Locations",
 			"Services",
@@ -428,6 +440,8 @@ describe("navItems", () => {
 		expect(getDashboardRouteTitle("/cashier")).toBe("Cashier")
 		expect(getDashboardRouteTitle("/payment-exceptions")).toBe("Payment exceptions")
 		expect(getDashboardRouteTitle("/refunds")).toBe("Refunds")
+		expect(getDashboardRouteTitle("/my-collections")).toBe("My collections")
+		expect(getDashboardRouteTitle("/collection-reports")).toBe("Collection reports")
 		expect(getDashboardRouteTitle("/seminars")).toBe("Seminars")
 	})
 

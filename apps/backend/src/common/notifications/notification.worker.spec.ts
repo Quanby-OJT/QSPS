@@ -1,4 +1,5 @@
 import { Logger } from "@nestjs/common"
+
 import { createSmsSender, smsDestinationKey } from "@repo/auth/sms"
 
 import { db } from "@/common/database/database.client"
@@ -6,7 +7,8 @@ import type { PdfService } from "@/common/pdf/pdf.service"
 import type { ReceiptService } from "@/modules/v1/payments/receipts.service"
 
 import type { EmailSender } from "./email-sender.token"
-import { NotificationWorker } from "./notification.worker"
+import { NotificationWorker, pushData } from "./notification.worker"
+import type { PushSender } from "./push/push-sender"
 
 jest.mock("@/common/database/database.client", () => ({ db: { transaction: jest.fn() } }))
 jest.mock("@/modules/v1/payments/receipts.service", () => ({ ReceiptService: jest.fn() }))
@@ -21,10 +23,12 @@ describe("NotificationWorker", () => {
 	const send = jest.fn()
 	const renderForOwner = jest.fn()
 	const qrPng = jest.fn()
+	const pushSend = jest.fn()
 	const worker = new NotificationWorker(
 		{ send } as EmailSender,
 		{ renderForOwner } as unknown as ReceiptService,
-		{ qrPng } as unknown as PdfService
+		{ qrPng } as unknown as PdfService,
+		{ send: pushSend } as PushSender
 	)
 	const row = {
 		id: 1,
@@ -182,6 +186,127 @@ describe("NotificationWorker", () => {
 		await worker.processOne(now)
 		expect(createSmsSender).not.toHaveBeenCalled()
 		expect(set).toHaveBeenCalledWith({ status: "failed", attempts: 1 })
+	})
+
+	describe("push (MOB-5)", () => {
+		const push = {
+			...row,
+			channel: "push",
+			payload: { bookingId: 41, paymentId: 20, referenceNumber: "QSPS-261123-ABC123" },
+		}
+
+		/** A due push row, its recipient, then the phones registered to them. */
+		function pushTransaction(rows: unknown[], phones: { id: number; token: string }[]) {
+			const lock = jest.fn().mockResolvedValue(rows)
+			const set = jest.fn().mockReturnValue({ where: jest.fn().mockResolvedValue([]) })
+			const deleteWhere = jest.fn().mockResolvedValue([])
+			const select = jest
+				.fn()
+				.mockReturnValueOnce({
+					from: () => ({ where: () => ({ orderBy: () => ({ limit: () => ({ for: lock }) }) }) }),
+				})
+				.mockReturnValueOnce({
+					from: () => ({ where: () => Promise.resolve([{ email: "client@example.test" }]) }),
+				})
+				.mockReturnValueOnce({ from: () => ({ where: () => Promise.resolve(phones) }) })
+			const tx = {
+				select,
+				update: () => ({ set }),
+				delete: jest.fn(() => ({ where: deleteWhere })),
+			}
+			;(db.transaction as jest.Mock).mockImplementation(async callback => callback(tx))
+			return { set, tx, deleteWhere }
+		}
+
+		it("sends to every registered phone with the event and Reference Number only", async () => {
+			pushSend.mockResolvedValue("sent")
+			const { set, tx } = pushTransaction(
+				[push],
+				[
+					{ id: 1, token: "token-phone-1" },
+					{ id: 2, token: "token-phone-2" },
+				]
+			)
+			await expect(worker.processOne(now)).resolves.toBe(true)
+			const message = {
+				title: "Payment received",
+				body: "We received your payment. Your e-Receipt is ready. Reference: QSPS-261123-ABC123",
+				data: {
+					template: "payment_received",
+					referenceNumber: "QSPS-261123-ABC123",
+					bookingId: "41",
+					paymentId: "20",
+				},
+			}
+			expect(pushSend).toHaveBeenNthCalledWith(1, "token-phone-1", message)
+			expect(pushSend).toHaveBeenNthCalledWith(2, "token-phone-2", message)
+			expect(send).not.toHaveBeenCalled()
+			expect(renderForOwner).not.toHaveBeenCalled()
+			expect(tx.delete).not.toHaveBeenCalled()
+			expect(set).toHaveBeenCalledWith({ status: "sent", attempts: 1 })
+		})
+
+		it("removes a token the push service rejects and still delivers to the others", async () => {
+			pushSend.mockResolvedValueOnce("invalid").mockResolvedValueOnce("sent")
+			const { set, tx } = pushTransaction(
+				[push],
+				[
+					{ id: 1, token: "token-dead" },
+					{ id: 2, token: "token-live" },
+				]
+			)
+			await worker.processOne(now)
+			expect(tx.delete).toHaveBeenCalledTimes(1)
+			expect(set).toHaveBeenCalledWith({ status: "sent", attempts: 1 })
+		})
+
+		it("marks the push failed when every token was rejected", async () => {
+			pushSend.mockResolvedValue("invalid")
+			const { set, tx } = pushTransaction([push], [{ id: 1, token: "token-dead" }])
+			await worker.processOne(now)
+			expect(tx.delete).toHaveBeenCalledTimes(1)
+			expect(set).toHaveBeenCalledWith({ status: "failed", attempts: 1 })
+		})
+
+		it("does not send after the client turned push off or signed out (no phone left)", async () => {
+			const { set } = pushTransaction([push], [])
+			await worker.processOne(now)
+			expect(pushSend).not.toHaveBeenCalled()
+			expect(set).toHaveBeenCalledWith({ status: "failed", attempts: 1 })
+		})
+
+		it("retries when no phone got it and the service may accept it later", async () => {
+			pushSend.mockRejectedValue(new Error("Push service declined the message (UNAVAILABLE)"))
+			const { set } = pushTransaction([push], [{ id: 1, token: "token-phone-1" }])
+			await worker.processOne(now)
+			expect(set).toHaveBeenCalledWith({
+				status: "queued",
+				attempts: 1,
+				nextAttemptAt: new Date(now.getTime() + 60_000),
+			})
+			expect(warn).not.toHaveBeenCalledWith(expect.stringContaining("token-phone-1"))
+		})
+
+		it("does not resend to a phone that got it when another phone failed", async () => {
+			pushSend.mockResolvedValueOnce("sent").mockRejectedValueOnce(new Error("UNAVAILABLE"))
+			const { set } = pushTransaction(
+				[push],
+				[
+					{ id: 1, token: "token-phone-1" },
+					{ id: 2, token: "token-phone-2" },
+				]
+			)
+			await worker.processOne(now)
+			expect(set).toHaveBeenCalledWith({ status: "sent", attempts: 1 })
+		})
+
+		it("puts only strings in the data the app reads", () => {
+			expect(pushData("booking_confirmed", { bookingId: 7, referenceNumber: "QSPS-1" })).toEqual({
+				template: "booking_confirmed",
+				bookingId: "7",
+				referenceNumber: "QSPS-1",
+			})
+		})
 	})
 
 	it("does not send email when no due row is available", async () => {

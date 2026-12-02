@@ -6,6 +6,7 @@ import 'package:mobile/features/auth/data/auth_repository.dart';
 import 'package:mobile/features/auth/data/models/session_model.dart';
 import 'package:mobile/features/auth/data/models/user_model.dart';
 import 'package:mobile/features/auth/data/two_factor_repository.dart';
+import 'package:mobile/features/push/presentation/providers/push_providers.dart';
 import 'package:mobile/services/analytics/analytics_identity_marker.dart';
 import 'package:posthog_flutter/posthog_flutter.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
@@ -170,6 +171,14 @@ class AuthState extends _$AuthState {
 
     state = const AsyncLoading();
     try {
+      // MOB-5: stop pushes to this phone while the session still exists to
+      // authorize the request. Bounded and never fatal: sign-out completes
+      // on the device whatever the network does.
+      if (ref.read(pushMessagingProvider) != null) {
+        try {
+          await ref.read(pushRegistrationProvider).signOut();
+        } catch (_) {}
+      }
       await ref.read(authRepositoryProvider).signOut();
     } finally {
       // Always clear local session even if the backend call fails,

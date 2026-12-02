@@ -386,3 +386,24 @@ Confirmation is the normal signed provider notification (Flow C); the kiosk's re
 | `POST /v1/refund-requests/{id}/settle` | `payments.refunds:approve` | `{ settlementReference }` for an approved refund: Payment and Booking `refunded`, places released, client notified (`refund_settled`) |
 
 Segregation of duties: the user who filed a request gets 403 (audited, reason `segregation_of_duties`) when they try to decide or settle it. A refund opened from a payment exception (PAY-6) refunds that Payment only and leaves the Booking as it is. The screen is `/refunds` in the admin portal.
+
+## Daily closing and deposits (PAY-10)
+
+`CollectionReportService` (`src/modules/v1/payments/`) keeps the daily Report of Collections and Deposits (TOR VIII.1-3, PRD A5). An onsite Payment belongs to the Manila date of its Receipt and the Location of its Booking's first item; closing a day locks those Payments into the report (`payments.collection_report_id`).
+
+| Route | Permission | What it does |
+| --- | --- | --- |
+| `GET /v1/my-collections/days/open` | `payments.onsite:collect` | The caller's days not closed yet, with totals by tender and an `overdue` flag |
+| `GET /v1/my-collections?status=` | `payments.onsite:collect` | The caller's reports |
+| `POST /v1/my-collections` | `payments.onsite:collect` | `{ businessDate, locationId }`: closes the day (not a future day, Location in Scope). Closing again adds later collections while the report is not verified. Strict throttle |
+| `GET /v1/my-collections/{id}` | `payments.onsite:collect` | One of the caller's reports: receipts in sequence, totals, deposits |
+| `POST /v1/my-collections/slips` | `payments.onsite:collect` | Multipart `file`: the deposit slip (JPG, PNG or PDF, 5 MB). Returns `slipKey`. Strict throttle |
+| `POST /v1/my-collections/{id}/deposits` | `payments.onsite:collect` | `{ bank, depositedOn, reference, amountCentavos, slipKey }`. Strict throttle |
+| `GET /v1/my-collections/{id}/export?format=pdf\|xlsx` | `payments.onsite:collect` | The report as PDF or Excel |
+| `GET /v1/my-collections/{id}/deposits/{depositId}/slip` | `payments.onsite:collect` | The slip file |
+| `GET /v1/collection-reports?status=` | `payments.deposits:verify` | Reports and open days at the caller's Locations |
+| `GET /v1/collection-reports/{id}` | `payments.deposits:verify` | One report (404, audited, outside Scope) |
+| `POST /v1/collection-reports/{id}/verify` | `payments.deposits:verify` | Verifies a closed report with at least one deposit |
+| `GET /v1/collection-reports/{id}/export`, `.../deposits/{depositId}/slip` | `payments.deposits:verify` | As above |
+
+Segregation of duties: the collector gets 403 (audited, reason `segregation_of_duties`) when they try to verify their own report. A day still open after the next working day (weekends skipped) is overdue. The screens are `/my-collections` (Cashier and Collecting Officer) and `/collection-reports` (Module Admin) in the admin portal.

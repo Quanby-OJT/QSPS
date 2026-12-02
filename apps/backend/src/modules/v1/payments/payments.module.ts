@@ -1,11 +1,18 @@
 import { Module } from "@nestjs/common"
 
+import { ExportModule } from "@/common/export/export.module"
 import { PdfModule } from "@/common/pdf/pdf.module"
 import { ScopeModule } from "@/common/scope/scope.module"
+import { StorageModule } from "@/common/storage/storage.module"
 
 import { BookingsModule } from "../bookings/bookings.module"
 import { CashierController } from "./cashier.controller"
 import { CashierService } from "./cashier.service"
+import {
+	CollectionReportsController,
+	MyCollectionsController,
+} from "./collection-reports.controller"
+import { CollectionReportService } from "./collection-reports.service"
 import { KioskController, KioskDevicesController } from "./kiosks.controller"
 import { KioskService } from "./kiosks.service"
 import { PaymentExceptionsController } from "./payment-exceptions.controller"
@@ -23,7 +30,7 @@ import { RefundRequestsController } from "./refund-requests.controller"
 import { RefundRequestService } from "./refund-requests.service"
 
 @Module({
-	imports: [BookingsModule, PdfModule, ScopeModule],
+	imports: [BookingsModule, ExportModule, PdfModule, ScopeModule, StorageModule],
 	controllers: [
 		PaymentsController,
 		PaymentNotificationsController,
@@ -34,6 +41,8 @@ import { RefundRequestService } from "./refund-requests.service"
 		RefundRequestsController,
 		KioskController,
 		KioskDevicesController,
+		MyCollectionsController,
+		CollectionReportsController,
 	],
 	providers: [
 		PaymentService,
@@ -43,6 +52,7 @@ import { RefundRequestService } from "./refund-requests.service"
 		PaymentExceptionsService,
 		RefundRequestService,
 		KioskService,
+		CollectionReportService,
 		PaymentProviderRegistry,
 		{ provide: PAYMENT_PROVIDERS, useFactory: buildPaymentProviders },
 	],

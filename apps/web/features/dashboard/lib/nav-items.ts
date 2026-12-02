@@ -124,6 +124,20 @@ export const navItems: readonly DashboardNavItem[] = [
 		requiredPermission: ["payments.refunds:request", "payments.refunds:approve"],
 	},
 	{
+		// PAY-10: the collecting officer closes the day and records deposits.
+		label: "My collections",
+		href: "/my-collections",
+		icon: Ticket01Icon,
+		requiredPermission: "payments.onsite:collect",
+	},
+	{
+		// PAY-10: supervisors see every officer's days and verify deposits.
+		label: "Collection reports",
+		href: "/collection-reports",
+		icon: CheckmarkCircle02Icon,
+		requiredPermission: "payments.deposits:verify",
+	},
+	{
 		label: "User Management",
 		href: "/user-management",
 		icon: UserMultipleIcon,

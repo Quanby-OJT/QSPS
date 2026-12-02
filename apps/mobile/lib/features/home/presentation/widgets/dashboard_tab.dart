@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile/core/widgets/tour_item.dart';
+import 'package:mobile/features/bookings/presentation/widgets/booking_entry_card.dart';
 import 'package:mobile/features/auth/presentation/providers/auth_provider.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
 
@@ -25,7 +26,7 @@ class DashboardTab extends ConsumerWidget {
         ),
       ),
       body: SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -144,6 +145,8 @@ class DashboardTab extends ConsumerWidget {
                   ),
                 ),
               ),
+              const SizedBox(height: 12),
+              const BookingEntryCard(),
             ],
           ),
         ),

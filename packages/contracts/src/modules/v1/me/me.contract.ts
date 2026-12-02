@@ -3,7 +3,10 @@ import { oc } from "@orpc/contract"
 import {
 	AcceptPrivacyNoticeSchema,
 	ClientProfileSchema,
+	DeviceTokenResultSchema,
 	MePermissionsSchema,
+	RegisterDeviceTokenSchema,
+	RemoveDeviceTokenSchema,
 	RequestSmsCodeSchema,
 	SmsCodeSentSchema,
 	SmsSettingsSchema,
@@ -103,4 +106,28 @@ export const meContract = {
 		})
 		.input(UpdateSmsPreferencesSchema)
 		.output(SmsSettingsSchema),
+
+	registerDeviceToken: oc
+		.route({
+			method: "POST",
+			path: "/me/device-tokens",
+			summary: "Register this phone for push notifications",
+			description:
+				"Saves the phone's push token for the signed-in user (MOB-5). Registering a token that another account used moves it to this account. Requires `account.profile:manage`.",
+			tags: ["Me"],
+		})
+		.input(RegisterDeviceTokenSchema)
+		.output(DeviceTokenResultSchema),
+
+	removeDeviceToken: oc
+		.route({
+			method: "POST",
+			path: "/me/device-tokens/remove",
+			summary: "Stop push notifications to this phone",
+			description:
+				"Removes the phone's push token from the signed-in user, on sign-out or when push is turned off (MOB-5). A token that is not registered to this user is ignored. Requires `account.profile:manage`.",
+			tags: ["Me"],
+		})
+		.input(RemoveDeviceTokenSchema)
+		.output(DeviceTokenResultSchema),
 }

@@ -1,6 +1,6 @@
 import { eq, inArray } from "drizzle-orm"
 
-import { bookings, notifications, users } from "@repo/db/schema"
+import { bookings, deviceTokens, notifications, users } from "@repo/db/schema"
 
 import { db } from "@/common/database/database.client"
 import { bindDbBackedTests } from "@/testing/db-ready"
@@ -22,7 +22,7 @@ describe("NotificationService.enqueue (NTF-1)", () => {
 
 	const dbTests = bindDbBackedTests({
 		label: "ntf1",
-		relations: ["users", "bookings", "notifications"],
+		relations: ["users", "bookings", "notifications", "device_tokens"],
 		database: db,
 	})
 	const itDb = dbTests.itDb
@@ -39,6 +39,7 @@ describe("NotificationService.enqueue (NTF-1)", () => {
 
 	afterEach(async () => {
 		if (!dbTests.ready) return
+		await db.delete(deviceTokens).where(eq(deviceTokens.userId, userId))
 		await db.delete(notifications).where(eq(notifications.userId, userId))
 		if (bookingIds.length) {
 			await db.delete(bookings).where(inArray(bookings.id, bookingIds))
@@ -203,6 +204,45 @@ describe("NotificationService.enqueue (NTF-1)", () => {
 				await db.delete(bookings).where(eq(bookings.clientId, mobileOnlyId))
 				await db.delete(users).where(eq(users.id, mobileOnlyId))
 			}
+		}
+	)
+
+	itDb("queues no push when the client has no phone registered (MOB-5)", async () => {
+		const booking = await makeBooking()
+
+		await db.transaction(tx =>
+			NotificationService.enqueue(tx, booking.id, "booking_confirmed", "mob5-none")
+		)
+
+		expect((await queued()).filter(row => row.channel === "push")).toEqual([])
+	})
+
+	itDb(
+		"queues one push per event for a client with phones, carrying no personal data (MOB-5)",
+		async () => {
+			const booking = await makeBooking()
+			await db.insert(deviceTokens).values([
+				{ userId, platform: "android", token: `${marker}-token-android-000001` },
+				{ userId, platform: "ios", token: `${marker}-token-ios-000000002` },
+			])
+
+			await db.transaction(async tx => {
+				await NotificationService.enqueue(tx, booking.id, "payment_received", "mob5-paid", {
+					paymentId: 9,
+					amountCentavos: 15000,
+				})
+				await NotificationService.enqueue(tx, booking.id, "payment_received", "mob5-paid", {
+					paymentId: 9,
+				})
+			})
+
+			const pushes = (await queued()).filter(row => row.channel === "push")
+			expect(pushes).toHaveLength(1)
+			expect(pushes[0]).toMatchObject({
+				template: "payment_received",
+				status: "queued",
+				payload: { bookingId: booking.id, referenceNumber: booking.referenceNumber, paymentId: 9 },
+			})
 		}
 	)
 })
