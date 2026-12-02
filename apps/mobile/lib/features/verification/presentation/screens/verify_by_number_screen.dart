@@ -14,6 +14,19 @@ class VerifyByNumberScreen extends StatefulWidget {
   /// The code printed beside a document's number has this many characters.
   static const int codeLength = 8;
 
+  /// The server's rule for a printed document number, after upper-casing.
+  static final RegExp numberPattern = RegExp(r'^[A-Z0-9][A-Z0-9-]{4,99}$');
+
+  /// The server's rule for the code: 8 letters, digits, "-" or "_".
+  static final RegExp codePattern = RegExp(r'^[A-Za-z0-9_-]{8}$');
+
+  /// A number as typed or pasted, ready to check and send: trimmed, in
+  /// capitals, with look-alike dashes from PDFs and chats made plain "-".
+  static String cleanNumber(String value) => value
+      .trim()
+      .toUpperCase()
+      .replaceAll(RegExp('[\u2010-\u2015\u2212]'), '-');
+
   @override
   State<VerifyByNumberScreen> createState() => _VerifyByNumberScreenState();
 }
@@ -36,7 +49,7 @@ class _VerifyByNumberScreenState extends State<VerifyByNumberScreen> {
       AppRoutes.verification,
       extra: VerificationArgs(
         request: typedRequest(
-          documentNumber: _number.text.trim(),
+          documentNumber: VerifyByNumberScreen.cleanNumber(_number.text),
           code: _code.text.trim(),
         ),
       ),
@@ -70,9 +83,18 @@ class _VerifyByNumberScreenState extends State<VerifyByNumberScreen> {
                     labelText: 'Document number',
                     border: OutlineInputBorder(),
                   ),
-                  validator: (value) => (value ?? '').trim().isEmpty
-                      ? 'Enter the document number.'
-                      : null,
+                  textCapitalization: TextCapitalization.characters,
+                  validator: (value) {
+                    final number = VerifyByNumberScreen.cleanNumber(
+                      value ?? '',
+                    );
+                    if (number.isEmpty) return 'Enter the document number.';
+                    if (!VerifyByNumberScreen.numberPattern.hasMatch(number)) {
+                      return 'Enter the number as printed, like '
+                          'ICV-MNL-2026-000010.';
+                    }
+                    return null;
+                  },
                 ),
                 const SizedBox(height: AppSpacing.s16),
                 TextFormField(
@@ -86,11 +108,12 @@ class _VerifyByNumberScreenState extends State<VerifyByNumberScreen> {
                     border: OutlineInputBorder(),
                   ),
                   validator: (value) =>
-                      (value ?? '').trim().length ==
-                          VerifyByNumberScreen.codeLength
+                      VerifyByNumberScreen.codePattern.hasMatch(
+                        (value ?? '').trim(),
+                      )
                       ? null
                       : 'The code has ${VerifyByNumberScreen.codeLength} '
-                            'characters.',
+                            'letters or digits.',
                   onFieldSubmitted: (_) => _check(),
                 ),
                 const SizedBox(height: AppSpacing.s16),
