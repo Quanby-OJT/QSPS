@@ -19,9 +19,20 @@ import {
 	type IdentityStamped,
 } from "@/services/tanstack-query/paused-mutation-identity"
 import { toBooking, type BookingJson } from "@/features/bookings/api/bookings.hooks"
+import { toItem, type ItemJson } from "@/features/processing/api/processing.hooks"
 import { env } from "@/env"
 
 const API_BASE = `${env.NEXT_PUBLIC_API_BASE_URL}/${env.NEXT_PUBLIC_API_VERSION}`
+let offlineReplayTail: Promise<void> = Promise.resolve()
+
+function serializeOfflineReplay<T>(run: () => Promise<T>): Promise<T> {
+	const replay = offlineReplayTail.then(run, run)
+	offlineReplayTail = replay.then(
+		() => undefined,
+		() => undefined
+	)
+	return replay
+}
 
 export const offlineMutationKeys = {
 	all: ["offline"] as const,
@@ -34,6 +45,8 @@ export interface OfflineOperationMeta {
 	clientOpId: string
 	/** ISO timestamp when the staff member saved the entry offline. */
 	createdAt: string
+	/** Earlier client operation IDs that must apply before this entry. */
+	dependsOn?: string[]
 	/** Human-readable label shown in the pending-operations list. */
 	summary: string
 }
@@ -76,12 +89,47 @@ export interface PendingOfflineOperation {
 	status: "pending" | "syncing" | "failed"
 }
 
-export function createOfflineOperationMeta(summary: string): OfflineOperationMeta {
+export function createOfflineOperationMeta(
+	summary: string,
+	dependsOn: readonly string[] = []
+): OfflineOperationMeta {
 	return {
 		clientOpId: crypto.randomUUID(),
 		createdAt: new Date().toISOString(),
+		dependsOn: [...dependsOn],
 		summary,
 	}
+}
+
+/** Repeated offline assessments on one item must replay after earlier assessments. */
+export function dependenciesForAssessment(
+	queryClient: QueryClient,
+	bookingItemId: number
+): string[] {
+	return queryClient
+		.getMutationCache()
+		.getAll()
+		.filter(mutation => {
+			const key = mutation.options.mutationKey
+			return (
+				Array.isArray(key) && key[0] === "offline" && key[1] === "processing" && key[2] === "assess"
+			)
+		})
+		.filter(
+			mutation =>
+				mutation.state.isPaused ||
+				mutation.state.status === "pending" ||
+				mutation.state.status === "error"
+		)
+		.map(mutation => mutation.state.variables as OfflineAssessmentVariables | undefined)
+		.filter(
+			(variables): variables is OfflineAssessmentVariables =>
+				variables?.bookingItemId === bookingItemId &&
+				Boolean(variables.op?.clientOpId) &&
+				belongsToCurrentIdentity(variables)
+		)
+		.sort((left, right) => left.op.createdAt.localeCompare(right.op.createdAt))
+		.map(variables => variables.op.clientOpId)
 }
 
 export function stampOfflineVariables<T extends { op: OfflineOperationMeta }>(
@@ -123,75 +171,67 @@ export function registerOfflineMutationDefaults(queryClient: QueryClient): void 
 	queryClient.setMutationDefaults(offlineMutationKeys.walkInCreate, {
 		// After a replay, reload the queue and the item so the screen shows the server's record.
 		onSuccess: () => queryClient.invalidateQueries({ queryKey: ["processing"] }),
-		mutationFn: async (variables: OfflineWalkInVariables): Promise<Booking> => {
-			if (!belongsToCurrentIdentity(variables)) {
-				throw new ApiError(403, "Offline operation belongs to a different signed-in user")
-			}
-
-			let clientId = variables.existingClientId
-			if (!clientId && variables.newClient) {
-				const createdClient = await postOfflineJson<{ id: string }>(
-					"/walk-in/clients",
-					`${variables.op.clientOpId}:client`,
-					variables.newClient
-				)
-				clientId = createdClient.id
-			}
-
-			const response = await postOfflineJson<BookingJson>(
-				"/walk-in/bookings",
-				variables.op.clientOpId,
-				{
-					clientId,
-					items: [
-						{
-							scheduleSlotId: variables.booking.scheduleSlotId,
-							...(variables.booking.form ? { form: variables.booking.form } : {}),
-						},
-					],
-					acceptedPolicyDocumentIds: variables.booking.acceptedPolicyDocumentIds,
+		mutationFn: (variables: OfflineWalkInVariables): Promise<Booking> =>
+			serializeOfflineReplay(async () => {
+				if (!belongsToCurrentIdentity(variables)) {
+					throw new ApiError(403, "Offline operation belongs to a different signed-in user")
 				}
-			)
 
-			return toBooking(response)
-		},
+				const response = await postOfflineJson<{
+					status: string
+					conflictReason: string | null
+					result: BookingJson | null
+				}>("/processing/sync", variables.op.clientOpId, {
+					clientOpId: variables.op.clientOpId,
+					capturedAt: variables.op.createdAt,
+					dependsOn: variables.op.dependsOn ?? [],
+					kind: "walk-in",
+					payload: {
+						existingClientId: variables.existingClientId,
+						newClient: variables.newClient,
+						booking: variables.booking,
+					},
+				})
+
+				if (response.status !== "applied" || !response.result) {
+					throw new ApiError(409, response.conflictReason ?? "Offline operation needs attention")
+				}
+				return toBooking(response.result)
+			}),
 	})
 
 	queryClient.setMutationDefaults(offlineMutationKeys.assessmentRecord, {
 		// After a replay, reload the queue and the item so the screen shows the server's record.
 		onSuccess: () => queryClient.invalidateQueries({ queryKey: ["processing"] }),
-		mutationFn: async (variables: OfflineAssessmentVariables): Promise<ProcessingItem> => {
-			if (!belongsToCurrentIdentity(variables)) {
-				throw new ApiError(403, "Offline operation belongs to a different signed-in user")
-			}
+		mutationFn: (variables: OfflineAssessmentVariables): Promise<ProcessingItem> =>
+			serializeOfflineReplay(async () => {
+				if (!belongsToCurrentIdentity(variables)) {
+					throw new ApiError(403, "Offline operation belongs to a different signed-in user")
+				}
 
-			// Start assessment offline only changes the screen, so open the item on
-			// the server first when it is still checked in or returned.
-			const current = await fetch(`${API_BASE}/processing/items/${variables.bookingItemId}`, {
-				credentials: "include",
-			})
-			if (current.ok) {
-				const { status } = (await current.json()) as { status?: string }
-				if (status === "checked_in" || status === "returned") {
-					await postOfflineJson<ProcessingItem>(
-						`/processing/items/${variables.bookingItemId}/open`,
-						`${variables.op.clientOpId}:open`,
-						{}
-					)
+				const response = await postOfflineJson<{
+					status: string
+					conflictReason: string | null
+					result: ItemJson | null
+				}>("/processing/sync", variables.op.clientOpId, {
+					clientOpId: variables.op.clientOpId,
+					capturedAt: variables.op.createdAt,
+					dependsOn: variables.op.dependsOn ?? [],
+					kind: "assessment",
+					payload: {
+						bookingItemId: variables.bookingItemId,
+						outcome: variables.outcome,
+						notes: variables.notes,
+						corrections: variables.corrections,
+						document: variables.document ?? null,
+						exemption: variables.exemption ?? null,
+					},
+				})
+				if (response.status !== "applied" || !response.result) {
+					throw new ApiError(409, response.conflictReason ?? "Offline operation needs attention")
 				}
-			}
-			return postOfflineJson<ProcessingItem>(
-				`/processing/items/${variables.bookingItemId}/assessments`,
-				variables.op.clientOpId,
-				{
-					outcome: variables.outcome,
-					notes: variables.notes,
-					corrections: variables.corrections,
-					document: variables.document ?? null,
-					exemption: variables.exemption ?? null,
-				}
-			)
-		},
+				return toItem(response.result)
+			}),
 	})
 }
 

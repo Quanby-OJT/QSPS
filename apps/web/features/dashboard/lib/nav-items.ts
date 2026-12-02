@@ -8,6 +8,7 @@ import {
 	File01Icon,
 	SecurityCheckIcon,
 	ShieldKeyIcon,
+	StarIcon,
 	Ticket01Icon,
 	UserGroupIcon,
 	UserMultipleIcon,
@@ -81,11 +82,24 @@ export const navItems: readonly DashboardNavItem[] = [
 		requiredPermission: "bookings.expedite:approve",
 	},
 	{
+		// BKG-7: book a designated person regardless of capacity.
+		label: "VIP booking",
+		href: "/vip-bookings",
+		icon: StarIcon,
+		requiredPermission: "bookings.vip:create",
+	},
+	{
 		// PRC-3: head approval and overrides. Processing Officers do not hold this key.
 		label: "Approvals",
 		href: "/processing/approvals",
 		icon: SecurityCheckIcon,
 		requiredPermission: "processing.assessments:approve",
+	},
+	{
+		label: "Offline sync",
+		href: "/processing/sync",
+		icon: Clock01Icon,
+		requiredPermission: "processing.offline:use",
 	},
 	{
 		// CRT-6: the day's seminar sessions: mark attendance and issue Food Safety Training Certificates.
@@ -114,6 +128,20 @@ export const navItems: readonly DashboardNavItem[] = [
 		href: "/refunds",
 		icon: File01Icon,
 		requiredPermission: ["payments.refunds:request", "payments.refunds:approve"],
+	},
+	{
+		// PAY-10: the collecting officer closes the day and records deposits.
+		label: "My collections",
+		href: "/my-collections",
+		icon: Ticket01Icon,
+		requiredPermission: "payments.onsite:collect",
+	},
+	{
+		// PAY-10: supervisors see every officer's days and verify deposits.
+		label: "Collection reports",
+		href: "/collection-reports",
+		icon: CheckmarkCircle02Icon,
+		requiredPermission: "payments.deposits:verify",
 	},
 	{
 		label: "User Management",

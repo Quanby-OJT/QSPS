@@ -58,8 +58,8 @@ async function fillNewMobileOnlyClient() {
 	await user.click(await screen.findByRole("button", { name: /create the client's account/i }))
 	await user.type(screen.getByLabelText(/full name/i), "Maria Santos")
 	await user.type(screen.getByLabelText(/birth date/i), "1990-02-01")
-	await user.type(screen.getByLabelText(/nationality/i), "Filipino")
-	await user.type(screen.getByLabelText(/^gender/i), "Female")
+	await user.selectOptions(screen.getByLabelText(/nationality/i), "Filipino")
+	await user.selectOptions(screen.getByLabelText(/^gender/i), "Female")
 	return user
 }
 

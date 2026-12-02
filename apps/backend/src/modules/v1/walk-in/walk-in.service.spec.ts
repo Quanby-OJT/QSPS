@@ -505,10 +505,42 @@ describe("WalkInService (PRC-2)", () => {
 			await expect(
 				service.createBooking(input, "officer-7", MANILA_SCOPE as never, NOW)
 			).resolves.toMatchObject({ kind: "walk-in" })
-			expect(bookingService.create).toHaveBeenCalledWith(input, "officer-7", NOW, {
-				clientId: "client-1",
-				locationId: 2,
-			})
+			expect(bookingService.create).toHaveBeenCalledWith(
+				input,
+				"officer-7",
+				NOW,
+				{
+					clientId: "client-1",
+					locationId: 2,
+				},
+				undefined
+			)
+		})
+
+		it("passes the caller transaction through to BookingService for sync replay", async () => {
+			selects([MANILA])
+			const transaction = {
+				select: jest
+					.fn()
+					.mockReturnValueOnce(query([{ id: "client-1" }]))
+					.mockReturnValueOnce(query([todaySlot])),
+			}
+
+			await service.createBooking(
+				input,
+				"officer-7",
+				MANILA_SCOPE as never,
+				NOW,
+				transaction as never
+			)
+
+			expect(bookingService.create).toHaveBeenCalledWith(
+				input,
+				"officer-7",
+				NOW,
+				{ clientId: "client-1", locationId: 2 },
+				transaction
+			)
 		})
 
 		it("answers 404 and audits when the officer has no Location", async () => {

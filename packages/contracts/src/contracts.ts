@@ -158,6 +158,51 @@ export type {
 	ResolvePaymentReviewResult,
 } from "./modules/v1/payments/payment-exceptions.schema.js"
 
+// Collection report contracts + schemas (PAY-10)
+export {
+	myCollectionsContract,
+	collectionReportsContract,
+} from "./modules/v1/payments/collection-reports.contract.js"
+export {
+	COLLECTION_REPORT_STATUSES,
+	CollectionReportStatusSchema,
+	CollectionDateSchema,
+	CollectionTotalsSchema,
+	OpenCollectionDaySchema,
+	OpenCollectionDayListSchema,
+	CollectionReportSummarySchema,
+	CollectionReceiptSchema,
+	DepositSchema,
+	CollectionReportDetailSchema,
+	CollectionReportListSchema,
+	CollectionOverviewSchema,
+	CloseCollectionDaySchema,
+	UploadDepositSlipSchema,
+	DEPOSIT_SLIP_KEY_PATTERN,
+	DepositSlipUploadSchema,
+	RecordDepositSchema,
+	CollectionReportIdSchema,
+	ListCollectionReportsSchema,
+	CollectionReportExportSchema,
+} from "./modules/v1/payments/collection-reports.schema.js"
+export type {
+	CollectionReportStatus,
+	CollectionTotals,
+	OpenCollectionDay,
+	OpenCollectionDayList,
+	CollectionReportSummary,
+	CollectionReceipt,
+	Deposit,
+	CollectionReportDetail,
+	CollectionReportList,
+	CollectionOverview,
+	CloseCollectionDayInput,
+	DepositSlipUpload,
+	RecordDepositInput,
+	ListCollectionReportsInput,
+	CollectionReportExportInput,
+} from "./modules/v1/payments/collection-reports.schema.js"
+
 // Kiosk contracts + schemas (PAY-9)
 export { kioskContract, kioskDevicesContract } from "./modules/v1/payments/kiosks.contract.js"
 export {
@@ -269,6 +314,23 @@ export type {
 	CreateWalkInBookingInput,
 } from "./modules/v1/bookings/walk-in.schema.js"
 
+// VIP booking contracts + schemas (BKG-7)
+export { vipContract } from "./modules/v1/bookings/vip.contract.js"
+export {
+	MIN_VIP_JUSTIFICATION_LENGTH,
+	MAX_VIP_JUSTIFICATION_LENGTH,
+	VipSlotsRequestSchema,
+	VipSlotSchema,
+	VipSlotsSchema,
+	CreateVipBookingSchema,
+} from "./modules/v1/bookings/vip.schema.js"
+export type {
+	VipSlotsRequest,
+	VipSlot,
+	VipSlots,
+	CreateVipBookingInput,
+} from "./modules/v1/bookings/vip.schema.js"
+
 // Expedite booking contracts + schemas (BKG-6)
 export { expediteContract } from "./modules/v1/bookings/expedite.contract.js"
 export {
@@ -328,6 +390,10 @@ export {
 	APPROVAL_QUEUE_VIEWS,
 	ApprovalQueueViewSchema,
 	ApprovalQueueRequestSchema,
+	SyncOperationSchema,
+	SyncOperationResultSchema,
+	ResolveSyncOperationSchema,
+	SyncMonitorResponseSchema,
 	ApprovalQueueItemSchema,
 	ApprovalQueueSchema,
 	APPROVAL_DECISIONS,
@@ -350,6 +416,10 @@ export type {
 	AssessmentKind,
 	ApprovalQueueView,
 	ApprovalQueueRequest,
+	SyncOperationInput,
+	SyncOperationResult,
+	ResolveSyncOperationInput,
+	SyncMonitorResponse,
 	ApprovalQueueItem,
 	ApprovalQueue,
 	ApprovalDecision,
@@ -643,8 +713,13 @@ export type {
 	ArchivedAuditLogResponse,
 } from "./modules/v1/rbac/rbac.schema.js"
 
-// Current-user access, profile and SMS settings schemas (AUTH-1, NTF-2)
+// Current-user access, profile, SMS settings and push token schemas (AUTH-1, NTF-2, MOB-5)
 export { meContract } from "./modules/v1/me/me.contract.js"
+export {
+	cleanMobileInput,
+	GENDER_OTHER,
+	NATIONALITY_OPTIONS,
+} from "./modules/v1/me/profile-options.js"
 export {
 	MePermissionsSchema,
 	ClientProfileSchema,
@@ -657,6 +732,11 @@ export {
 	VerifySmsCodeSchema,
 	UpdateSmsPreferencesSchema,
 	SmsCodeSentSchema,
+	DEVICE_PLATFORMS,
+	DevicePlatformSchema,
+	RegisterDeviceTokenSchema,
+	RemoveDeviceTokenSchema,
+	DeviceTokenResultSchema,
 } from "./modules/v1/me/me.schema.js"
 export type {
 	MePermissions,
@@ -668,6 +748,9 @@ export type {
 	RequestSmsCodeInput,
 	VerifySmsCodeInput,
 	UpdateSmsPreferencesInput,
+	DevicePlatform,
+	RegisterDeviceTokenInput,
+	RemoveDeviceTokenInput,
 } from "./modules/v1/me/me.schema.js"
 
 // Gender and Development flash screen (AUTH-4)

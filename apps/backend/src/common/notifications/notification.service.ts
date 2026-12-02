@@ -1,7 +1,7 @@
-import { eq } from "drizzle-orm"
+import { count, eq } from "drizzle-orm"
 
 import { normalizeSmsNumber, smsDestinationKey } from "@repo/auth/sms"
-import { bookings, notifications, users } from "@repo/db/schema"
+import { bookings, deviceTokens, notifications, users } from "@repo/db/schema"
 
 import { isPlaceholderEmail } from "@/common/users/placeholder-email"
 import type { Transaction } from "@/modules/v1/bookings/bookings.service"
@@ -51,6 +51,8 @@ export const SMS_EVENT_TEXT: Partial<Record<NotificationTemplate, string>> = {
  * so enqueuing the same event twice queues one message. Only the outbox worker
  * changes `status`. NTF-2: an SMS is queued beside the email for the events in
  * `SMS_EVENT_TEXT` when the client has a verified number and SMS turned on.
+ * MOB-5: a push is queued for every event when the client has at least one
+ * phone registered (`device_tokens`); the worker sends it to each of them.
  */
 export class NotificationService {
 	static async enqueue(
@@ -117,6 +119,29 @@ export class NotificationService {
 						destinationKey: smsDestinationKey(process.env.BETTER_AUTH_SECRET ?? "", mobile),
 					},
 					dedupeKey: JSON.stringify(["sms", booking.userId, template, eventId]),
+				})
+				.onConflictDoNothing({ target: notifications.dedupeKey })
+		}
+
+		// MOB-5: only the Reference Number, the Booking id and, for payment
+		// events, the payment id travel with a push; the app opens the screen.
+		const [phones] = await tx
+			.select({ total: count() })
+			.from(deviceTokens)
+			.where(eq(deviceTokens.userId, booking.userId))
+		if (phones && phones.total > 0) {
+			await tx
+				.insert(notifications)
+				.values({
+					userId: booking.userId,
+					channel: "push",
+					template,
+					payload: {
+						bookingId,
+						referenceNumber: booking.referenceNumber,
+						...(typeof payload.paymentId === "number" ? { paymentId: payload.paymentId } : {}),
+					},
+					dedupeKey: JSON.stringify(["push", booking.userId, template, eventId]),
 				})
 				.onConflictDoNothing({ target: notifications.dedupeKey })
 		}

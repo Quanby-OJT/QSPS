@@ -20,9 +20,25 @@ import { RequirePermissions } from "@/shared/decorators/require-permissions.deco
 import { IdempotencyInterceptor } from "@/shared/interceptors/idempotency.interceptor"
 
 import { ProcessingService } from "./processing.service"
+import { SyncService } from "./sync.service"
 
 function actorId(session?: UserSession): string | null {
 	return session?.user?.id ?? null
+}
+
+function syncTargetId(operation: {
+	kind: "walk-in" | "assessment"
+	payload: Record<string, unknown>
+}): number | null {
+	const booking = operation.payload.booking
+	const raw =
+		operation.kind === "walk-in"
+			? booking && typeof booking === "object" && "scheduleSlotId" in booking
+				? booking.scheduleSlotId
+				: null
+			: operation.payload.bookingItemId
+	const targetId = Number(raw)
+	return Number.isInteger(targetId) && targetId > 0 ? targetId : null
 }
 
 /**
@@ -38,6 +54,7 @@ function actorId(session?: UserSession): string | null {
 export class ProcessingController {
 	constructor(
 		private readonly processingService: ProcessingService,
+		private readonly syncService: SyncService,
 		@Optional() @Inject(SCOPE_RESOLVER) private readonly scopeResolver?: ScopeResolver
 	) {}
 
@@ -151,6 +168,47 @@ export class ProcessingController {
 	async override(@Session() session?: UserSession) {
 		return implement(v1.processing.override).handler(async ({ input }) =>
 			this.processingService.override(input, actorId(session), await this.scopeOf(session))
+		)
+	}
+
+	@RequirePermissions("processing.offline:use")
+	@UseInterceptors(IdempotencyInterceptor)
+	@Implement(v1.processing.sync)
+	async sync(@Session() session?: UserSession) {
+		return implement(v1.processing.sync).handler(({ input }) =>
+			this.syncService.submit(input, actorId(session))
+		)
+	}
+
+	@RequirePermissions("processing.offline:use")
+	@Implement(v1.processing.syncMonitor)
+	async syncMonitor(@Session() session?: UserSession) {
+		return implement(v1.processing.syncMonitor).handler(async () => {
+			const operations = await this.syncService.list(actorId(session))
+			return {
+				operations: operations.flatMap(operation => {
+					if (operation.status !== "conflict" && operation.status !== "held") return []
+					return [
+						{
+							clientOpId: operation.clientOpId,
+							status: operation.status,
+							conflictReason: operation.conflictReason,
+							kind: operation.kind,
+							capturedAt: operation.capturedAt.toISOString(),
+							dependsOn: operation.dependsOn,
+							targetId: syncTargetId(operation),
+						},
+					]
+				}),
+			}
+		})
+	}
+
+	@RequirePermissions("processing.offline:use")
+	@Implement(v1.processing.resolveSync)
+	async resolveSync(@Session() session?: UserSession) {
+		return implement(v1.processing.resolveSync).handler(({ input }) =>
+			this.syncService.resolve(input, actorId(session))
 		)
 	}
 }

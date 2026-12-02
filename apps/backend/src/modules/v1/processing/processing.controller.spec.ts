@@ -22,6 +22,9 @@ jest.mock("@/config/api-versions.config", () => ({
 			approvals: {},
 			decide: {},
 			override: {},
+			sync: {},
+			syncMonitor: {},
+			resolveSync: {},
 		},
 	},
 }))
@@ -32,6 +35,9 @@ jest.mock("@/shared/interceptors/idempotency.interceptor", () => ({
 }))
 jest.mock("./processing.service", () => ({
 	ProcessingService: jest.fn(),
+}))
+jest.mock("./sync.service", () => ({
+	SyncService: jest.fn(),
 }))
 
 describe("ProcessingController permissions", () => {
@@ -59,6 +65,15 @@ describe("ProcessingController permissions", () => {
 			expect(
 				Reflect.getMetadata(REQUIRED_PERMISSIONS_KEY, ProcessingController.prototype[method])
 			).toEqual(["processing.assessments:approve"])
+		}
+	)
+
+	it.each(["sync", "syncMonitor", "resolveSync"] as const)(
+		"requires processing.offline:use to %s",
+		method => {
+			expect(
+				Reflect.getMetadata(REQUIRED_PERMISSIONS_KEY, ProcessingController.prototype[method])
+			).toEqual(["processing.offline:use"])
 		}
 	)
 })
