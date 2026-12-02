@@ -300,7 +300,7 @@ export class SyncService {
 		const payload = walkInPayload(operation.payload)
 		let clientId = payload.existingClientId
 		if (payload.newClient) {
-			clientId = await this.walkInService.createOrMatchOfflineClient(payload.newClient, staffId)
+			clientId = await this.walkInService.createOrMatchOfflineClient(payload.newClient, staffId, tx)
 		}
 		if (!clientId) {
 			throw new ORPCError("BAD_REQUEST", { message: "The walk-in client is missing" })

@@ -145,7 +145,9 @@ export class WalkInService {
 	async createClient(
 		input: CreateWalkInClientInput,
 		actorId: string | null,
-		now: Date = new Date()
+		now: Date = new Date(),
+		/** OFF-2: join the sync transaction, so the audit-log lock is not taken twice. */
+		transaction?: Transaction
 	): Promise<WalkInClient> {
 		const staffId = requireActor(actorId)
 		const email = input.email ? input.email.trim().toLowerCase() : null
@@ -156,7 +158,9 @@ export class WalkInService {
 			})
 		}
 
-		const created = await db.transaction(async tx => {
+		const run = <T>(work: (tx: Transaction) => Promise<T>): Promise<T> =>
+			transaction ? work(transaction) : db.transaction(work)
+		const created = await run(async tx => {
 			const [existing] = await tx
 				.select({ id: users.id, email: users.email, accountType: users.accountType })
 				.from(users)
@@ -255,25 +259,31 @@ export class WalkInService {
 	/** OFF-2: reuse an account that appeared after this client was encoded offline. */
 	async createOrMatchOfflineClient(
 		input: CreateWalkInClientInput,
-		actorId: string | null
+		actorId: string | null,
+		/** OFF-2: the sync transaction, so the audit-log lock is not taken twice. */
+		transaction?: Transaction
 	): Promise<string> {
 		const email = input.email?.trim().toLowerCase()
 		const key = input.mobile ? mobileKey(input.mobile) : null
-		const matches = await db
-			.select({ id: users.id })
-			.from(users)
-			.where(
-				and(
-					eq(users.accountType, "client"),
-					isNull(users.deletedAt),
-					isNull(users.disabledAt),
-					or(
-						...(email ? [emailIs(email)] : []),
-						...(key ? [sql`${storedMobileKey()} = ${key}`] : [])
+		const run = <T>(work: (tx: Transaction) => Promise<T>): Promise<T> =>
+			transaction ? work(transaction) : db.transaction(work)
+		const matches = await run(reader =>
+			reader
+				.select({ id: users.id })
+				.from(users)
+				.where(
+					and(
+						eq(users.accountType, "client"),
+						isNull(users.deletedAt),
+						isNull(users.disabledAt),
+						or(
+							...(email ? [emailIs(email)] : []),
+							...(key ? [sql`${storedMobileKey()} = ${key}`] : [])
+						)
 					)
 				)
-			)
-			.limit(2)
+				.limit(2)
+		)
 
 		if (matches.length > 1) {
 			throw new ORPCError("CONFLICT", {
@@ -283,7 +293,7 @@ export class WalkInService {
 		}
 		if (matches[0]) return matches[0].id
 
-		const created = await this.createClient(input, actorId)
+		const created = await this.createClient(input, actorId, new Date(), transaction)
 		return created.id
 	}
 
