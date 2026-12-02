@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest"
 
-import { MePermissionsSchema, type MePermissions } from "./me.schema"
+import {
+	MePermissionsSchema,
+	RegisterDeviceTokenSchema,
+	RemoveDeviceTokenSchema,
+	type MePermissions,
+} from "./me.schema"
 
 describe("MePermissionsSchema", () => {
 	it("parses current-user roles and permissions", () => {
@@ -38,5 +43,25 @@ describe("MePermissionsSchema", () => {
 		})
 
 		expect(result.success).toBe(false)
+	})
+})
+
+describe("push token schemas (MOB-5)", () => {
+	const token = "dGVzdC10b2tlbg:APA91bHun4MxP5egoKMwt2KZFBaFUH-1RYqx"
+
+	it("accepts an Android or iOS token", () => {
+		expect(RegisterDeviceTokenSchema.parse({ platform: "android", token })).toEqual({
+			platform: "android",
+			token,
+		})
+		expect(RegisterDeviceTokenSchema.parse({ platform: "ios", token: ` ${token} ` }).token).toBe(
+			token
+		)
+	})
+
+	it("refuses another platform, a short value and spaces inside a token", () => {
+		expect(RegisterDeviceTokenSchema.safeParse({ platform: "web", token }).success).toBe(false)
+		expect(RemoveDeviceTokenSchema.safeParse({ token: "short" }).success).toBe(false)
+		expect(RemoveDeviceTokenSchema.safeParse({ token: `${token} ${token}` }).success).toBe(false)
 	})
 })

@@ -8,6 +8,7 @@ import 'package:mobile/core/widgets/tour_item.dart';
 import 'package:mobile/features/auth/presentation/providers/auth_provider.dart';
 import 'package:mobile/features/home/presentation/providers/tour_provider.dart';
 import 'package:mobile/features/home/presentation/widgets/notification_settings_tile.dart';
+import 'package:mobile/features/push/presentation/widgets/push_settings_tile.dart';
 import 'package:mobile/features/auth/presentation/widgets/biometric_unlock_tile.dart';
 import 'package:mobile/features/home/presentation/widgets/preview_features_tile.dart';
 import 'package:mobile/features/onboarding/presentation/providers/onboarding_provider.dart';
@@ -133,6 +134,7 @@ class SettingsTab extends ConsumerWidget {
 
           // Shown only while notifications are off.
           const NotificationSettingsTile(),
+          const PushSettingsTile(),
 
           // Shown only while the `mobile-preview` PostHog flag is on.
           const PreviewFeaturesTile(),
