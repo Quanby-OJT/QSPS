@@ -122,6 +122,10 @@ const pushText: Record<NotificationTemplate, string> = {
 	document_ready: "Your document is ready.",
 	document_revoked: "One of your documents was revoked.",
 	document_reissued: "One of your documents was reissued.",
+	// ADM-10: staff templates are email only; these keep the map complete.
+	change_request_pending: "A configuration change is waiting for your approval.",
+	change_request_approved: "Your configuration change was approved.",
+	change_request_rejected: "Your configuration change was rejected.",
 }
 
 /** Title and body of a push notification: the event and the Reference Number only. */
