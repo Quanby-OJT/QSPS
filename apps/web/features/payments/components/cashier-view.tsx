@@ -18,6 +18,7 @@ import { Badge } from "@/core/components/ui/badge"
 import { Button } from "@/core/components/ui/button"
 import { Input } from "@/core/components/ui/input"
 import { Label } from "@/core/components/ui/label"
+import { useHydrated } from "@/core/hooks/use-hydrated"
 import { ApiError } from "@/core/lib/api-error"
 import {
 	cashierReceiptUrl,
@@ -237,6 +238,15 @@ export function CashierView() {
 }
 
 function CashierOfflinePanel({ isOnline }: { isOnline: boolean }) {
+	// The session, queue and pending payments come from the browser's persisted
+	// cache, which the server does not have. Render after hydration so the
+	// server and client HTML match.
+	const hydrated = useHydrated()
+	if (!hydrated) return null
+	return <CashierOfflinePanelContent isOnline={isOnline} />
+}
+
+function CashierOfflinePanelContent({ isOnline }: { isOnline: boolean }) {
 	const queryClient = useQueryClient()
 	const queue = useCashierTodayQueueQuery()
 	const currentSession = useCurrentCashierSessionQuery()
