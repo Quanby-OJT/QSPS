@@ -142,6 +142,9 @@ describe("labels", () => {
 		expect(fieldHint(hold)).toBe("From 5 to 1440")
 		expect(fieldHint(expedite)).toBe("On or off")
 		expect(fieldHint(ticketUrl)).toBe("Leave blank to hide it on the Help page")
+		expect(fieldHint({ ...ticketUrl, area: "mobile" })).toBe(
+			"Leave blank to hide the update button"
+		)
 		expect(textInputType(ticketUrl)).toBe("url")
 		expect(textInputType({ ...ticketUrl, format: "phone" })).toBe("tel")
 		expect(textInputType({ ...ticketUrl, format: "text" })).toBe("text")

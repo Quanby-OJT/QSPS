@@ -62,6 +62,7 @@ export function formatPolicyValue(policy: Policy, value: AnyPolicyValue): string
 export function fieldHint(policy: Policy): string {
 	if (policy.type === "integer") return `From ${String(policy.min)} to ${String(policy.max)}`
 	if (policy.type === "boolean") return "On or off"
+	if (policy.area === "mobile") return "Leave blank to hide the update button"
 	return "Leave blank to hide it on the Help page"
 }
 
