@@ -21,6 +21,7 @@ import {
 	stampIdentity,
 	type IdentityStamped,
 } from "@/services/tanstack-query/paused-mutation-identity"
+import { isFinalServerAnswer } from "@/services/tanstack-query/server-answer"
 import { toBooking, type BookingJson } from "@/features/bookings/api/bookings.hooks"
 import { toItem, type ItemJson } from "@/features/processing/api/processing.hooks"
 import { env } from "@/env"
@@ -155,6 +156,11 @@ export function stampOfflineVariables<T extends { op: OfflineOperationMeta }>(
 	return stampIdentity(variables)
 }
 
+/** Network failures and 5xx answers are retried; the server dedupes by clientOpId. */
+function shouldRetryOfflineSync(failureCount: number, error: unknown): boolean {
+	return !isFinalServerAnswer(error) && failureCount < 5
+}
+
 async function postOfflineJson<T>(path: string, idempotencyKey: string, body: unknown): Promise<T> {
 	const response = await fetch(`${API_BASE}${path}`, {
 		method: "POST",
@@ -186,6 +192,7 @@ async function postOfflineJson<T>(path: string, idempotencyKey: string, body: un
  */
 export function registerOfflineMutationDefaults(queryClient: QueryClient): void {
 	queryClient.setMutationDefaults(offlineMutationKeys.walkInCreate, {
+		retry: shouldRetryOfflineSync,
 		// After a replay, reload the queue and the item so the screen shows the server's record.
 		onSuccess: () => queryClient.invalidateQueries({ queryKey: ["processing"] }),
 		mutationFn: (variables: OfflineWalkInVariables): Promise<Booking> =>
@@ -218,6 +225,7 @@ export function registerOfflineMutationDefaults(queryClient: QueryClient): void 
 	})
 
 	queryClient.setMutationDefaults(offlineMutationKeys.assessmentRecord, {
+		retry: shouldRetryOfflineSync,
 		// After a replay, reload the queue and the item so the screen shows the server's record.
 		onSuccess: () => queryClient.invalidateQueries({ queryKey: ["processing"] }),
 		mutationFn: (variables: OfflineAssessmentVariables): Promise<ProcessingItem> =>
@@ -252,6 +260,7 @@ export function registerOfflineMutationDefaults(queryClient: QueryClient): void 
 	})
 
 	queryClient.setMutationDefaults(offlineMutationKeys.onsitePayment, {
+		retry: shouldRetryOfflineSync,
 		onSuccess: () => {
 			void queryClient.invalidateQueries({ queryKey: ["cashier-offline"] })
 			void queryClient.invalidateQueries({ queryKey: ["payments", "cashier"] })
@@ -361,4 +370,34 @@ export function listPendingOfflineOperations(queryClient: QueryClient): PendingO
 		.map(toPendingOperation)
 		.filter((entry): entry is PendingOfflineOperation => entry !== null)
 		.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+}
+
+/**
+ * Re-sends offline operations that were in flight, or failed without a final
+ * server answer, when the page closed (for example the backend restarted
+ * mid-sync). Paused ones are left to `resumePausedMutations`. Operations of a
+ * different signed-in user are dropped, never sent.
+ */
+export function resumeInterruptedOfflineMutations(queryClient: QueryClient): number {
+	const cache = queryClient.getMutationCache()
+	const interrupted = cache
+		.getAll()
+		.filter(
+			mutation =>
+				isOfflineMutation(mutation) &&
+				!mutation.state.isPaused &&
+				(mutation.state.status === "pending" ||
+					(mutation.state.status === "error" && !isFinalServerAnswer(mutation.state.error)))
+		)
+	let resumed = 0
+	for (const mutation of interrupted) {
+		const variables = mutation.state.variables as Partial<OfflineQueuedVariables> | undefined
+		if (!variables?.op?.clientOpId || !belongsToCurrentIdentity(variables)) {
+			cache.remove(mutation)
+			continue
+		}
+		void mutation.continue().catch(() => undefined)
+		resumed++
+	}
+	return resumed
 }

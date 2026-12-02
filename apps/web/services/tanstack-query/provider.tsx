@@ -13,6 +13,7 @@ import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client
 import { del, get, set } from "idb-keyval"
 import { toast } from "sonner"
 
+import { resumeInterruptedOfflineMutations } from "@/features/processing/api/offline-mutations"
 import { setupOnlineManagerBridge } from "@/features/pwa/lib/online-manager-bridge"
 
 import {
@@ -122,6 +123,7 @@ export function QueryProvider({ children }: Readonly<{ children: React.ReactNode
 					)
 				}
 
+				resumeInterruptedOfflineMutations(queryClient)
 				void queryClient.resumePausedMutations()
 			}}
 			onError={() => {

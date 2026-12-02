@@ -2,6 +2,7 @@ import { cache } from "react"
 import { StandardRPCJsonSerializer } from "@orpc/client/standard"
 import { defaultShouldDehydrateQuery, isServer, QueryClient } from "@tanstack/react-query"
 
+import { isFinalServerAnswer } from "@/services/tanstack-query/server-answer"
 import { registerOfflineMutationDefaults } from "@/features/processing/api/offline-mutations"
 
 const serializer = new StandardRPCJsonSerializer({ customJsonSerializers: [] })
@@ -25,8 +26,22 @@ export function shouldDehydrateQuery(query: { state: { status: string } }) {
 	)
 }
 
-export function shouldDehydrateMutation(mutation: { state: { isPaused: boolean } }) {
-	return mutation.state.isPaused
+interface DehydratableMutation {
+	options?: { mutationKey?: readonly unknown[] }
+	state: { isPaused: boolean; status?: string; error?: unknown }
+}
+
+/**
+ * Paused mutations are always saved. Offline-queue mutations are also saved
+ * while in flight, or after failing without a final server answer, so a
+ * backend restart or a page refresh mid-sync does not lose the entry.
+ */
+export function shouldDehydrateMutation(mutation: DehydratableMutation) {
+	if (mutation.state.isPaused) return true
+	const key = mutation.options?.mutationKey
+	if (!Array.isArray(key) || key[0] !== "offline") return false
+	if (mutation.state.status === "pending") return true
+	return mutation.state.status === "error" && !isFinalServerAnswer(mutation.state.error)
 }
 
 /**
