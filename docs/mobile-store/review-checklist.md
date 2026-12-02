@@ -81,3 +81,13 @@ here because it cannot be built or tried without a Mac.
 - [ ] Target audience: adults and the general public; not designed for children.
 - [ ] Government-app declarations, if either console asks for them (Play asks
       whether the app is a government app and for proof of affiliation).
+
+## Account deletion (AUTH-5)
+
+- In the app: Settings > Delete account. On the web: Account > Delete account.
+- Public page for the store listings (no sign-in needed): `/account-deletion` on the QSPS website.
+- Deleting disables sign-in and removes name, email, mobile number, birth date, nationality and gender. Bookings, payments, receipts and issued documents are kept as government records, shown as "Deleted user". Retention period: set by BOQ.
+
+## App Review notes: payments
+
+Payments in QSPS are government fees for real-world quarantine services, paid through an external payment gateway or at a BOQ cashier. They are not in-app purchases of digital goods (Sir Sean, 2 Dec 2026: no separate confirmation with the stores needed; state it in the App Review notes).

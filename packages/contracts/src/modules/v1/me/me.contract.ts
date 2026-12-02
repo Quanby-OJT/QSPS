@@ -2,7 +2,10 @@ import { oc } from "@orpc/contract"
 
 import {
 	AcceptPrivacyNoticeSchema,
+	AccountDeletionInfoSchema,
 	ClientProfileSchema,
+	DeleteAccountResultSchema,
+	DeleteAccountSchema,
 	DeviceTokenResultSchema,
 	MePermissionsSchema,
 	RegisterDeviceTokenSchema,
@@ -130,4 +133,27 @@ export const meContract = {
 		})
 		.input(RemoveDeviceTokenSchema)
 		.output(DeviceTokenResultSchema),
+
+	accountDeletionInfo: oc
+		.route({
+			method: "GET",
+			path: "/me/account/deletion",
+			summary: "What deleting my account needs",
+			description:
+				"AUTH-5. Whether the caller may delete their own account, whether the password is needed, and how recent the sign-in must be otherwise. Requires `account.profile:manage`.",
+			tags: ["Me"],
+		})
+		.output(AccountDeletionInfoSchema),
+
+	deleteAccount: oc
+		.route({
+			method: "POST",
+			path: "/me/account/delete",
+			summary: "Delete my account",
+			description:
+				"AUTH-5. Disables sign-in and removes the caller's personal details, keeping bookings, payments, receipts and documents. Needs the password when the account has one, otherwise a sign-in within the last 10 minutes. Refused while a booking is active or a refund request is open. Staff accounts cannot use it. Requires `account.profile:manage`.",
+			tags: ["Me"],
+		})
+		.input(DeleteAccountSchema)
+		.output(DeleteAccountResultSchema),
 }

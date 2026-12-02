@@ -698,7 +698,10 @@ export type {
 // Help desk contacts contract + schema (ADM-8)
 export { supportContract } from "./modules/v1/support/support.contract.js"
 export { mobileContract } from "./modules/v1/mobile/mobile.contract.js"
-export { MobileMinVersionSchema, PlatformMinVersionSchema } from "./modules/v1/mobile/mobile.schema.js"
+export {
+	MobileMinVersionSchema,
+	PlatformMinVersionSchema,
+} from "./modules/v1/mobile/mobile.schema.js"
 export type { MobileMinVersion, PlatformMinVersion } from "./modules/v1/mobile/mobile.schema.js"
 export { SupportContactsSchema } from "./modules/v1/support/support.schema.js"
 export type { SupportContacts } from "./modules/v1/support/support.schema.js"
@@ -776,6 +779,9 @@ export {
 	RegisterDeviceTokenSchema,
 	RemoveDeviceTokenSchema,
 	DeviceTokenResultSchema,
+	DeleteAccountSchema,
+	DeleteAccountResultSchema,
+	AccountDeletionInfoSchema,
 } from "./modules/v1/me/me.schema.js"
 export type {
 	MePermissions,
@@ -790,6 +796,9 @@ export type {
 	DevicePlatform,
 	RegisterDeviceTokenInput,
 	RemoveDeviceTokenInput,
+	DeleteAccountInput,
+	DeleteAccountResult,
+	AccountDeletionInfo,
 } from "./modules/v1/me/me.schema.js"
 
 // Gender and Development flash screen (AUTH-4)
