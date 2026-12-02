@@ -13,6 +13,7 @@ The walk-in page caches today's slots, questionnaires and booking terms for ever
 
 - **File questions** need a connection: offline they are disabled with a message. A service whose questionnaire requires a file cannot be saved offline until the connection returns.
 - **No documents are issued offline.** Numbers and QR tokens come from the server when the entry is replayed.
+- **Atomic replay:** Booking and assessment writes, the stored sync result/status and sync audit commit in one transaction. Business-rule conflicts run in a savepoint, so partial writes roll back before the conflict is recorded. An offline-created client may remain if its booking conflicts; a retry matches that client by email or mobile instead of creating another account.
 
 ## Storage
 
@@ -20,4 +21,6 @@ Each entry is saved on the device with a client-generated operation ID and its c
 
 ## When the connection returns
 
-Queued entries are sent in order, using the operation ID as the idempotency key. An assessment for an item the server still has as checked in or returned opens the item first. Entries the server refuses stay in the list as "Needs attention". Conflict handling and server-side replay rules are OFF-2.
+Queued entries are sent in order to the sync endpoint, using the client operation ID as the durable idempotency key. The server records each operation and its result, rechecks permission and Scope, matches offline-created clients by email or mobile, and opens an assessment item first when it is still checked in or returned. An operation that no longer applies is recorded as a conflict; dependent operations are held while independent entries continue.
+
+Staff with `processing.offline:use` can open **Offline sync** to retry a conflict with corrected details or discard it with a reason. The server audits received, applied, conflicted, retried and discarded operations. A Module Admin can inspect and resolve operations within their Scope. Replay always uses the staff identity that captured the operation; queued work from a different signed-in user is not replayed.

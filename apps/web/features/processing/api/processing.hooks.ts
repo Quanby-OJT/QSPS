@@ -62,7 +62,7 @@ type QueueJson = Omit<ProcessingQueue, "items"> & {
 
 type StepResultJson = Omit<NonNullable<ItemStep["result"]>, "recordedAt"> & { recordedAt: string }
 
-type ItemJson = Omit<ProcessingItem, "startsAt" | "endsAt" | "assessments" | "steps"> & {
+export type ItemJson = Omit<ProcessingItem, "startsAt" | "endsAt" | "assessments" | "steps"> & {
 	startsAt: string
 	endsAt: string
 	assessments: (Omit<ProcessingItem["assessments"][number], "createdAt"> & {
@@ -90,7 +90,7 @@ function toQueue(queue: QueueJson): ProcessingQueue {
 	}
 }
 
-function toItem(item: ItemJson): ProcessingItem {
+export function toItem(item: ItemJson): ProcessingItem {
 	return {
 		...item,
 		startsAt: new Date(item.startsAt),

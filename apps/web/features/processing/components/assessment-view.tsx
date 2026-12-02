@@ -1,8 +1,8 @@
 "use client"
 
 import { useState } from "react"
-import { useMutation, useQueryClient } from "@tanstack/react-query"
 import Link from "next/link"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
 import type { AssessmentOutcome, ProcessingItem } from "@repo/contracts"
@@ -16,8 +16,10 @@ import { Label } from "@/core/components/ui/label"
 import { Textarea } from "@/core/components/ui/textarea"
 import { useHydrated } from "@/core/hooks/use-hydrated"
 import { cn } from "@/core/lib/utils"
+import { useIsQueryLoading } from "@/services/tanstack-query/use-query-loading"
 import {
 	createOfflineOperationMeta,
+	dependenciesForAssessment,
 	offlineMutationKeys,
 	stampOfflineVariables,
 	type OfflineAssessmentVariables,
@@ -62,7 +64,6 @@ import {
 import { printoutsFor } from "@/features/processing/lib/printouts"
 import { useOnlineStatus } from "@/features/pwa/lib/use-online-status"
 import { manilaDateKey, slotTimeRange } from "@/features/schedules/lib/calendar"
-import { useIsQueryLoading } from "@/services/tanstack-query/use-query-loading"
 
 const OUTCOMES: { value: AssessmentOutcome; label: string; hint: string }[] = [
 	{ value: "cleared", label: "Clear", hint: "Information verified; the service can be rendered." },
@@ -108,7 +109,10 @@ function issuesOnClear(item: ProcessingItem): boolean {
 	)
 }
 
-function nextOfflineStatus(item: ProcessingItem, outcome: AssessmentOutcome): ProcessingItem["status"] {
+function nextOfflineStatus(
+	item: ProcessingItem,
+	outcome: AssessmentOutcome
+): ProcessingItem["status"] {
 	if (outcome === "returned") return "returned"
 	if (outcome === "rejected") return "rejected"
 	return item.service.requiresApproval ? "pending_head_approval" : "cleared"
@@ -394,13 +398,7 @@ function AssessmentBody({
 	)
 }
 
-function AssessmentForm({
-	item,
-	canUseOffline,
-}: {
-	item: ProcessingItem
-	canUseOffline: boolean
-}) {
+function AssessmentForm({ item, canUseOffline }: { item: ProcessingItem; canUseOffline: boolean }) {
 	const isOnline = useOnlineStatus()
 	const queryClient = useQueryClient()
 	const record = useRecordAssessmentMutation(item.bookingItemId)
@@ -440,7 +438,8 @@ function AssessmentForm({
 
 		if (!isOnline && canUseOffline) {
 			const op = createOfflineOperationMeta(
-				`${item.client.name} · ${item.service.name} (${outcome})`
+				`${item.client.name} · ${item.service.name} (${outcome})`,
+				dependenciesForAssessment(queryClient, item.bookingItemId)
 			)
 			const queuedVars = stampOfflineVariables({
 				op,
