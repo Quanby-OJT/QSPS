@@ -25,3 +25,11 @@ These are internal apps, not published packages — there's no external consumer
 ## What developers need to do
 
 Nothing special. No conventional commits required. Just keep PR titles meaningful — they're auto-filled from ticket titles and used verbatim in the changelog, so a clear title is a clear changelog entry.
+
+## Mobile app releases
+
+The mobile app is released separately, to Google Play and the App Store, by
+pushing a tag that starts with `mobile-v` (for example `mobile-v1.2.0`). That
+runs `.github/workflows/mobile-release.yml`. These tags are not date tags and
+are not picked up by the changelog above, which only looks at `v` followed by a
+digit. See [MOBILE-RELEASE.md](MOBILE-RELEASE.md).

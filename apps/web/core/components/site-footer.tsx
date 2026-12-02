@@ -20,6 +20,7 @@ const LINKS = [
 	{ href: "/verify", label: "Verify a document" },
 	{ href: "/help", label: "Help" },
 	{ href: "/terms", label: "Terms and policies" },
+	{ href: "/privacy", label: "Privacy Notice" },
 ] as const
 
 /**

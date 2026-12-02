@@ -697,6 +697,9 @@ export type {
 
 // Help desk contacts contract + schema (ADM-8)
 export { supportContract } from "./modules/v1/support/support.contract.js"
+export { mobileContract } from "./modules/v1/mobile/mobile.contract.js"
+export { MobileMinVersionSchema, PlatformMinVersionSchema } from "./modules/v1/mobile/mobile.schema.js"
+export type { MobileMinVersion, PlatformMinVersion } from "./modules/v1/mobile/mobile.schema.js"
 export { SupportContactsSchema } from "./modules/v1/support/support.schema.js"
 export type { SupportContacts } from "./modules/v1/support/support.schema.js"
 

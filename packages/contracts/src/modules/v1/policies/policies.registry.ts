@@ -17,7 +17,14 @@ import { z } from "zod"
  */
 
 /** Groups on the policy screen, in display order. */
-export const POLICY_AREAS = ["booking", "payment", "auth", "support", "retention"] as const
+export const POLICY_AREAS = [
+	"booking",
+	"payment",
+	"auth",
+	"support",
+	"retention",
+	"mobile",
+] as const
 
 export type PolicyArea = (typeof POLICY_AREAS)[number]
 
@@ -27,6 +34,7 @@ export const POLICY_AREA_LABELS: Record<PolicyArea, string> = {
 	auth: "Sign-in security",
 	support: "Help desk",
 	retention: "Data retention",
+	mobile: "Mobile app",
 }
 
 /** How a text Policy is checked, and which input the policy screen shows for it. */
@@ -272,6 +280,53 @@ export const POLICY_DEFINITIONS = [
 		max: 36500,
 		unit: "days",
 		defaultValue: 0,
+	},
+	// Mobile app versions (MOB-6, TOR §VIII.2). The app reads them, with no session, at start-up.
+	{
+		key: "mobile.min_build_android",
+		area: "mobile",
+		label: "Oldest Android build allowed",
+		description:
+			"Android app builds below this number are told to update before they open. The build number is the number after the + in the app version (1.0.0+5 is build 5). 1 allows every build.",
+		type: "integer",
+		min: 1,
+		max: 10000000,
+		unit: "build",
+		defaultValue: 1,
+	},
+	{
+		key: "mobile.min_build_ios",
+		area: "mobile",
+		label: "Oldest iPhone build allowed",
+		description:
+			"iPhone app builds below this number are told to update before they open. The build number is the number after the + in the app version (1.0.0+5 is build 5). 1 allows every build.",
+		type: "integer",
+		min: 1,
+		max: 10000000,
+		unit: "build",
+		defaultValue: 1,
+	},
+	{
+		key: "mobile.android_store_url",
+		area: "mobile",
+		label: "Google Play link",
+		description:
+			"The https:// address of the app on Google Play. The update screen sends people there. Leave blank to hide the button.",
+		type: "text",
+		format: "url",
+		maxLength: 500,
+		defaultValue: "",
+	},
+	{
+		key: "mobile.ios_store_url",
+		area: "mobile",
+		label: "App Store link",
+		description:
+			"The https:// address of the app on the App Store. The update screen sends people there. Leave blank to hide the button.",
+		type: "text",
+		format: "url",
+		maxLength: 500,
+		defaultValue: "",
 	},
 ] as const satisfies readonly PolicyDefinition[]
 

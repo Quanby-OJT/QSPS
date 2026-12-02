@@ -1,4 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The app talks to the BOQ server. Flutter declares this only for debug
+         and profile builds, so a release build needs it here. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
 
     <!-- Awesome Notifications: permission to post notifications (Android 13+) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />

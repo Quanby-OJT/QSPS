@@ -31,6 +31,7 @@ import { reportsContract } from "./reports/reports.contract.js"
 import { schedulesContract } from "./schedules/schedules.contract.js"
 import { servicesContract } from "./services/services.contract.js"
 import { supportContract } from "./support/support.contract.js"
+import { mobileContract } from "./mobile/mobile.contract.js"
 
 /**
  * V1 contract router for the versioned service API.
@@ -77,6 +78,7 @@ export const v1Contract = oc.prefix("/v1").router(
 		schedules: schedulesContract,
 		services: servicesContract,
 		support: supportContract,
+		mobile: mobileContract,
 		// PRC-2: walk-in clients booked by a Processing Officer.
 		walkIn: walkInContract,
 	})
