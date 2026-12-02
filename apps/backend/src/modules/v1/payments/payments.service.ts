@@ -80,6 +80,18 @@ export interface ConfirmResult {
 	needsReview: boolean
 }
 
+export interface OfflineOnsiteCollectResult {
+	paymentId: number
+	provisionalNumber: string
+	receiptNumber: string | null
+	amountCentavos: number
+	changeCentavos: number
+	bookingStatus: string
+	needsReview: boolean
+	reviewResolved: boolean
+	conflictReason: string | null
+}
+
 /** How each tender type reads on the e-Receipt's "Payment channel" line (PAY-4). */
 const TENDER_LABELS: Record<CollectOnsiteInput["tenderType"], string> = {
 	cash: "Cash",
@@ -507,12 +519,18 @@ export class PaymentService {
 	 */
 	async confirm(
 		paymentId: number,
-		options: { actorId: string | null; paymentEventId?: number },
-		now: Date = new Date()
+		options: {
+			actorId: string | null
+			paymentEventId?: number
+			expectedBookingAmountCentavos?: number
+		},
+		now: Date = new Date(),
+		tx?: Transaction
 	): Promise<ConfirmResult> {
-		const { alreadyConfirmed, needsReview } = await db.transaction(tx =>
-			this.confirmInTx(tx, paymentId, options, now)
-		)
+		const result = tx
+			? await this.confirmInTx(tx, paymentId, options, now)
+			: await db.transaction(own => this.confirmInTx(own, paymentId, options, now))
+		const { alreadyConfirmed, needsReview } = result
 		return { alreadyConfirmed, needsReview }
 	}
 
@@ -524,7 +542,11 @@ export class PaymentService {
 	private async confirmInTx(
 		tx: Transaction,
 		paymentId: number,
-		options: { actorId: string | null; paymentEventId?: number },
+		options: {
+			actorId: string | null
+			paymentEventId?: number
+			expectedBookingAmountCentavos?: number
+		},
 		now: Date
 	): Promise<ConfirmResult & { receiptNumber: string | null }> {
 		const [payment] = await tx
@@ -557,12 +579,18 @@ export class PaymentService {
 		// Locks the Booking row. False when the Booking can no longer be paid
 		// (cancelled, or already paid by another Payment): the money is
 		// recorded, the Booking is left alone, and staff review it (D7).
-		const bookingPaid = await this.bookingService.markPaid(
-			tx,
-			payment.bookingId,
-			options.actorId,
-			now
-		)
+		let bookingAmountMatches = true
+		if (options.expectedBookingAmountCentavos !== undefined) {
+			const [booking] = await tx
+				.select({ totalCentavos: bookings.totalCentavos })
+				.from(bookings)
+				.where(eq(bookings.id, payment.bookingId))
+				.for("update")
+			bookingAmountMatches = booking?.totalCentavos === options.expectedBookingAmountCentavos
+		}
+		const bookingPaid =
+			bookingAmountMatches &&
+			(await this.bookingService.markPaid(tx, payment.bookingId, options.actorId, now))
 		const needsReview = !bookingPaid
 
 		// PAY-6: why it needs review. A Booking another Payment already paid
@@ -691,6 +719,164 @@ export class PaymentService {
 			})
 		}
 		return { alreadyConfirmed: false, needsReview, receiptNumber: receipt?.receiptNumber ?? null }
+	}
+
+	/**
+	 * Record an onsite payment captured from the encrypted, identity-scoped
+	 * offline queue. The client operation ID is its stable provider reference,
+	 * so the same capture can never create a second Payment.
+	 *
+	 * The caller owns the transaction, which also stores the sync result. A
+	 * stale total or an unpayable Booking is still confirmed as money received
+	 * and follows PAY-6's `needs_review` path instead of paying the Booking.
+	 */
+	async collectOfflineOnsite(
+		input: CollectOnsiteInput,
+		cashierId: string,
+		clientOpId: string,
+		tx: Transaction,
+		now: Date = new Date()
+	): Promise<OfflineOnsiteCollectResult> {
+		const [existing] = await tx
+			.select()
+			.from(payments)
+			.where(
+				and(
+					eq(payments.providerCode, ONSITE_PROVIDER_CODE),
+					eq(payments.providerReference, clientOpId)
+				)
+			)
+			.for("update")
+			.limit(1)
+
+		if (
+			existing &&
+			(existing.bookingId !== input.bookingId ||
+				existing.amountCentavos !== input.amountDueCentavos ||
+				existing.tenderType !== input.tenderType ||
+				existing.collectedBy !== cashierId)
+		) {
+			throw new ORPCError("CONFLICT", {
+				message: "This operation ID is already bound to different payment details",
+			})
+		}
+
+		let paymentId: number
+		if (existing) {
+			paymentId = existing.id
+			if (existing.status !== "succeeded") {
+				await this.confirm(
+					paymentId,
+					{ actorId: cashierId, expectedBookingAmountCentavos: input.amountDueCentavos },
+					now,
+					tx
+				)
+			}
+		} else {
+			const [booking] = await tx
+				.select({ id: bookings.id })
+				.from(bookings)
+				.where(eq(bookings.id, input.bookingId))
+				.for("update")
+				.limit(1)
+			if (!booking) throw new ORPCError("NOT_FOUND", { message: "Booking not found" })
+
+			const [created] = await tx
+				.insert(payments)
+				.values({
+					bookingId: input.bookingId,
+					channelCode: ONSITE_PROVIDER_CODE,
+					providerCode: ONSITE_PROVIDER_CODE,
+					providerReference: clientOpId,
+					amountCentavos: input.amountDueCentavos,
+					convenienceFeeCentavos: 0,
+					status: "pending",
+					collectedBy: cashierId,
+					tenderType: input.tenderType,
+					createdAt: now,
+					updatedAt: now,
+				})
+				.returning({ id: payments.id })
+			if (!created) {
+				throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Payment could not be created" })
+			}
+			paymentId = created.id
+
+			const changeCentavos = input.amountReceivedCentavos - input.amountDueCentavos
+			await this.auditService.record(
+				{
+					domain: AUDIT_DOMAIN_PAYMENTS,
+					action: "payment.collect_onsite",
+					actorId: cashierId,
+					targetType: "payment",
+					targetId: String(paymentId),
+					oldValue: null,
+					newValue: {
+						id: paymentId,
+						bookingId: input.bookingId,
+						providerCode: ONSITE_PROVIDER_CODE,
+						amountCentavos: input.amountDueCentavos,
+						tenderType: input.tenderType,
+						amountReceivedCentavos: input.amountReceivedCentavos,
+						changeCentavos,
+						collectedBy: cashierId,
+						provisionalNumber: clientOpId,
+					},
+				},
+				tx
+			)
+
+			await this.confirm(
+				paymentId,
+				{ actorId: cashierId, expectedBookingAmountCentavos: input.amountDueCentavos },
+				now,
+				tx
+			)
+		}
+
+		const [payment] = await tx
+			.select({
+				amountCentavos: payments.amountCentavos,
+				needsReview: payments.needsReview,
+				reviewResolution: payments.reviewResolution,
+				bookingId: payments.bookingId,
+			})
+			.from(payments)
+			.where(eq(payments.id, paymentId))
+			.limit(1)
+		if (!payment) throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Payment not found" })
+
+		const [booking] = await tx
+			.select({ status: bookings.status, totalCentavos: bookings.totalCentavos })
+			.from(bookings)
+			.where(eq(bookings.id, payment.bookingId))
+			.limit(1)
+		if (!booking) throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Booking not found" })
+
+		const [receipt] = await tx
+			.select({ receiptNumber: receipts.receiptNumber })
+			.from(receipts)
+			.where(eq(receipts.paymentId, paymentId))
+			.limit(1)
+		const reviewOpen = payment.needsReview && payment.reviewResolution === null
+
+		return {
+			paymentId,
+			provisionalNumber: clientOpId,
+			receiptNumber: receipt?.receiptNumber ?? null,
+			amountCentavos: payment.amountCentavos,
+			changeCentavos: input.amountReceivedCentavos - payment.amountCentavos,
+			bookingStatus: booking.status,
+			needsReview: payment.needsReview,
+			reviewResolved: payment.reviewResolution !== null,
+			conflictReason: reviewOpen
+				? booking.status !== "pending_payment"
+					? `Booking is ${booking.status.replace(/_/g, " ")}; payment held for review`
+					: booking.totalCentavos !== input.amountDueCentavos
+						? "Booking amount changed; payment held for review"
+						: "Payment needs supervisor review"
+				: null,
+		}
 	}
 
 	/**

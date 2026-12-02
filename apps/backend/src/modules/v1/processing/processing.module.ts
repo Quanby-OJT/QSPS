@@ -7,6 +7,7 @@ import { StorageModule } from "@/common/storage/storage.module"
 
 import { BookingsModule } from "../bookings/bookings.module"
 import { CertificatesModule } from "../certificates/certificates.module"
+import { PaymentsModule } from "../payments/payments.module"
 import { WalkInModule } from "../walk-in/walk-in.module"
 import { ProcessingController } from "./processing.controller"
 import { ProcessingService } from "./processing.service"
@@ -27,6 +28,7 @@ import { SyncService } from "./sync.service"
 		ScopeModule,
 		RbacModule,
 		WalkInModule,
+		PaymentsModule,
 		PdfModule,
 	],
 	controllers: [ProcessingController, StepsController, PeResultsController],

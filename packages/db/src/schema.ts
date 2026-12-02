@@ -194,6 +194,25 @@ export const idempotencyKeys = createTable(
 // OFFLINE SYNCHRONIZATION
 // ============================================================================
 
+export const cashierSessions = createTable(
+	"cashier_sessions",
+	t => ({
+		id: t.serial("id").primaryKey(),
+		cashierId: t
+			.text("cashier_id")
+			.notNull()
+			.references(() => users.id, { onDelete: "restrict" }),
+		openedAt: t.timestamp("opened_at").notNull().defaultNow(),
+		closedAt: t.timestamp("closed_at"),
+	}),
+	t => [
+		index("cashier_sessions_cashier_opened_idx").on(t.cashierId, t.openedAt),
+		uniqueIndex("cashier_sessions_one_open_per_cashier_uq")
+			.on(t.cashierId)
+			.where(sql`${t.closedAt} IS NULL`),
+	]
+)
+
 export const syncOperations = createTable(
 	"sync_operations",
 	t => ({
@@ -202,7 +221,10 @@ export const syncOperations = createTable(
 			.text("staff_id")
 			.notNull()
 			.references(() => users.id),
-		kind: t.text("kind").notNull().$type<"walk-in" | "assessment">(),
+		cashierSessionId: t
+			.integer("cashier_session_id")
+			.references(() => cashierSessions.id, { onDelete: "restrict" }),
+		kind: t.text("kind").notNull().$type<"walk-in" | "assessment" | "onsite-payment">(),
 		payload: t.jsonb("payload").notNull().$type<Record<string, unknown>>(),
 		capturedAt: t.timestamp("captured_at").notNull(),
 		dependsOn: t.text("depends_on").array().notNull().default([]),

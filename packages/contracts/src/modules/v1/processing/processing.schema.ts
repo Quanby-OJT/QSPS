@@ -201,10 +201,18 @@ export const SyncOperationSchema = z
 		clientOpId: z.string().uuid(),
 		capturedAt: z.string().datetime(),
 		dependsOn: z.array(z.string().uuid()).default([]),
-		kind: z.enum(["walk-in", "assessment"]),
+		cashierSessionId: z.number().int().positive().optional(),
+		kind: z.enum(["walk-in", "assessment", "onsite-payment"]),
 		payload: z.record(z.string(), z.unknown()),
 	})
 	.superRefine((operation, context) => {
+		if (operation.kind === "onsite-payment" && operation.cashierSessionId === undefined) {
+			context.addIssue({
+				code: "custom",
+				path: ["cashierSessionId"],
+				message: "An onsite payment must belong to a cashier session",
+			})
+		}
 		if (operation.dependsOn.includes(operation.clientOpId)) {
 			context.addIssue({
 				code: "custom",
@@ -239,15 +247,18 @@ export const ResolveSyncOperationSchema = z
 				notes: z.string().trim().max(MAX_ASSESSMENT_NOTES_LENGTH).optional(),
 			})
 			.optional(),
+		retrySameOperation: z.boolean().optional(),
 	})
 	.refine(
 		value =>
 			value.action !== "retry" ||
-			(value.retryChanges !== undefined &&
+			(value.retrySameOperation === true && value.retryChanges === undefined) ||
+			(value.retrySameOperation !== true &&
+				value.retryChanges !== undefined &&
 				(value.retryChanges.scheduleSlotId !== undefined ||
 					value.retryChanges.notes !== undefined)),
 		{
-			message: "Provide at least one changed field to retry",
+			message: "Provide changed fields or confirm an idempotent retry",
 			path: ["retryChanges"],
 		}
 	)
@@ -263,6 +274,10 @@ export const ResolveSyncOperationSchema = z
 		message: "Discard does not accept replacement fields",
 		path: ["retryChanges"],
 	})
+	.refine(value => value.action !== "discard" || value.retrySameOperation !== true, {
+		message: "Discard does not accept a retry confirmation",
+		path: ["retrySameOperation"],
+	})
 
 export const SyncMonitorResponseSchema = z.object({
 	operations: z.array(
@@ -270,10 +285,11 @@ export const SyncMonitorResponseSchema = z.object({
 			clientOpId: z.string().uuid(),
 			status: z.enum(["conflict", "held"]),
 			conflictReason: z.string().nullable(),
-			kind: z.enum(["walk-in", "assessment"]),
+			kind: z.enum(["walk-in", "assessment", "onsite-payment"]),
 			capturedAt: z.string().datetime(),
 			dependsOn: z.array(z.string().uuid()),
 			targetId: z.number().int().positive().nullable(),
+			paymentId: z.number().int().positive().nullable(),
 		})
 	),
 })

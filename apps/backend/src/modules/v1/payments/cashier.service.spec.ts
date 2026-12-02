@@ -18,7 +18,7 @@ jest.mock("@orpc/server", () => ({
 }))
 
 jest.mock("@/common/database/database.client", () => ({
-	db: { select: jest.fn() },
+	db: { select: jest.fn(), transaction: jest.fn() },
 }))
 
 // Loading these would pull in the PDF library, env config and @repo/contracts
@@ -74,6 +74,43 @@ function fakeDatabase(selects: unknown[][]) {
 		return chain
 	})
 	return { conditions }
+}
+
+function fakeTransactionDatabase(
+	selects: unknown[][],
+	insertedRow?: unknown,
+	updatedRow?: unknown
+) {
+	const queue = [...selects]
+	const tx = {
+		execute: jest.fn(),
+		select: jest.fn(() => {
+			const rows = queue.shift() ?? []
+			const chain: Record<string, unknown> = {
+				then: (resolve: (value: unknown) => unknown, reject?: (error: unknown) => unknown) =>
+					Promise.resolve(rows).then(resolve, reject),
+				from: () => chain,
+				where: () => chain,
+				for: () => chain,
+				limit: () => Promise.resolve(rows),
+			}
+			return chain
+		}),
+		insert: jest.fn(() => ({
+			values: () => ({
+				returning: () => Promise.resolve(insertedRow ? [insertedRow] : []),
+			}),
+		})),
+		update: jest.fn(() => ({
+			set: () => ({
+				where: () => ({
+					returning: () => Promise.resolve(updatedRow ? [updatedRow] : []),
+				}),
+			}),
+		})),
+	}
+	jest.mocked(db.transaction).mockImplementation(callback => callback(tx as never) as never)
+	return tx
 }
 
 const atBacolod: ResolvedScope = {
@@ -149,7 +186,9 @@ describe("CashierService (PAY-4)", () => {
 		it("answers 404 and audits a denial for a Reference Number at another Location", async () => {
 			fakeDatabase([[unpaid], [item()]])
 
-			await expect(service.search("QSPS-261124-AB12CD", "cashier-2", atManila)).rejects.toMatchObject({
+			await expect(
+				service.search("QSPS-261124-AB12CD", "cashier-2", atManila)
+			).rejects.toMatchObject({
 				code: "NOT_FOUND",
 			})
 			expect(audit.record).toHaveBeenCalledWith(
@@ -181,7 +220,9 @@ describe("CashierService (PAY-4)", () => {
 
 			const result = await service.search("Sam", "cashier-1", atBacolod)
 
-			expect(result.bookings.map(booking => booking.referenceNumber)).toEqual(["QSPS-261124-AB12CD"])
+			expect(result.bookings.map(booking => booking.referenceNumber)).toEqual([
+				"QSPS-261124-AB12CD",
+			])
 		})
 
 		it("needs a signed-in cashier", async () => {
@@ -201,8 +242,14 @@ describe("CashierService (PAY-4)", () => {
 			fakeDatabase([[unpaid], [item()]])
 			paymentService.collectOnsite.mockResolvedValue({ paymentId: 91 })
 
-			await expect(service.collect(input, "cashier-1", atBacolod)).resolves.toEqual({ paymentId: 91 })
-			expect(paymentService.collectOnsite).toHaveBeenCalledWith(input, "cashier-1", expect.any(Date))
+			await expect(service.collect(input, "cashier-1", atBacolod)).resolves.toEqual({
+				paymentId: 91,
+			})
+			expect(paymentService.collectOnsite).toHaveBeenCalledWith(
+				input,
+				"cashier-1",
+				expect.any(Date)
+			)
 		})
 
 		it("answers 404, audits the denial and records nothing outside Scope", async () => {
@@ -230,7 +277,10 @@ describe("CashierService (PAY-4)", () => {
 	describe("receipt", () => {
 		it("prints the passbook layout for a booking in Scope", async () => {
 			fakeDatabase([[{ bookingId: 31 }], [unpaid], [item()]])
-			receiptService.renderForStaff.mockResolvedValue({ fileName: "r.pdf", pdf: Buffer.from("%PDF-") })
+			receiptService.renderForStaff.mockResolvedValue({
+				fileName: "r.pdf",
+				pdf: Buffer.from("%PDF-"),
+			})
 
 			await service.receipt(91, "passbook", "cashier-1", atBacolod)
 
@@ -244,6 +294,144 @@ describe("CashierService (PAY-4)", () => {
 				code: "NOT_FOUND",
 			})
 			expect(receiptService.renderForStaff).not.toHaveBeenCalled()
+		})
+	})
+
+	describe("offline queue and cashier sessions (OFF-3)", () => {
+		it("returns today's scoped queue without client details", async () => {
+			fakeDatabase([[{ id: 31 }], [unpaid], [item()]])
+
+			const result = await service.todayQueue(
+				"cashier-1",
+				atBacolod,
+				new Date("2026-11-25T01:00:00.000Z")
+			)
+
+			expect(result).toMatchObject({
+				businessDate: "2026-11-25",
+				bookings: [
+					{
+						bookingId: 31,
+						referenceNumber: "QSPS-261124-AB12CD",
+						status: "pending_payment",
+						totalCentavos: 150000,
+					},
+				],
+			})
+			expect(result.bookings[0]).not.toHaveProperty("clientName")
+			expect(result.bookings[0]).not.toHaveProperty("clientEmail")
+		})
+
+		it("returns the cashier's latest closed session so its final summary remains available", async () => {
+			const latestSession = {
+				id: 70,
+				cashierId: "cashier-1",
+				openedAt: STARTS,
+				closedAt: ENDS,
+			}
+			fakeDatabase([[], [latestSession]])
+
+			await expect(service.currentSession("cashier-1")).resolves.toEqual({
+				session: null,
+				latestSession,
+			})
+		})
+
+		it("requires an authenticated cashier to read their session", async () => {
+			await expect(service.currentSession(null)).rejects.toMatchObject({
+				code: "UNAUTHORIZED",
+			})
+		})
+
+		it("opens one work session and audits it in the same transaction", async () => {
+			const opened = {
+				id: 71,
+				cashierId: "cashier-1",
+				openedAt: STARTS,
+				closedAt: null,
+			}
+			const tx = fakeTransactionDatabase([[]], opened)
+
+			await expect(service.openSession("cashier-1", STARTS)).resolves.toEqual(opened)
+			expect(audit.record).toHaveBeenCalledWith(
+				expect.objectContaining({
+					action: "cashier.session.open",
+					targetId: "71",
+					oldValue: null,
+					newValue: { status: "open", changedFields: ["openedAt"] },
+				}),
+				tx
+			)
+		})
+
+		it("refuses a second active session for the cashier", async () => {
+			fakeTransactionDatabase([[{ id: 71 }]])
+
+			await expect(service.openSession("cashier-1", STARTS)).rejects.toMatchObject({
+				code: "CONFLICT",
+			})
+			expect(audit.record).not.toHaveBeenCalled()
+		})
+
+		it("closes and audits only the cashier's own open session", async () => {
+			const opened = {
+				id: 71,
+				cashierId: "cashier-1",
+				openedAt: STARTS,
+				closedAt: null,
+			}
+			const closed = { ...opened, closedAt: ENDS }
+			const tx = fakeTransactionDatabase([[opened]], undefined, closed)
+
+			await expect(service.closeSession(71, "cashier-1", ENDS)).resolves.toEqual(closed)
+			expect(audit.record).toHaveBeenCalledWith(
+				expect.objectContaining({
+					action: "cashier.session.close",
+					targetId: "71",
+					oldValue: { closedAt: null },
+					newValue: { closedAt: ENDS, changedFields: ["closedAt"] },
+				}),
+				tx
+			)
+		})
+
+		it("summarizes provisional amounts and operation states for the session owner", async () => {
+			fakeDatabase([
+				[{ id: 71, cashierId: "cashier-1" }],
+				[
+					{
+						kind: "onsite-payment",
+						status: "applied",
+						payload: { amountDueCentavos: 150000 },
+					},
+					{
+						kind: "onsite-payment",
+						status: "held",
+						payload: { amountDueCentavos: 25000 },
+					},
+					{
+						kind: "onsite-payment",
+						status: "conflict",
+						payload: { amountDueCentavos: 50000 },
+					},
+				],
+			])
+
+			await expect(service.sessionSummary(71, "cashier-1")).resolves.toEqual({
+				sessionId: 71,
+				provisionalTotalCentavos: 225000,
+				confirmedCount: 1,
+				pendingCount: 1,
+				conflictCount: 1,
+			})
+		})
+
+		it("does not expose another cashier's session summary", async () => {
+			fakeDatabase([[{ id: 71, cashierId: "cashier-2" }]])
+
+			await expect(service.sessionSummary(71, "cashier-1")).rejects.toMatchObject({
+				code: "NOT_FOUND",
+			})
 		})
 	})
 })

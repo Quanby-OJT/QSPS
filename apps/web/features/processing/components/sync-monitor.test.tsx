@@ -27,6 +27,7 @@ describe("SyncMonitor (OFF-2)", () => {
 				capturedAt: "2026-12-01T01:00:00.000Z",
 				dependsOn: [],
 				targetId: 11,
+				paymentId: null,
 			},
 		],
 	}
@@ -107,6 +108,38 @@ describe("SyncMonitor (OFF-2)", () => {
 			action: "retry",
 			reason: "Corrected the assessment note",
 			retryChanges: { notes: "Please review the updated result" },
+		})
+	})
+
+	it("retries a conflicted onsite payment unchanged and explains that discard retains the Payment", () => {
+		const operation: SyncMonitorResponse["operations"][number] = {
+			...response.operations[0]!,
+			kind: "onsite-payment",
+			targetId: 31,
+			paymentId: 91,
+		}
+		vi.mocked(useSyncMonitorQuery).mockReturnValue({
+			isPending: false,
+			isError: false,
+			data: { operations: [operation] },
+		} as ReturnType<typeof useSyncMonitorQuery>)
+		render(<SyncMonitor />)
+
+		expect(screen.getByText(/does not delete or resolve the Payment/)).toBeInTheDocument()
+		expect(screen.getByRole("link", { name: "Open Payment Exceptions" })).toHaveAttribute(
+			"href",
+			"/payment-exceptions"
+		)
+		fireEvent.change(screen.getByLabelText("Resolution reason"), {
+			target: { value: "Payment exception reviewed" },
+		})
+		fireEvent.click(screen.getByRole("button", { name: "Retry unchanged" }))
+
+		expect(mutate).toHaveBeenCalledWith({
+			clientOpId: operation.clientOpId,
+			action: "retry",
+			reason: "Payment exception reviewed",
+			retrySameOperation: true,
 		})
 	})
 })

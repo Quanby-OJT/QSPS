@@ -3,8 +3,14 @@ import { oc } from "@orpc/contract"
 import {
 	CashierBookingIdParamSchema,
 	CashierBookingSchema,
+	CashierOfflineQueueSchema,
 	CashierSearchResultSchema,
 	CashierSearchSchema,
+	CashierSessionIdParamSchema,
+	CashierSessionOpenInputSchema,
+	CashierSessionSchema,
+	CashierSessionStateSchema,
+	CashierSessionSummarySchema,
 	CollectOnsiteResultSchema,
 	CollectOnsiteSchema,
 } from "./cashier.schema.js"
@@ -35,6 +41,51 @@ export const cashierContract = {
 		})
 		.input(CashierBookingIdParamSchema)
 		.output(CashierBookingSchema),
+	todayQueue: oc
+		.route({
+			method: "GET",
+			path: "/cashier/bookings/today",
+			summary: "Read the minimal today's cashier queue for offline collection",
+			tags: ["Cashier"],
+		})
+		.input(CashierSessionOpenInputSchema)
+		.output(CashierOfflineQueueSchema),
+	currentSession: oc
+		.route({
+			method: "GET",
+			path: "/cashier/session/current",
+			summary: "Read the cashier's current work session",
+			tags: ["Cashier"],
+		})
+		.input(CashierSessionOpenInputSchema)
+		.output(CashierSessionStateSchema),
+	openSession: oc
+		.route({
+			method: "POST",
+			path: "/cashier/session/open",
+			summary: "Open a cashier work session",
+			tags: ["Cashier"],
+		})
+		.input(CashierSessionOpenInputSchema)
+		.output(CashierSessionSchema),
+	closeSession: oc
+		.route({
+			method: "POST",
+			path: "/cashier/session/{sessionId}/close",
+			summary: "Close a cashier work session",
+			tags: ["Cashier"],
+		})
+		.input(CashierSessionIdParamSchema)
+		.output(CashierSessionSchema),
+	sessionSummary: oc
+		.route({
+			method: "GET",
+			path: "/cashier/session/{sessionId}/summary",
+			summary: "Read provisional onsite collection totals for a cashier session",
+			tags: ["Cashier"],
+		})
+		.input(CashierSessionIdParamSchema)
+		.output(CashierSessionSummarySchema),
 	collect: oc
 		.route({
 			method: "POST",

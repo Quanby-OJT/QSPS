@@ -2,6 +2,7 @@ import type { AuditService } from "@/common/audit/audit.service"
 import { db } from "@/common/database/database.client"
 import type { RbacService } from "@/common/rbac/rbac.service"
 
+import type { PaymentService } from "../payments/payments.service"
 import type { WalkInService } from "../walk-in/walk-in.service"
 import type { ProcessingService } from "./processing.service"
 import { SyncService } from "./sync.service"
@@ -9,6 +10,7 @@ import { SyncService } from "./sync.service"
 jest.mock("@repo/contracts", () => ({
 	CreateWalkInBookingSchema: { parse: jest.fn(value => value) },
 	CreateWalkInClientSchema: { nullable: () => ({ parse: jest.fn(value => value) }) },
+	CollectOnsiteSchema: { parse: jest.fn(value => value) },
 	RecordAssessmentSchema: { parse: jest.fn(value => value) },
 }))
 
@@ -34,6 +36,7 @@ jest.mock("../walk-in/walk-in.service", () => ({ WalkInService: jest.fn() }))
 function query(rows: unknown[]) {
 	const chain: Record<string, unknown> = {
 		from: () => chain,
+		innerJoin: () => chain,
 		where: () => chain,
 		orderBy: () => chain,
 		limit: () => Promise.resolve(rows),
@@ -59,6 +62,7 @@ describe("SyncService (OFF-2)", () => {
 	let sync: SyncService
 	let audit: { record: jest.Mock }
 	let rbac: { hasPermission: jest.Mock }
+	let payment: { collectOfflineOnsite: jest.Mock }
 	let processing: { item: jest.Mock; open: jest.Mock; assess: jest.Mock }
 	let walkIn: { createOrMatchOfflineClient: jest.Mock; createBooking: jest.Mock }
 	let tx: {
@@ -73,6 +77,7 @@ describe("SyncService (OFF-2)", () => {
 		jest.clearAllMocks()
 		audit = { record: jest.fn().mockResolvedValue(undefined) }
 		rbac = { hasPermission: jest.fn().mockResolvedValue(true) }
+		payment = { collectOfflineOnsite: jest.fn() }
 		processing = { item: jest.fn(), open: jest.fn(), assess: jest.fn() }
 		walkIn = { createOrMatchOfflineClient: jest.fn(), createBooking: jest.fn() }
 		tx = {
@@ -94,7 +99,8 @@ describe("SyncService (OFF-2)", () => {
 			processing as unknown as ProcessingService,
 			walkIn as unknown as WalkInService,
 			audit as unknown as AuditService,
-			rbac as unknown as RbacService
+			rbac as unknown as RbacService,
+			payment as unknown as PaymentService
 		)
 	})
 
@@ -326,6 +332,168 @@ describe("SyncService (OFF-2)", () => {
 			expect.objectContaining({ bookingItemId: 44, outcome: "returned" }),
 			"officer-1",
 			expect.any(Object),
+			tx
+		)
+	})
+
+	it("replays an onsite payment through the PaymentService under current permission and audits the result", async () => {
+		const paymentInput = {
+			bookingId: 31,
+			tenderType: "cash" as const,
+			amountDueCentavos: 150000,
+			amountReceivedCentavos: 160000,
+		}
+		const received = {
+			clientOpId: "33333333-3333-4333-8333-333333333333",
+			capturedAt: new Date("2026-12-01T01:00:00.000Z"),
+			dependsOn: [],
+			cashierSessionId: 71,
+			kind: "onsite-payment" as const,
+			payload: paymentInput,
+			staffId: "cashier-1",
+			status: "received" as const,
+			conflictReason: null,
+			result: null,
+		}
+		const result = {
+			paymentId: 91,
+			provisionalNumber: received.clientOpId,
+			receiptNumber: "QSPS-R-261201-000091",
+			amountCentavos: 150000,
+			changeCentavos: 10000,
+			bookingStatus: "paid",
+			needsReview: false,
+			reviewResolved: false,
+			conflictReason: null,
+		}
+		const applied = { ...received, status: "applied" as const, result }
+
+		tx.select
+			.mockReturnValueOnce(query([]))
+			.mockReturnValueOnce(query([received]))
+			.mockReturnValueOnce(query([{ id: 71, cashierId: "cashier-1" }]))
+			.mockReturnValueOnce(query([{ locationId: 5, serviceCategoryId: 3 }]))
+		tx.insert.mockReturnValue({
+			values: () => ({
+				returning: () => Promise.resolve([received]),
+				onConflictDoUpdate: () => Promise.resolve(),
+			}),
+		})
+		tx.transaction.mockImplementation(callback => Promise.resolve(callback(tx as never)))
+		tx.update.mockReturnValue({
+			set: () => ({ where: () => ({ returning: () => Promise.resolve([applied]) }) }),
+		})
+		jest.mocked(db.select).mockReturnValueOnce(query([]) as never)
+		payment.collectOfflineOnsite.mockResolvedValue(result)
+
+		await expect(
+			sync.submit(
+				{
+					clientOpId: received.clientOpId,
+					capturedAt: received.capturedAt.toISOString(),
+					dependsOn: [],
+					cashierSessionId: 71,
+					kind: "onsite-payment",
+					payload: paymentInput,
+				},
+				"cashier-1"
+			)
+		).resolves.toMatchObject({ status: "applied", result })
+
+		expect(rbac.hasPermission).toHaveBeenCalledWith("cashier-1", "payments.onsite:collect")
+		expect(payment.collectOfflineOnsite).toHaveBeenCalledWith(
+			paymentInput,
+			"cashier-1",
+			received.clientOpId,
+			tx
+		)
+		expect(audit.record).toHaveBeenCalledWith(
+			expect.objectContaining({
+				action: "sync.operation.apply",
+				newValue: { status: "applied", kind: "onsite-payment" },
+			}),
+			tx
+		)
+	})
+
+	it("returns the stored onsite-payment result when the same client operation is replayed", async () => {
+		const result = { paymentId: 91, receiptNumber: "QSPS-R-261201-000091" }
+		const applied = {
+			...operation,
+			staffId: "cashier-1",
+			cashierSessionId: 71,
+			kind: "onsite-payment" as const,
+			payload: { bookingId: 31 },
+			result,
+		}
+		tx.select.mockReturnValueOnce(query([applied]))
+		jest.mocked(db.select).mockReturnValueOnce(query([]) as never)
+
+		await expect(
+			sync.submit(
+				{
+					clientOpId: applied.clientOpId,
+					capturedAt: applied.capturedAt.toISOString(),
+					dependsOn: [],
+					cashierSessionId: 71,
+					kind: "onsite-payment",
+					payload: applied.payload,
+				},
+				"cashier-1"
+			)
+		).resolves.toMatchObject({ status: "applied", result })
+		expect(payment.collectOfflineOnsite).not.toHaveBeenCalled()
+		expect(audit.record).not.toHaveBeenCalled()
+	})
+
+	it("records an onsite payment conflict when collection permission is revoked before replay", async () => {
+		const received = {
+			...operation,
+			staffId: "cashier-1",
+			cashierSessionId: 71,
+			kind: "onsite-payment" as const,
+			status: "received" as const,
+			result: null,
+		}
+		const conflict = {
+			...received,
+			status: "conflict" as const,
+			conflictReason: "Permission payments.onsite:collect is no longer available",
+		}
+		tx.select.mockReturnValueOnce(query([])).mockReturnValueOnce(query([received]))
+		tx.insert.mockReturnValue({
+			values: () => ({
+				returning: () => Promise.resolve([received]),
+				onConflictDoUpdate: () => Promise.resolve(),
+			}),
+		})
+		tx.update.mockReturnValue({
+			set: () => ({ where: () => ({ returning: () => Promise.resolve([conflict]) }) }),
+		})
+		rbac.hasPermission.mockResolvedValue(false)
+
+		await expect(
+			sync.submit(
+				{
+					clientOpId: received.clientOpId,
+					capturedAt: received.capturedAt.toISOString(),
+					dependsOn: [],
+					cashierSessionId: 71,
+					kind: "onsite-payment",
+					payload: received.payload,
+				},
+				"cashier-1"
+			)
+		).resolves.toMatchObject({
+			status: "conflict",
+			conflictReason: expect.stringContaining("payments.onsite:collect"),
+		})
+		expect(payment.collectOfflineOnsite).not.toHaveBeenCalled()
+		expect(audit.record).toHaveBeenCalledWith(
+			expect.objectContaining({
+				action: "sync.operation.conflict",
+				newValue: { status: "conflict", kind: "onsite-payment" },
+			}),
 			tx
 		)
 	})

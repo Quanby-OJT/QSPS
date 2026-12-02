@@ -2,14 +2,17 @@
 
 import type { QueryClient } from "@tanstack/react-query"
 
-import type {
-	AssessmentOutcome,
-	Booking,
-	BookingItemFormInput,
-	CreateWalkInClientInput,
-	IcvIssueDetails,
-	MedicalExemptionDetails,
-	ProcessingItem,
+import {
+	OfflineOnsitePaymentResultSchema,
+	type AssessmentOutcome,
+	type Booking,
+	type BookingItemFormInput,
+	type CollectOnsiteInput,
+	type CreateWalkInClientInput,
+	type IcvIssueDetails,
+	type MedicalExemptionDetails,
+	type OfflineOnsitePaymentResult,
+	type ProcessingItem,
 } from "@repo/contracts"
 
 import { ApiError } from "@/core/lib/api-error"
@@ -38,6 +41,7 @@ export const offlineMutationKeys = {
 	all: ["offline"] as const,
 	walkInCreate: ["offline", "walk-in", "create"] as const,
 	assessmentRecord: ["offline", "processing", "assess"] as const,
+	onsitePayment: ["offline", "cashier", "onsite-payment"] as const,
 }
 
 export interface OfflineOperationMeta {
@@ -79,14 +83,27 @@ export interface OfflineAssessmentVariables extends IdentityStamped {
 	exemption?: MedicalExemptionDetails | null
 }
 
-export type OfflineQueuedVariables = OfflineWalkInVariables | OfflineAssessmentVariables
+export interface OfflineOnsitePaymentVariables extends IdentityStamped, CollectOnsiteInput {
+	op: OfflineOperationMeta
+	cashierSessionId: number
+	referenceNumber: string
+}
+
+export type OfflineQueuedVariables =
+	| OfflineWalkInVariables
+	| OfflineAssessmentVariables
+	| OfflineOnsitePaymentVariables
 
 export interface PendingOfflineOperation {
-	kind: "walk-in" | "assessment"
+	kind: "walk-in" | "assessment" | "onsite-payment"
 	clientOpId: string
 	createdAt: Date
 	summary: string
 	status: "pending" | "syncing" | "failed"
+	cashierSessionId?: number
+	bookingId?: number
+	amountCentavos?: number
+	serverConflict?: boolean
 }
 
 export function createOfflineOperationMeta(
@@ -233,6 +250,42 @@ export function registerOfflineMutationDefaults(queryClient: QueryClient): void 
 				return toItem(response.result)
 			}),
 	})
+
+	queryClient.setMutationDefaults(offlineMutationKeys.onsitePayment, {
+		onSuccess: () => {
+			void queryClient.invalidateQueries({ queryKey: ["cashier-offline"] })
+			void queryClient.invalidateQueries({ queryKey: ["payments", "cashier"] })
+		},
+		mutationFn: (variables: OfflineOnsitePaymentVariables): Promise<OfflineOnsitePaymentResult> =>
+			serializeOfflineReplay(async () => {
+				if (!belongsToCurrentIdentity(variables)) {
+					throw new ApiError(403, "Offline operation belongs to a different signed-in user")
+				}
+
+				const response = await postOfflineJson<{
+					status: string
+					conflictReason: string | null
+					result: unknown
+				}>("/processing/sync", variables.op.clientOpId, {
+					clientOpId: variables.op.clientOpId,
+					capturedAt: variables.op.createdAt,
+					dependsOn: variables.op.dependsOn ?? [],
+					cashierSessionId: variables.cashierSessionId,
+					kind: "onsite-payment",
+					payload: {
+						bookingId: variables.bookingId,
+						tenderType: variables.tenderType,
+						amountDueCentavos: variables.amountDueCentavos,
+						amountReceivedCentavos: variables.amountReceivedCentavos,
+					},
+				})
+
+				if (response.status !== "applied" || response.result === null) {
+					throw new ApiError(409, response.conflictReason ?? "Offline payment needs attention")
+				}
+				return OfflineOnsitePaymentResultSchema.parse(response.result)
+			}),
+	})
 }
 
 interface StructuralMutation {
@@ -241,6 +294,7 @@ interface StructuralMutation {
 		isPaused: boolean
 		status: string
 		variables?: unknown
+		error?: unknown
 	}
 }
 
@@ -256,18 +310,37 @@ function toPendingOperation(mutation: StructuralMutation): PendingOfflineOperati
 	if (!belongsToCurrentIdentity(variables)) return null
 
 	const key = mutation.options.mutationKey as readonly unknown[]
-	const kind = key[1] === "walk-in" ? "walk-in" : "assessment"
+	const kind =
+		key[1] === "walk-in" ? "walk-in" : key[1] === "cashier" ? "onsite-payment" : "assessment"
+	const paymentVariables =
+		kind === "onsite-payment" ? (variables as OfflineOnsitePaymentVariables) : null
+	const serverConflict =
+		mutation.state.error instanceof ApiError && mutation.state.error.status === 409
 
 	return {
 		kind,
 		clientOpId: variables.op.clientOpId,
 		createdAt: new Date(variables.op.createdAt),
-		summary: variables.op.summary ?? (kind === "walk-in" ? "Walk-in booking" : "Assessment"),
+		summary:
+			variables.op.summary ??
+			(kind === "walk-in"
+				? "Walk-in booking"
+				: kind === "onsite-payment"
+					? `Payment ${paymentVariables?.referenceNumber ?? ""}`.trim()
+					: "Assessment"),
 		status: mutation.state.isPaused
 			? "pending"
 			: mutation.state.status === "error"
 				? "failed"
 				: "syncing",
+		...(serverConflict ? { serverConflict: true } : {}),
+		...(paymentVariables
+			? {
+					cashierSessionId: paymentVariables.cashierSessionId,
+					bookingId: paymentVariables.bookingId,
+					amountCentavos: paymentVariables.amountDueCentavos,
+				}
+			: {}),
 	}
 }
 
