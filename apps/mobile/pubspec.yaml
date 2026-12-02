@@ -74,6 +74,7 @@ dependencies:
   url_launcher: ^6.3.3
   local_auth: ^3.0.2
   file_picker: 10.0.0
+  pdfx: ^2.11.1
 
 dev_dependencies:
   flutter_test:

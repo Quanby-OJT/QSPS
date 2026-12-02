@@ -41,6 +41,28 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Return link after paying, on the web address (an Android App
+                 Link). It opens the app only once the site publishes
+                 /.well-known/assetlinks.json for this app; until then Android
+                 opens the page in the browser, as before. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https"
+                      android:host="qsps.boq.gov.ph"
+                      android:pathPrefix="/payments/return"/>
+            </intent-filter>
+            <!-- Return link after paying, on the app's own address:
+                 qsps://app/payments/return?paymentId=12 -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="qsps"
+                      android:host="app"
+                      android:pathPrefix="/payments/return"/>
+            </intent-filter>
         </activity>
         <!-- PostHog: the native SDK must not start itself from this manifest.
              It is set up from Dart only when the build supplies the
