@@ -71,6 +71,7 @@ describe("shouldPersistQuery", () => {
 			"dashboard-reports",
 			"expedite",
 			"custom-reports",
+			"vip",
 		])
 	})
 })

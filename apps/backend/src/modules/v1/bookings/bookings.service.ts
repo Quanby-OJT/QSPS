@@ -103,6 +103,25 @@ export interface WalkInCheckout {
 	locationId: number
 }
 
+/**
+ * BKG-7: a VIP Booking staff make for an existing client. It ignores slot
+ * capacity (the slot may go over it), is limited to one Service, counts
+ * against the Location's `booking.vip_daily_limit` for that day, and must
+ * state a justification. Payment rules are unchanged.
+ */
+export interface VipCheckout {
+	kind: "vip"
+	clientId: string
+	justification: string
+}
+
+function isVip(checkout: WalkInCheckout | VipCheckout | undefined): checkout is VipCheckout {
+	return checkout !== undefined && "kind" in checkout && checkout.kind === "vip"
+}
+
+/** Statuses that count against the VIP daily limit: every VIP Booking still in force. */
+const VIP_COUNTED_STATUSES = ["pending_payment", "paid", "completed", "refund_requested"] as const
+
 /** What happened when staff tried to check a Booking in (PRC-1). */
 export type CheckInResult =
 	| { ok: true; bookingItemIds: number[]; checkedInIds: number[] }
@@ -233,17 +252,27 @@ export class BookingService {
 		input: CreateBookingInput,
 		actorId: string | null,
 		now: Date = new Date(),
-		walkIn?: WalkInCheckout
+		staff?: WalkInCheckout | VipCheckout
 	): Promise<Booking> {
 		if (!actorId) {
 			throw new ORPCError("UNAUTHORIZED", { message: "Sign in to book" })
 		}
-		// PRC-2: a walk-in Booking is the client's; the officer only creates it.
-		const clientId = walkIn?.clientId ?? actorId
-		const kind = walkIn ? "walk-in" : "regular"
+		const vip = isVip(staff) ? staff : undefined
+		const walkIn = staff && !isVip(staff) ? staff : undefined
+		// PRC-2, BKG-7: a walk-in or VIP Booking is the client's; staff only create it.
+		const clientId = staff?.clientId ?? actorId
+		const kind = vip ? "vip" : walkIn ? "walk-in" : "regular"
+		if (vip && input.items.length !== 1) {
+			throw new ORPCError("BAD_REQUEST", { message: "A VIP booking is for one service" })
+		}
+		if (vip && vip.justification.trim().length === 0) {
+			throw new ORPCError("BAD_REQUEST", { message: "State why this VIP booking is needed" })
+		}
 
 		// ADM-6: the hold comes from the `booking.hold_minutes` Policy.
 		const holdMinutes = await this.policyService.get("booking.hold_minutes")
+		// BKG-7: how many VIP Bookings one Location may have on one day.
+		const vipDailyLimit = vip ? await this.policyService.get("booking.vip_daily_limit") : 0
 
 		return db.transaction(async tx => {
 			// Locks the client's own row so two requests from the same client are
@@ -257,7 +286,7 @@ export class BookingService {
 				.limit(1)
 			if (unpaid) {
 				throw new ORPCError("CONFLICT", {
-					message: walkIn
+					message: staff
 						? `This client already has a booking awaiting payment (${unpaid.referenceNumber}). Collect its payment at the cashier, or cancel it, before booking again.`
 						: `You already have a booking awaiting payment (${unpaid.referenceNumber}). Pay or cancel it before booking again.`,
 				})
@@ -338,11 +367,48 @@ export class BookingService {
 						`The slot you chose for ${service.name} is not at your location. Choose one of today's slots here.`
 					)
 				}
-				if (slot.bookedCount >= slot.capacity) {
+				// BKG-7: a VIP Booking is not limited by capacity.
+				if (!vip && slot.bookedCount >= slot.capacity) {
 					throw refuse(`The slot you chose for ${service.name} is full. Choose a new slot for it.`)
 				}
 				chosenServiceIds.add(service.id)
 				lines.push({ slot, service, location })
+			}
+
+			// BKG-7: the VIP daily limit, per Location and Manila day of the
+			// appointment. The Location row is locked (after the slots, as everywhere)
+			// so two VIP checkouts for the same day are counted one after the other.
+			const vipLine = vip ? lines[0] : undefined
+			if (vipLine) {
+				await tx
+					.select({ id: locations.id })
+					.from(locations)
+					.where(eq(locations.id, vipLine.location.id))
+					.for("update")
+				const day = manilaDateOf(vipLine.slot.startsAt)
+				const dayStart = manilaDateTimeToUtc(day, "00:00")
+				const dayEnd = new Date(dayStart.getTime() + MS_PER_DAY)
+				const [counted] = await tx
+					.select({ count: sql<number>`count(distinct ${bookings.id})::int` })
+					.from(bookings)
+					.innerJoin(bookingItems, eq(bookingItems.bookingId, bookings.id))
+					.innerJoin(scheduleSlots, eq(scheduleSlots.id, bookingItems.scheduleSlotId))
+					.where(
+						and(
+							eq(bookings.kind, "vip"),
+							inArray(bookings.status, [...VIP_COUNTED_STATUSES]),
+							eq(bookingItems.locationId, vipLine.location.id),
+							gte(scheduleSlots.startsAt, dayStart),
+							lt(scheduleSlots.startsAt, dayEnd)
+						)
+					)
+				const used = counted?.count ?? 0
+				if (used >= vipDailyLimit) {
+					throw new ORPCError("CONFLICT", {
+						message: `${vipLine.location.name} already has ${used} VIP ${used === 1 ? "booking" : "bookings"} on this day, the most allowed (${vipDailyLimit}). Choose another day or ask an administrator to raise the limit.`,
+						data: { vipDailyLimit, used },
+					})
+				}
 			}
 
 			// ADM-9: every written policy in effect for any of these Services that
@@ -393,6 +459,8 @@ export class BookingService {
 					holdExpiresAt,
 					// PRC-2: the officer for a walk-in; the client for their own booking.
 					createdBy: actorId,
+					// BKG-7: required for a VIP Booking.
+					vipJustification: vip ? vip.justification.trim() : null,
 					// Set here, in UTC, rather than by the database clock (DOMAIN-MODEL.md: timestamps are UTC).
 					createdAt: now,
 				})
@@ -471,6 +539,8 @@ export class BookingService {
 						referenceNumber: booking.referenceNumber,
 						clientId: booking.clientId,
 						createdBy: booking.createdBy,
+						// BKG-7: the stated reason a VIP Booking was made, with its creator and client.
+						...(booking.vipJustification ? { vipJustification: booking.vipJustification } : {}),
 						status: booking.status,
 						kind: booking.kind,
 						source: booking.source,

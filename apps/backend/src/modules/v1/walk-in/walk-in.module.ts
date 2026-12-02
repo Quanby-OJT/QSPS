@@ -17,5 +17,7 @@ import { WalkInService } from "./walk-in.service"
 	imports: [BookingsModule, FormsModule, PoliciesModule, ScopeModule],
 	controllers: [WalkInController],
 	providers: [WalkInService],
+	// BKG-7: VIP booking reuses the client lookup.
+	exports: [WalkInService],
 })
 export class WalkInModule {}

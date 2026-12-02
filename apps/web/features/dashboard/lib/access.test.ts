@@ -127,6 +127,11 @@ describe("navItems", () => {
 					requiredPermission: "bookings.expedite:approve",
 				}),
 				expect.objectContaining({
+					label: "VIP booking",
+					href: "/vip-bookings",
+					requiredPermission: "bookings.vip:create",
+				}),
+				expect.objectContaining({
 					label: "Walk-in",
 					href: "/processing/walk-in",
 					requiredPermission: "bookings.walk-in:create",
@@ -269,6 +274,13 @@ describe("navItems", () => {
 			)
 		).toEqual(["Dashboard", "Expedite requests"])
 
+		// BKG-7: VIP booking needs bookings.vip:create (Module Admin).
+		expect(
+			getAccessibleNavItems({ roles: [], permissions: ["bookings.vip:create"] }).map(
+				item => item.label
+			)
+		).toEqual(["Dashboard", "VIP booking"])
+
 		// PRC-3: Approvals needs processing.assessments:approve (Module Admin), not the officer keys.
 		expect(
 			getAccessibleNavItems({
@@ -341,6 +353,7 @@ describe("navItems", () => {
 			"Processing",
 			"Walk-in",
 			"Expedite requests",
+			"VIP booking",
 			"Approvals",
 			"Seminars",
 			"Cashier",
@@ -410,6 +423,7 @@ describe("navItems", () => {
 		expect(getDashboardRouteTitle("/processing/walk-in")).toBe("Walk-in")
 		expect(getDashboardRouteTitle("/book/expedite")).toBe("Expedite request")
 		expect(getDashboardRouteTitle("/expedite-requests")).toBe("Expedite requests")
+		expect(getDashboardRouteTitle("/vip-bookings")).toBe("VIP booking")
 		expect(getDashboardRouteTitle("/account")).toBe("Account")
 		expect(getDashboardRouteTitle("/cashier")).toBe("Cashier")
 		expect(getDashboardRouteTitle("/payment-exceptions")).toBe("Payment exceptions")
