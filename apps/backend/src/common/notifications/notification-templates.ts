@@ -81,3 +81,38 @@ export function renderNotification(template: string, referenceNumber: string) {
 </html>`,
 	}
 }
+
+/**
+ * Push text per event (MOB-5): short, and with nothing personal. The
+ * notification adds only the Reference Number.
+ */
+const pushText: Record<NotificationTemplate, string> = {
+	booking_confirmed: "Your booking is confirmed.",
+	payment_received: "We received your payment. Your e-Receipt is ready.",
+	payment_received_review: "We received your payment. BOQ staff will review it.",
+	payment_duplicate_review: "We received a second payment. BOQ staff will contact you.",
+	refund_settled: "Your refund has been completed.",
+	booking_forfeited: "Your booking was forfeited after a no-show.",
+	booking_cancelled: "Your booking has been cancelled.",
+	booking_rescheduled: "Your appointment has a new schedule.",
+	expedite_decision: "There is a decision on your expedite request.",
+	assessment_returned: "Your assessment needs your attention.",
+	assessment_rejected: "Your assessment was not approved.",
+	document_ready: "Your document is ready.",
+	document_revoked: "One of your documents was revoked.",
+	document_reissued: "One of your documents was reissued.",
+}
+
+/** Title and body of a push notification: the event and the Reference Number only. */
+export function renderPushNotification(template: string, referenceNumber: string) {
+	if (!Object.hasOwn(messages, template)) {
+		throw new Error("Unknown notification template")
+	}
+
+	const [title] = messages[template as NotificationTemplate]
+
+	return {
+		title,
+		body: `${pushText[template as NotificationTemplate]} Reference: ${referenceNumber}`,
+	}
+}

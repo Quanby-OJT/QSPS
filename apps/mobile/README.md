@@ -233,3 +233,60 @@ adb shell am start -a android.intent.action.VIEW -d "qsps://app/payments/return?
 
 - If the PDF cannot be drawn on a device, the screen says so and Download PDF still works.
 - Tests: `flutter test test/features/payments`.
+
+## Push notifications (MOB-5)
+
+The app gets a push notification for every booking, payment and document event the client is emailed about. A push carries the event, a short text and the Reference Number, and nothing else personal. Tapping it opens the related screen.
+
+### Configuration
+
+Push is off unless the build has all four Firebase values. They come from the Firebase project's Android (or iOS) app settings, and nothing is bundled as a file:
+
+```bash
+flutter run \
+  --dart-define=API_BASE_URL=http://10.0.2.2:3000/api \
+  --dart-define=FIREBASE_API_KEY=<Web API key> \
+  --dart-define=FIREBASE_APP_ID=<app ID, 1:...:android:...> \
+  --dart-define=FIREBASE_MESSAGING_SENDER_ID=<project number> \
+  --dart-define=FIREBASE_PROJECT_ID=<project ID>
+```
+
+For now this is our own test Firebase project. It moves to BOQ's account later by changing these values and the backend's `FCM_*` settings (see `apps/backend/.env.example`), with no code change. Without the values, Firebase never starts, no token is created and the Settings tab shows no push switch.
+
+### What the app does
+
+| Situation | What happens |
+| --- | --- |
+| Sign-in, or a saved session at launch | The phone's token is registered (`POST /me/device-tokens`), if push is on and the phone allows notifications |
+| The push service rotates the token | The new token is registered |
+| Sign-out | The token is removed from the server (`POST /me/device-tokens/remove`) and deleted on the phone, before the session ends |
+| Settings > Push notifications off | Same as sign-out, and it stays off on this phone |
+| Settings > Push notifications on | Asks for the phone's permission if needed, then registers |
+| A push arrives while the app is open | Shown as a local notification |
+| A payment push is tapped | Opens that payment's status screen, with the e-Receipt |
+| Any other push is tapped | Opens Home, where the booking is shown. Documents and history get their own screens in MOB-4 |
+
+The server sends a push to every phone the client registered. A token Firebase rejects is deleted on the server, and a push to a client with no phone left is not sent.
+
+### Not done yet
+
+iOS needs an Apple Push Notification service key in the Firebase project and the Push Notifications capability in Xcode, both under an Apple developer team (MOB-6). Until then only Android receives pushes.
+
+### Code map
+
+`lib/features/push/`
+
+- `data/`: the push service wrapper (`push_messaging.dart`), token registration, the server calls, the on/off preference, and where a tap goes (`push_routes.dart`)
+- `presentation/providers/`: wiring into the app (registration after sign-in, foreground display, tap navigation)
+- `presentation/widgets/`: the Settings switch
+
+### Trying it locally
+
+1. In the Firebase console, create a project, add an Android app with package name `ph.gov.boq.qsps`, and copy the four values above.
+2. In Project settings > Service accounts, generate a private key and set `PUSH_PROVIDER=fcm`, `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL` and `FCM_PRIVATE_KEY` in `apps/backend/.env`. Never commit them.
+3. Run the app with the defines above, sign in, and allow notifications.
+4. Book a service. Within a minute the outbox worker sends "Booking confirmed" to the phone.
+
+Without the backend settings, the worker logs `[push-dev] serialized (not sent)` instead of sending.
+
+Tests: `flutter test test/features/push`.

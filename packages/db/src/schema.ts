@@ -1305,6 +1305,32 @@ export const notifications = createTable(
 	t => [index("notifications_due_idx").on(t.channel, t.status, t.nextAttemptAt)]
 )
 
+/**
+ * A phone that receives push notifications (MOB-5). The mobile app registers
+ * its Firebase Cloud Messaging token after sign-in and removes it on sign-out
+ * or when the client turns push off. A token belongs to one account at a time:
+ * registering it again from another account moves it. The outbox worker
+ * deletes a token the push service rejects.
+ */
+export const deviceTokens = createTable(
+	"device_tokens",
+	t => ({
+		id: t.serial("id").primaryKey(),
+		userId: t
+			.text("user_id")
+			.notNull()
+			.references(() => users.id, { onDelete: "cascade" }),
+		platform: t.text("platform").notNull().$type<"android" | "ios">(),
+		token: t.text("token").notNull().unique(),
+		createdAt: t.timestamp("created_at").notNull().defaultNow(),
+		updatedAt: t.timestamp("updated_at").notNull().defaultNow(),
+	}),
+	t => [
+		index("device_tokens_user_idx").on(t.userId),
+		check("device_tokens_platform_chk").on(sql`${t.platform} in ('android', 'ios')`),
+	]
+)
+
 // ============================================================================
 // FORMS (FRM-1)
 // ============================================================================
@@ -1584,6 +1610,7 @@ export const relations = defineRelations(
 		policyDocuments,
 		policyAcceptances,
 		notifications,
+		deviceTokens,
 		smsCodeLimits,
 		mobileVerificationChallenges,
 		formTemplates,
@@ -1831,6 +1858,7 @@ export const schema = Object.assign(
 		policyDocuments,
 		policyAcceptances,
 		notifications,
+		deviceTokens,
 		smsCodeLimits,
 		mobileVerificationChallenges,
 		formTemplates,
