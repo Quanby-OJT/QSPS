@@ -1,9 +1,9 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "f55ff4fb-f950-445e-ace5-5a147ace02aa",
+  "id": "04210f41-6910-463b-a9cf-4b9f749c642c",
   "prevIds": [
-    "081ae1e1-3772-4891-9caf-d9af07880534"
+    "fd278d4a-a4aa-4b4f-b7f0-602a88790c38"
   ],
   "ddl": [
     {
@@ -63,6 +63,12 @@
     {
       "isRlsEnabled": false,
       "name": "deposits",
+      "entityType": "tables",
+      "schema": "public"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "device_tokens",
       "entityType": "tables",
       "schema": "public"
     },
@@ -1774,6 +1780,84 @@
       "entityType": "columns",
       "schema": "public",
       "table": "deposits"
+    },
+    {
+      "type": "serial",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "device_tokens"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "user_id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "device_tokens"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "platform",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "device_tokens"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "token",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "device_tokens"
+    },
+    {
+      "type": "timestamp",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "created_at",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "device_tokens"
+    },
+    {
+      "type": "timestamp",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "updated_at",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "device_tokens"
     },
     {
       "type": "serial",
@@ -6895,6 +6979,27 @@
       "nameExplicit": true,
       "columns": [
         {
+          "value": "user_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "device_tokens_user_idx",
+      "entityType": "indexes",
+      "schema": "public",
+      "table": "device_tokens"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
           "value": "document_type",
           "isExpression": false,
           "asc": true,
@@ -8481,6 +8586,23 @@
     {
       "nameExplicit": false,
       "columns": [
+        "user_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "users",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "name": "device_tokens_user_id_users_id_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "device_tokens"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
         "location_id"
       ],
       "schemaTo": "public",
@@ -9631,6 +9753,16 @@
         "id"
       ],
       "nameExplicit": false,
+      "name": "device_tokens_pkey",
+      "schema": "public",
+      "table": "device_tokens",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
       "name": "document_sequences_pkey",
       "schema": "public",
       "table": "document_sequences",
@@ -10022,6 +10154,17 @@
     {
       "nameExplicit": false,
       "columns": [
+        "token"
+      ],
+      "nullsNotDistinct": false,
+      "name": "device_tokens_token_key",
+      "schema": "public",
+      "table": "device_tokens",
+      "entityType": "uniques"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
         "verification_token"
       ],
       "nullsNotDistinct": false,
@@ -10248,6 +10391,13 @@
       "entityType": "checks",
       "schema": "public",
       "table": "dashboard_layouts"
+    },
+    {
+      "value": "\"platform\" in ('android', 'ios')",
+      "name": "device_tokens_platform_chk",
+      "entityType": "checks",
+      "schema": "public",
+      "table": "device_tokens"
     },
     {
       "value": "(\"is_starter\" and \"created_by\" is null and \"shared_role_id\" is null) or (not \"is_starter\" and \"created_by\" is not null)",
