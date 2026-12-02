@@ -316,6 +316,16 @@ describe("BookingService.create", () => {
 		])
 	})
 
+	it("uses a caller transaction without opening an independent transaction", async () => {
+		const { tx } = mockBookingTransaction()
+		jest.mocked(db.transaction).mockClear()
+
+		await bookingService.create(oneSlot(), "client-1", NOW, undefined, tx as never)
+
+		expect(db.transaction).not.toHaveBeenCalled()
+		expect(auditService.record).toHaveBeenCalledWith(expect.any(Object), tx)
+	})
+
 	it("books two Services in one checkout: one Booking, two items, the total is their sum (BKG-3)", async () => {
 		const { bookingValues, itemValues, update } = mockTwoServiceTransaction()
 

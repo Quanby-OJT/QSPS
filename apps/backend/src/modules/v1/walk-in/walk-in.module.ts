@@ -17,5 +17,6 @@ import { WalkInService } from "./walk-in.service"
 	imports: [BookingsModule, FormsModule, PoliciesModule, ScopeModule],
 	controllers: [WalkInController],
 	providers: [WalkInService],
+	exports: [WalkInService],
 })
 export class WalkInModule {}

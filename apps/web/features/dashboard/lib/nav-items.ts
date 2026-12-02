@@ -88,6 +88,12 @@ export const navItems: readonly DashboardNavItem[] = [
 		requiredPermission: "processing.assessments:approve",
 	},
 	{
+		label: "Offline sync",
+		href: "/processing/sync",
+		icon: Clock01Icon,
+		requiredPermission: "processing.offline:use",
+	},
+	{
 		// CRT-6: the day's seminar sessions: mark attendance and issue Food Safety Training Certificates.
 		label: "Seminars",
 		href: "/seminars",

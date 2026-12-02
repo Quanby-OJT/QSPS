@@ -6,6 +6,7 @@ import { IDENTITY_FIELD } from "@/services/tanstack-query/paused-mutation-identi
 
 import {
 	createOfflineOperationMeta,
+	dependenciesForAssessment,
 	listPendingOfflineOperations,
 	offlineMutationKeys,
 	registerOfflineMutationDefaults,
@@ -120,6 +121,22 @@ describe("offline-mutations", () => {
 			status: "pending",
 		})
 	})
+
+	it("makes a later assessment depend on an earlier pending assessment for the same item", () => {
+		const client = new QueryClient()
+		writeCacheIdentity("officer-1")
+		const earlier = stampOfflineVariables({
+			op: {
+				clientOpId: "33333333-3333-4333-8333-333333333333",
+				createdAt: "2026-12-01T01:00:00.000Z",
+				summary: "Assessment",
+			},
+			bookingItemId: 44,
+		})
+		enqueuePausedMutation(client, offlineMutationKeys.assessmentRecord, earlier)
+		expect(dependenciesForAssessment(client, 44)).toEqual([earlier.op.clientOpId])
+		expect(dependenciesForAssessment(client, 45)).toEqual([])
+	})
 })
 
 describe("offline assessment replay", () => {
@@ -127,16 +144,27 @@ describe("offline assessment replay", () => {
 		vi.unstubAllGlobals()
 	})
 
-	async function replay(serverStatus: string) {
+	async function replay() {
 		writeCacheIdentity("officer-1")
 		const calls: string[] = []
+		const bodies: unknown[] = []
 		vi.stubGlobal(
 			"fetch",
 			vi.fn(async (url: string, init?: RequestInit) => {
 				calls.push(`${init?.method ?? "GET"} ${url.slice(url.indexOf("/processing"))}`)
-				const body = init?.method
-					? { bookingItemId: 44, status: "returned" }
-					: { status: serverStatus }
+				if (init?.body) bodies.push(JSON.parse(String(init.body)))
+				const body = {
+					status: "applied",
+					conflictReason: null,
+					result: {
+						bookingItemId: 44,
+						status: "returned",
+						startsAt: "2026-12-01T01:00:00.000Z",
+						endsAt: "2026-12-01T02:00:00.000Z",
+						assessments: [],
+						steps: [],
+					},
+				}
 				return new Response(JSON.stringify(body), {
 					status: 200,
 					headers: { "Content-Type": "application/json" },
@@ -159,21 +187,18 @@ describe("offline assessment replay", () => {
 			.getMutationCache()
 			.build(client, { mutationKey: offlineMutationKeys.assessmentRecord })
 			.execute(variables)
-		return calls
+		return { calls, bodies }
 	}
 
-	it("opens an item the server still has as checked in before recording the assessment", async () => {
-		expect(await replay("checked_in")).toEqual([
-			"GET /processing/items/44",
-			"POST /processing/items/44/open",
-			"POST /processing/items/44/assessments",
-		])
-	})
-
-	it("records straight away when the item is already in assessment", async () => {
-		expect(await replay("in_assessment")).toEqual([
-			"GET /processing/items/44",
-			"POST /processing/items/44/assessments",
-		])
+	it("submits the operation envelope, including its dependency list", async () => {
+		const { calls, bodies } = await replay()
+		expect(calls).toEqual(["POST /processing/sync"])
+		expect(bodies[0]).toMatchObject({
+			kind: "assessment",
+			dependsOn: [],
+			payload: { bookingItemId: 44, outcome: "returned" },
+		})
+		expect(bodies[0]).toHaveProperty("clientOpId")
+		expect(bodies[0]).toHaveProperty("capturedAt")
 	})
 })

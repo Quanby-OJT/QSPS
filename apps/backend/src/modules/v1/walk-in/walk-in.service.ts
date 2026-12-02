@@ -31,7 +31,7 @@ import {
 	placeholderEmail,
 } from "@/common/users/placeholder-email"
 
-import { BookingService } from "../bookings/bookings.service"
+import { BookingService, type Transaction } from "../bookings/bookings.service"
 import { manilaDateOf, manilaDateTimeToUtc } from "../schedules/manila-time"
 
 const AUDIT_DOMAIN_BOOKINGS = "bookings"
@@ -252,6 +252,41 @@ export class WalkInService {
 		return toClient(created)
 	}
 
+	/** OFF-2: reuse an account that appeared after this client was encoded offline. */
+	async createOrMatchOfflineClient(
+		input: CreateWalkInClientInput,
+		actorId: string | null
+	): Promise<string> {
+		const email = input.email?.trim().toLowerCase()
+		const key = input.mobile ? mobileKey(input.mobile) : null
+		const matches = await db
+			.select({ id: users.id })
+			.from(users)
+			.where(
+				and(
+					eq(users.accountType, "client"),
+					isNull(users.deletedAt),
+					isNull(users.disabledAt),
+					or(
+						...(email ? [emailIs(email)] : []),
+						...(key ? [sql`${storedMobileKey()} = ${key}`] : [])
+					)
+				)
+			)
+			.limit(2)
+
+		if (matches.length > 1) {
+			throw new ORPCError("CONFLICT", {
+				message:
+					"The client's email and mobile match different accounts. Review the client details.",
+			})
+		}
+		if (matches[0]) return matches[0].id
+
+		const created = await this.createClient(input, actorId)
+		return created.id
+	}
+
 	/**
 	 * Give a mobile-only client (PRC-2b) a real email address: it replaces the
 	 * placeholder, and the invitation is sent when the client has not set a
@@ -396,16 +431,18 @@ export class WalkInService {
 		input: CreateWalkInBookingInput,
 		actorId: string | null,
 		scope: ResolvedScope = NATIONWIDE_SCOPE,
-		now: Date = new Date()
+		now: Date = new Date(),
+		transaction?: Transaction
 	): Promise<Booking> {
 		const staffId = requireActor(actorId)
+		const executor = transaction ?? db
 		const location = await this.staffLocation(staffId)
 		if (!location) {
 			await this.recordDenial(staffId, "client", input.clientId, "no_location")
 			throw slotNotHere()
 		}
 
-		const [client] = await db
+		const [client] = await executor
 			.select({ id: users.id })
 			.from(users)
 			.where(
@@ -420,7 +457,7 @@ export class WalkInService {
 		if (!client) throw new ORPCError("NOT_FOUND", { message: "Client not found" })
 
 		const slotIds = input.items.map(item => item.scheduleSlotId)
-		const slotRows = await db
+		const slotRows = await executor
 			.select({
 				id: scheduleSlots.id,
 				locationId: scheduleSlots.locationId,
@@ -449,10 +486,16 @@ export class WalkInService {
 			}
 		}
 
-		return this.bookingService.create(input, staffId, now, {
-			clientId: client.id,
-			locationId: location.id,
-		})
+		return this.bookingService.create(
+			input,
+			staffId,
+			now,
+			{
+				clientId: client.id,
+				locationId: location.id,
+			},
+			transaction
+		)
 	}
 
 	/**

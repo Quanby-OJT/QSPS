@@ -233,7 +233,8 @@ export class BookingService {
 		input: CreateBookingInput,
 		actorId: string | null,
 		now: Date = new Date(),
-		walkIn?: WalkInCheckout
+		walkIn?: WalkInCheckout,
+		transaction?: Transaction
 	): Promise<Booking> {
 		if (!actorId) {
 			throw new ORPCError("UNAUTHORIZED", { message: "Sign in to book" })
@@ -245,7 +246,7 @@ export class BookingService {
 		// ADM-6: the hold comes from the `booking.hold_minutes` Policy.
 		const holdMinutes = await this.policyService.get("booking.hold_minutes")
 
-		return db.transaction(async tx => {
+		const createInTransaction = async (tx: Transaction): Promise<Booking> => {
 			// Locks the client's own row so two requests from the same client are
 			// handled one after the other, and the unpaid-booking check below holds.
 			await tx.select({ id: users.id }).from(users).where(eq(users.id, clientId)).for("update")
@@ -536,7 +537,8 @@ export class BookingService {
 					status: item.status,
 				})),
 			}
-		})
+		}
+		return transaction ? createInTransaction(transaction) : db.transaction(createInTransaction)
 	}
 
 	/**

@@ -12,6 +12,10 @@ import {
 	ProcessingQueueRequestSchema,
 	ProcessingQueueSchema,
 	RecordAssessmentSchema,
+	ResolveSyncOperationSchema,
+	SyncMonitorResponseSchema,
+	SyncOperationResultSchema,
+	SyncOperationSchema,
 } from "./processing.schema.js"
 import {
 	RecordStepResultSchema,
@@ -146,4 +150,37 @@ export const processingContract = {
 		})
 		.input(SaveServiceStepsSchema)
 		.output(ServiceStepsSchema),
+	sync: oc
+		.route({
+			method: "POST",
+			path: "/processing/sync",
+			summary: "Synchronize one offline operation",
+			description:
+				"Idempotently replays one offline walk-in or assessment for its original staff user. Needs processing.offline:use.",
+			tags: ["Processing"],
+		})
+		.input(SyncOperationSchema)
+		.output(SyncOperationResultSchema),
+	syncMonitor: oc
+		.route({
+			method: "GET",
+			path: "/processing/sync",
+			summary: "List offline sync conflicts",
+			description:
+				"Lists the signed-in staff user's pending conflicts and held operations. Needs processing.offline:use.",
+			tags: ["Processing"],
+		})
+		.input(ProcessingQueueRequestSchema.pick({}).default({}))
+		.output(SyncMonitorResponseSchema),
+	resolveSync: oc
+		.route({
+			method: "POST",
+			path: "/processing/sync/{clientOpId}/resolution",
+			summary: "Retry or discard an offline sync conflict",
+			description:
+				"Retries a conflict with a replacement payload or discards it with a reason. Needs processing.offline:use.",
+			tags: ["Processing"],
+		})
+		.input(ResolveSyncOperationSchema)
+		.output(SyncOperationResultSchema),
 }

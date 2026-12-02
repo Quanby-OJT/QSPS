@@ -191,6 +191,35 @@ export const idempotencyKeys = createTable(
 )
 
 // ============================================================================
+// OFFLINE SYNCHRONIZATION
+// ============================================================================
+
+export const syncOperations = createTable(
+	"sync_operations",
+	t => ({
+		clientOpId: t.text("client_op_id").primaryKey(),
+		staffId: t
+			.text("staff_id")
+			.notNull()
+			.references(() => users.id),
+		kind: t.text("kind").notNull().$type<"walk-in" | "assessment">(),
+		payload: t.jsonb("payload").notNull().$type<Record<string, unknown>>(),
+		capturedAt: t.timestamp("captured_at").notNull(),
+		dependsOn: t.text("depends_on").array().notNull().default([]),
+		status: t
+			.text("status")
+			.notNull()
+			.$type<"received" | "applied" | "conflict" | "held" | "discarded">(),
+		conflictReason: t.text("conflict_reason"),
+		result: t.jsonb("result").$type<unknown>(),
+	}),
+	t => [
+		index("sync_operations_staff_status_idx").on(t.staffId, t.status, t.capturedAt),
+		index("sync_operations_captured_at_idx").on(t.capturedAt),
+	]
+)
+
+// ============================================================================
 // RBAC
 // ============================================================================
 
