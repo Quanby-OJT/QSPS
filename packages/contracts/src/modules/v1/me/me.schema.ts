@@ -119,3 +119,37 @@ export type SmsSettings = z.infer<typeof SmsSettingsSchema>
 export type RequestSmsCodeInput = z.infer<typeof RequestSmsCodeSchema>
 export type VerifySmsCodeInput = z.infer<typeof VerifySmsCodeSchema>
 export type UpdateSmsPreferencesInput = z.infer<typeof UpdateSmsPreferencesSchema>
+
+// ============================================================================
+// PUSH NOTIFICATIONS (MOB-5)
+// ============================================================================
+
+/** The phone platforms the mobile app registers push tokens from. */
+export const DEVICE_PLATFORMS = ["android", "ios"] as const
+export const DevicePlatformSchema = z.enum(DEVICE_PLATFORMS)
+
+/**
+ * A push token as Firebase Cloud Messaging issues it: printable characters,
+ * no spaces. The token is a delivery address, so it is never logged or audited.
+ */
+const DeviceTokenValueSchema = z
+	.string()
+	.trim()
+	.min(20, "That is not a push token")
+	.max(4096, "That is not a push token")
+	.regex(/^[\x21-\x7e]+$/, "That is not a push token")
+
+export const RegisterDeviceTokenSchema = z.object({
+	platform: DevicePlatformSchema,
+	token: DeviceTokenValueSchema,
+})
+
+export const RemoveDeviceTokenSchema = z.object({
+	token: DeviceTokenValueSchema,
+})
+
+export const DeviceTokenResultSchema = z.object({ ok: z.literal(true) })
+
+export type DevicePlatform = z.infer<typeof DevicePlatformSchema>
+export type RegisterDeviceTokenInput = z.infer<typeof RegisterDeviceTokenSchema>
+export type RemoveDeviceTokenInput = z.infer<typeof RemoveDeviceTokenSchema>

@@ -48,6 +48,8 @@ export const NON_PERSISTED_QUERY_ROOTS = [
 	// BKG-6: expedite requests carry travel reasons and, for staff, other clients' details.
 	"expedite",
 	"custom-reports",
+	// BKG-7: VIP client lookups carry other people's personal data.
+	"vip",
 ] as const
 
 const PERSISTED_WALK_IN_SUBKEYS = new Set(["slots", "form", "policies"])

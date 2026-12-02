@@ -1,0 +1,353 @@
+import 'package:flutter/material.dart';
+import 'package:mobile/core/theme/app_styles.dart';
+import 'package:mobile/features/bookings/data/booking_format.dart';
+import 'package:mobile/features/bookings/presentation/providers/booking_wizard_controller.dart';
+import 'package:mobile/shared/widgets/app_button.dart';
+
+/// One line of a booking summary: a Service, where and when, and its fee.
+class FeeLine {
+  const FeeLine({
+    required this.serviceName,
+    required this.detail,
+    required this.feeCentavos,
+  });
+
+  final String serviceName;
+  final String detail;
+  final int feeCentavos;
+}
+
+/// Each Service on its own line with its own fee, then the total.
+class BookingFeeLines extends StatelessWidget {
+  const BookingFeeLines({
+    super.key,
+    required this.lines,
+    required this.totalCentavos,
+  });
+
+  final List<FeeLine> lines;
+  final int totalCentavos;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final line in lines) ...[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      line.serviceName,
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      line.detail,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.s12),
+              Text(
+                formatPesos(line.feeCentavos),
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          const Divider(height: AppSpacing.s24),
+        ],
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Total',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            Text(
+              formatPesos(totalCentavos),
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// "Step 2 of 6" with a progress bar. The confirmation has no step number.
+class StepHeader extends StatelessWidget {
+  const StepHeader({super.key, required this.step});
+
+  final WizardStep step;
+
+  static const _titles = <WizardStep, String>{
+    WizardStep.service: 'Service',
+    WizardStep.location: 'Location',
+    WizardStep.slot: 'Date and time',
+    WizardStep.cart: 'Your services',
+    WizardStep.questions: 'Questions',
+    WizardStep.review: 'Review',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final title = _titles[step];
+    if (title == null) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    final number = WizardStep.values.indexOf(step) + 1;
+    final total = _titles.length;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.s16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Step $number of $total · $title',
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: theme.colorScheme.primary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.s8),
+          ClipRRect(
+            borderRadius: AppRadii.pillRadius,
+            child: LinearProgressIndicator(
+              value: number / total,
+              minHeight: 6,
+              backgroundColor: theme.colorScheme.surfaceContainerHigh,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A tappable choice that shows whether it is picked.
+class ChoiceTile extends StatelessWidget {
+  const ChoiceTile({
+    super.key,
+    required this.title,
+    required this.selected,
+    this.subtitle,
+    this.onTap,
+  });
+
+  final String title;
+  final String? subtitle;
+  final bool selected;
+
+  /// Null makes the tile unavailable.
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final tile = Material(
+      color: selected
+          ? scheme.primaryContainer.withValues(alpha: 0.45)
+          : scheme.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadii.mediumRadius,
+        side: BorderSide(
+          color: selected ? scheme.primary : scheme.outlineVariant,
+          width: selected ? 1.5 : 1,
+        ),
+      ),
+      child: InkWell(
+        borderRadius: AppRadii.mediumRadius,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.s16),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (subtitle != null && subtitle!.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle!,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (selected)
+                Icon(Icons.check_circle, color: scheme.primary, size: 22),
+            ],
+          ),
+        ),
+      ),
+    );
+    return Semantics(
+      button: true,
+      selected: selected,
+      enabled: onTap != null,
+      child: Opacity(opacity: onTap == null ? 0.55 : 1, child: tile),
+    );
+  }
+}
+
+/// A red box that says why something did not go through.
+class ProblemBanner extends StatelessWidget {
+  const ProblemBanner({super.key, required this.title, required this.message});
+
+  final String title;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(AppSpacing.s16),
+        decoration: BoxDecoration(
+          color: scheme.errorContainer.withValues(alpha: 0.5),
+          borderRadius: AppRadii.mediumRadius,
+          border: Border.all(color: scheme.error.withValues(alpha: 0.4)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(message, style: theme.textTheme.bodyMedium),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "Something went wrong while loading", with a way to try again.
+class LoadFailedView extends StatelessWidget {
+  const LoadFailedView({
+    super.key,
+    required this.message,
+    required this.onRetry,
+  });
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ProblemBanner(
+          title: 'Something went wrong while loading.',
+          message: message,
+        ),
+        const SizedBox(height: AppSpacing.s12),
+        AppButton(
+          onPressed: onRetry,
+          isSecondary: true,
+          child: const Text('Try again'),
+        ),
+      ],
+    );
+  }
+}
+
+/// A centred spinner with a short line under it.
+class LoadingView extends StatelessWidget {
+  const LoadingView({super.key, required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.s32),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const CircularProgressIndicator(),
+            const SizedBox(height: AppSpacing.s12),
+            Text(label),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Back and next, at the bottom of a step.
+class WizardActions extends StatelessWidget {
+  const WizardActions({
+    super.key,
+    required this.onNext,
+    required this.nextLabel,
+    this.onBack,
+    this.backLabel = 'Back',
+    this.isLoading = false,
+  });
+
+  final VoidCallback? onNext;
+  final String nextLabel;
+  final VoidCallback? onBack;
+  final String backLabel;
+  final bool isLoading;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.s24),
+      child: Row(
+        children: [
+          if (onBack != null) ...[
+            AppTextButton(onPressed: onBack, child: Text(backLabel)),
+            const SizedBox(width: AppSpacing.s8),
+          ],
+          Expanded(
+            child: AppButton(
+              onPressed: onNext,
+              isLoading: isLoading,
+              child: Text(nextLabel),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

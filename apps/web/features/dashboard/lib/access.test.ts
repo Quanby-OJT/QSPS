@@ -127,6 +127,11 @@ describe("navItems", () => {
 					requiredPermission: "bookings.expedite:approve",
 				}),
 				expect.objectContaining({
+					label: "VIP booking",
+					href: "/vip-bookings",
+					requiredPermission: "bookings.vip:create",
+				}),
+				expect.objectContaining({
 					label: "Walk-in",
 					href: "/processing/walk-in",
 					requiredPermission: "bookings.walk-in:create",
@@ -150,6 +155,16 @@ describe("navItems", () => {
 					label: "Refunds",
 					href: "/refunds",
 					requiredPermission: ["payments.refunds:request", "payments.refunds:approve"],
+				}),
+				expect.objectContaining({
+					label: "My collections",
+					href: "/my-collections",
+					requiredPermission: "payments.onsite:collect",
+				}),
+				expect.objectContaining({
+					label: "Collection reports",
+					href: "/collection-reports",
+					requiredPermission: "payments.deposits:verify",
 				}),
 				expect.objectContaining({
 					label: "User Management",
@@ -269,6 +284,13 @@ describe("navItems", () => {
 			)
 		).toEqual(["Dashboard", "Expedite requests"])
 
+		// BKG-7: VIP booking needs bookings.vip:create (Module Admin).
+		expect(
+			getAccessibleNavItems({ roles: [], permissions: ["bookings.vip:create"] }).map(
+				item => item.label
+			)
+		).toEqual(["Dashboard", "VIP booking"])
+
 		// PRC-3: Approvals needs processing.assessments:approve (Module Admin), not the officer keys.
 		expect(
 			getAccessibleNavItems({
@@ -323,7 +345,7 @@ describe("navItems", () => {
 					"reports.dashboard:read",
 				],
 			}).map(item => item.label)
-		).toEqual(["Dashboard", "Cashier", "Payment exceptions", "Refunds"])
+		).toEqual(["Dashboard", "Cashier", "Payment exceptions", "Refunds", "My collections"])
 
 		// ADM-3: the Audit log link needs audit.logs:read.
 		expect(
@@ -341,11 +363,14 @@ describe("navItems", () => {
 			"Processing",
 			"Walk-in",
 			"Expedite requests",
+			"VIP booking",
 			"Approvals",
 			"Seminars",
 			"Cashier",
 			"Payment exceptions",
 			"Refunds",
+			"My collections",
+			"Collection reports",
 			"User Management",
 			"Locations",
 			"Services",
@@ -410,10 +435,13 @@ describe("navItems", () => {
 		expect(getDashboardRouteTitle("/processing/walk-in")).toBe("Walk-in")
 		expect(getDashboardRouteTitle("/book/expedite")).toBe("Expedite request")
 		expect(getDashboardRouteTitle("/expedite-requests")).toBe("Expedite requests")
+		expect(getDashboardRouteTitle("/vip-bookings")).toBe("VIP booking")
 		expect(getDashboardRouteTitle("/account")).toBe("Account")
 		expect(getDashboardRouteTitle("/cashier")).toBe("Cashier")
 		expect(getDashboardRouteTitle("/payment-exceptions")).toBe("Payment exceptions")
 		expect(getDashboardRouteTitle("/refunds")).toBe("Refunds")
+		expect(getDashboardRouteTitle("/my-collections")).toBe("My collections")
+		expect(getDashboardRouteTitle("/collection-reports")).toBe("Collection reports")
 		expect(getDashboardRouteTitle("/seminars")).toBe("Seminars")
 	})
 

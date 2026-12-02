@@ -130,7 +130,8 @@ export const POLICY_DEFINITIONS = [
 		key: "booking.vip_daily_limit",
 		area: "booking",
 		label: "VIP bookings per day",
-		description: "The most VIP bookings staff may create at one location on one day.",
+		description:
+			"The most VIP bookings one location may have on one day (the day of the appointment). VIP bookings ignore slot capacity; 0 turns them off.",
 		type: "integer",
 		min: 0,
 		max: 1000,
