@@ -365,6 +365,7 @@ describe("navItems", () => {
 			"Expedite requests",
 			"VIP booking",
 			"Approvals",
+			"Offline sync",
 			"Seminars",
 			"Cashier",
 			"Payment exceptions",

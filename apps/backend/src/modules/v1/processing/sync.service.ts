@@ -503,7 +503,10 @@ function walkInPayload(payload: Record<string, unknown>) {
 	const parsed = payload
 	const existingClientId =
 		typeof parsed.existingClientId === "string" ? parsed.existingClientId : null
-	const newClient = parsed.newClient == null ? null : schema.parse(parsed.newClient)
+	const newClient =
+		parsed.newClient === null || parsed.newClient === undefined
+			? null
+			: schema.parse(parsed.newClient)
 	const booking = parsed.booking
 	if (!booking || typeof booking !== "object") {
 		throw new ORPCError("BAD_REQUEST", { message: "Walk-in booking details are missing" })
