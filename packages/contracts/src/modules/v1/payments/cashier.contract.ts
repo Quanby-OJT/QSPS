@@ -44,7 +44,7 @@ export const cashierContract = {
 	todayQueue: oc
 		.route({
 			method: "GET",
-			path: "/cashier/bookings/today",
+			path: "/cashier/queue/today",
 			summary: "Read the minimal today's cashier queue for offline collection",
 			tags: ["Cashier"],
 		})

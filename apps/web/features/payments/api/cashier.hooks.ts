@@ -86,7 +86,7 @@ async function cashierJson<T>(path: string, schema: { parse(value: unknown): T }
 export function useCashierTodayQueueQuery() {
 	return useQuery({
 		queryKey: cashierOfflineKeys.todayQueue,
-		queryFn: () => cashierJson("/cashier/bookings/today", CashierOfflineQueueSchema),
+		queryFn: () => cashierJson("/cashier/queue/today", CashierOfflineQueueSchema),
 	})
 }
 
