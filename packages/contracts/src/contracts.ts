@@ -158,6 +158,51 @@ export type {
 	ResolvePaymentReviewResult,
 } from "./modules/v1/payments/payment-exceptions.schema.js"
 
+// Collection report contracts + schemas (PAY-10)
+export {
+	myCollectionsContract,
+	collectionReportsContract,
+} from "./modules/v1/payments/collection-reports.contract.js"
+export {
+	COLLECTION_REPORT_STATUSES,
+	CollectionReportStatusSchema,
+	CollectionDateSchema,
+	CollectionTotalsSchema,
+	OpenCollectionDaySchema,
+	OpenCollectionDayListSchema,
+	CollectionReportSummarySchema,
+	CollectionReceiptSchema,
+	DepositSchema,
+	CollectionReportDetailSchema,
+	CollectionReportListSchema,
+	CollectionOverviewSchema,
+	CloseCollectionDaySchema,
+	UploadDepositSlipSchema,
+	DEPOSIT_SLIP_KEY_PATTERN,
+	DepositSlipUploadSchema,
+	RecordDepositSchema,
+	CollectionReportIdSchema,
+	ListCollectionReportsSchema,
+	CollectionReportExportSchema,
+} from "./modules/v1/payments/collection-reports.schema.js"
+export type {
+	CollectionReportStatus,
+	CollectionTotals,
+	OpenCollectionDay,
+	OpenCollectionDayList,
+	CollectionReportSummary,
+	CollectionReceipt,
+	Deposit,
+	CollectionReportDetail,
+	CollectionReportList,
+	CollectionOverview,
+	CloseCollectionDayInput,
+	DepositSlipUpload,
+	RecordDepositInput,
+	ListCollectionReportsInput,
+	CollectionReportExportInput,
+} from "./modules/v1/payments/collection-reports.schema.js"
+
 // Kiosk contracts + schemas (PAY-9)
 export { kioskContract, kioskDevicesContract } from "./modules/v1/payments/kiosks.contract.js"
 export {

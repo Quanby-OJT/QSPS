@@ -14,6 +14,10 @@ import { turnoverContract } from "./migration/turnover.contract.js"
 import { cashierContract } from "./payments/cashier.contract.js"
 import { paymentExceptionsContract } from "./payments/payment-exceptions.contract.js"
 import { paymentChannelsContract, paymentsContract } from "./payments/payments.contract.js"
+import {
+	collectionReportsContract,
+	myCollectionsContract,
+} from "./payments/collection-reports.contract.js"
 import { kioskContract, kioskDevicesContract } from "./payments/kiosks.contract.js"
 import { refundRequestsContract } from "./payments/refund-requests.contract.js"
 import { policiesContract } from "./policies/policies.contract.js"
@@ -53,6 +57,9 @@ export const v1Contract = oc.prefix("/v1").router(
 		// PAY-9: self-service payment kiosks.
 		kiosk: kioskContract,
 		kioskDevices: kioskDevicesContract,
+		// PAY-10: closing the day's collections and recording deposits.
+		myCollections: myCollectionsContract,
+		collectionReports: collectionReportsContract,
 		policies: policiesContract,
 		policyDocuments: policyDocumentsContract,
 		processing: processingContract,
