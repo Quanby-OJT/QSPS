@@ -67,6 +67,11 @@ class VerificationRepository {
       final status = error.response?.statusCode;
       if (status == 404) throw const VerificationNotFound();
       if (status == 429) throw const VerificationRateLimited();
+      if (status == 400) {
+        throw VerificationInvalidInput(
+          bookingFailureFromBody(status, error.response?.data).message,
+        );
+      }
       throw historyFailureFrom(error);
     }
   }

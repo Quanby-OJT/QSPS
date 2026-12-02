@@ -82,7 +82,43 @@ void main() {
     await tester.tap(find.text('Check document'));
     await tester.pumpAndSettle();
 
-    expect(find.text('The code has 8 characters.'), findsOneWidget);
+    expect(find.text('The code has 8 letters or digits.'), findsOneWidget);
     expect(opened, isEmpty);
+  });
+
+  testWidgets('stops a number that is not in the printed format', (
+    tester,
+  ) async {
+    final opened = await pump(tester);
+
+    await fill(tester, number: 'PEC/MNL 12', code: 'QrStUv12');
+    await tester.tap(find.text('Check document'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Enter the number as printed, like ICV-MNL-2026-000010.'),
+      findsOneWidget,
+    );
+    expect(opened, isEmpty);
+  });
+
+  testWidgets('sends a lowercase number in capitals', (tester) async {
+    final opened = await pump(tester);
+
+    await fill(tester, number: 'pec-mnl-000012', code: 'QrStUv12');
+    await tester.tap(find.text('Check document'));
+    await tester.pumpAndSettle();
+
+    expect(
+      opened.single.request,
+      typedRequest(documentNumber: 'PEC-MNL-000012', code: 'QrStUv12'),
+    );
+  });
+
+  test('turns look-alike dashes into a plain dash', () {
+    expect(
+      VerifyByNumberScreen.cleanNumber(' icv\u2011mnl\u20132026\u2014000010 '),
+      'ICV-MNL-2026-000010',
+    );
   });
 }

@@ -96,6 +96,8 @@ final verificationProvider = FutureProvider.autoDispose
         }
       } on VerificationNotFound catch (error) {
         return Lookup<VerificationOutcome>.loaded(NotVerifiable(error.message));
+      } on VerificationInvalidInput catch (error) {
+        return Lookup<VerificationOutcome>.loaded(NotVerifiable(error.message));
       } on BookingFailure catch (error) {
         return Lookup<VerificationOutcome>.failed(error.message);
       } catch (_) {

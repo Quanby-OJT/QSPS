@@ -18,3 +18,9 @@ class VerificationRateLimited extends BookingFailure {
         status: 429,
       );
 }
+
+/// The server refused what was typed (HTTP 400), for example a document
+/// number that is not in the printed format. [message] says which field.
+class VerificationInvalidInput extends BookingFailure {
+  const VerificationInvalidInput(super.message) : super(status: 400);
+}
