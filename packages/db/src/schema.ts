@@ -1549,6 +1549,70 @@ export const dashboardLayouts = createTable(
 )
 
 // ============================================================================
+// CHANGE REQUESTS (ADM-10)
+// ============================================================================
+
+/** The kinds of major configuration change that can be held for approval (ADM-10, assumption A2). */
+export type ChangeRequestType =
+	| "service_fee"
+	| "policy_value"
+	| "role_permissions"
+	| "payment_channel"
+
+/**
+ * A major configuration change held until a holder of `settings.changes:approve`
+ * approves it (ADM-10, DOMAIN-MODEL.md `change_requests`). Only
+ * `ChangeApprovalService` writes it; the owning service applies the change on
+ * approval, so the live value never changes while the request is pending.
+ */
+export const changeRequests = createTable(
+	"change_requests",
+	t => ({
+		id: t.serial("id").primaryKey(),
+		type: t.text("type").notNull().$type<ChangeRequestType>(),
+		/** The changed record: a Service id, Policy key, role id or channel code. */
+		targetId: t.text("target_id").notNull(),
+		/** What the approver sees, e.g. the Service or role name, as it was when requested. */
+		targetLabel: t.text("target_label").notNull(),
+		/** What the owning service needs to apply the change. */
+		payload: t.jsonb("payload").$type<Record<string, unknown>>().notNull(),
+		/** The live values when requested, for the before and after view. */
+		oldValue: t.jsonb("old_value").$type<Record<string, unknown>>().notNull(),
+		newValue: t.jsonb("new_value").$type<Record<string, unknown>>().notNull(),
+		status: t
+			.text("status")
+			.notNull()
+			.default("pending")
+			.$type<"pending" | "approved" | "rejected">(),
+		requestedBy: t
+			.text("requested_by")
+			.notNull()
+			.references(() => users.id, { onDelete: "restrict" }),
+		decidedBy: t.text("decided_by").references(() => users.id, { onDelete: "restrict" }),
+		decidedAt: t.timestamp("decided_at"),
+		/** Required when rejected. */
+		rejectionReason: t.text("rejection_reason"),
+		createdAt: t.timestamp("created_at").notNull().defaultNow(),
+		updatedAt: t.timestamp("updated_at").notNull().defaultNow(),
+	}),
+	t => [
+		index("change_requests_status_created_idx").on(t.status, t.createdAt),
+		// One pending request per record, so two requests can never race to overwrite each other.
+		uniqueIndex("change_requests_target_pending_uq")
+			.on(t.type, t.targetId)
+			.where(sql`${t.status} = 'pending'`),
+		pgCheck(
+			"change_requests_decision_chk",
+			sql`(${t.status} = 'pending' and ${t.decidedBy} is null and ${t.decidedAt} is null) or (${t.status} <> 'pending' and ${t.decidedBy} is not null and ${t.decidedAt} is not null)`
+		),
+		pgCheck(
+			"change_requests_rejection_reason_chk",
+			sql`${t.status} <> 'rejected' or ${t.rejectionReason} is not null`
+		),
+	]
+)
+
+// ============================================================================
 // RELATIONS
 // ============================================================================
 export const relations = defineRelations(

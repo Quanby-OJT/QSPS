@@ -1,4 +1,5 @@
 import type { AuditService } from "@/common/audit/audit.service"
+import type { ChangeApprovalService } from "@/common/change-approval/change-approval.service"
 import { db } from "@/common/database/database.client"
 
 import { PaymentChannelService } from "./payment-channels.service"
@@ -15,6 +16,11 @@ jest.mock("@orpc/server", () => ({
 		}
 	},
 }))
+// ADM-10: the approval service is replaced by a stub in each test.
+jest.mock("@/common/change-approval/change-approval.service", () => ({
+	ChangeApprovalService: jest.fn(),
+}))
+
 jest.mock("@/common/database/database.client", () => ({
 	db: { select: jest.fn(), update: jest.fn(), transaction: jest.fn() },
 }))
@@ -76,25 +82,48 @@ function provider(code: string): PaymentProvider {
 
 describe("PaymentChannelService", () => {
 	let audit: { record: jest.Mock }
+	let changeApproval: { register: jest.Mock; submit: jest.Mock }
 	let service: PaymentChannelService
 
 	beforeEach(() => {
 		jest.clearAllMocks()
 		audit = { record: jest.fn().mockResolvedValue(undefined) }
+		// ADM-10: approval off unless a test turns it on.
+		changeApproval = { register: jest.fn(), submit: jest.fn().mockResolvedValue(null) }
 		service = new PaymentChannelService(
 			audit as unknown as AuditService,
-			new PaymentProviderRegistry([provider("fake"), provider("linkbiz"), provider("onsite")])
+			new PaymentProviderRegistry([provider("fake"), provider("linkbiz"), provider("onsite")]),
+			changeApproval as unknown as ChangeApprovalService
 		)
 	})
 
 	describe("listForSettings", () => {
 		it("returns every channel and the providers this deployment has", async () => {
-			fakeDatabase([[channelRow(), channelRow({ code: "maya", name: "Maya", providerCode: null, isEnabled: false })]])
+			fakeDatabase([
+				[
+					channelRow(),
+					channelRow({ code: "maya", name: "Maya", providerCode: null, isEnabled: false }),
+				],
+			])
 
 			await expect(service.listForSettings()).resolves.toEqual({
 				channels: [
-					{ code: "gcash", name: "GCash", providerCode: "fake", convenienceFeeCentavos: 1500, convenienceFeeBps: 0, isEnabled: true },
-					{ code: "maya", name: "Maya", providerCode: null, convenienceFeeCentavos: 1500, convenienceFeeBps: 0, isEnabled: false },
+					{
+						code: "gcash",
+						name: "GCash",
+						providerCode: "fake",
+						convenienceFeeCentavos: 1500,
+						convenienceFeeBps: 0,
+						isEnabled: true,
+					},
+					{
+						code: "maya",
+						name: "Maya",
+						providerCode: null,
+						convenienceFeeCentavos: 1500,
+						convenienceFeeBps: 0,
+						isEnabled: false,
+					},
 				],
 				providerCodes: ["fake", "linkbiz"],
 			})
@@ -113,8 +142,12 @@ describe("PaymentChannelService", () => {
 
 		it("switches the provider and fee, and audits old and new values", async () => {
 			const current = channelRow()
-			const updated = channelRow({ providerCode: "linkbiz", convenienceFeeCentavos: 2000, convenienceFeeBps: 150 })
-			const database = fakeDatabase([[current]], [updated])
+			const updated = channelRow({
+				providerCode: "linkbiz",
+				convenienceFeeCentavos: 2000,
+				convenienceFeeBps: 150,
+			})
+			const database = fakeDatabase([[current], [current]], [updated])
 
 			await expect(service.update(input, "admin-1")).resolves.toMatchObject({
 				code: "gcash",
@@ -135,18 +168,36 @@ describe("PaymentChannelService", () => {
 					actorId: "admin-1",
 					targetType: "payment_channel",
 					targetId: "gcash",
-					oldValue: { name: "GCash", providerCode: "fake", convenienceFeeCentavos: 1500, convenienceFeeBps: 0, isEnabled: true },
-					newValue: { name: "GCash", providerCode: "linkbiz", convenienceFeeCentavos: 2000, convenienceFeeBps: 150, isEnabled: true },
+					oldValue: {
+						name: "GCash",
+						providerCode: "fake",
+						convenienceFeeCentavos: 1500,
+						convenienceFeeBps: 0,
+						isEnabled: true,
+					},
+					newValue: {
+						name: "GCash",
+						providerCode: "linkbiz",
+						convenienceFeeCentavos: 2000,
+						convenienceFeeBps: 150,
+						isEnabled: true,
+					},
 				},
 				expect.anything()
 			)
 		})
 
 		it("names a change that leaves the fee alone as a plain update", async () => {
-			fakeDatabase([[channelRow()]], [channelRow({ isEnabled: false })])
+			fakeDatabase([[channelRow()], [channelRow()]], [channelRow({ isEnabled: false })])
 
 			await service.update(
-				{ ...input, providerCode: "fake", convenienceFeeCentavos: 1500, convenienceFeeBps: 0, isEnabled: false },
+				{
+					...input,
+					providerCode: "fake",
+					convenienceFeeCentavos: 1500,
+					convenienceFeeBps: 0,
+					isEnabled: false,
+				},
 				"admin-1"
 			)
 
@@ -156,10 +207,65 @@ describe("PaymentChannelService", () => {
 			)
 		})
 
+		it("ADM-10: holds the change for approval and leaves the live channel as it was", async () => {
+			const current = channelRow()
+			const database = fakeDatabase([[current]])
+			changeApproval.submit.mockResolvedValue(7)
+
+			await expect(service.update(input, "admin-1")).resolves.toMatchObject({
+				providerCode: "fake",
+				convenienceFeeCentavos: 1500,
+				pendingChangeRequestId: 7,
+			})
+			expect(changeApproval.submit).toHaveBeenCalledWith(
+				"payment_channel",
+				expect.objectContaining({
+					targetId: "gcash",
+					oldValue: expect.objectContaining({ providerCode: "fake", convenienceFeeCentavos: 1500 }),
+					newValue: expect.objectContaining({
+						providerCode: "linkbiz",
+						convenienceFeeCentavos: 2000,
+					}),
+				}),
+				"admin-1"
+			)
+			expect(database.updates).toHaveLength(0)
+			expect(audit.record).not.toHaveBeenCalled()
+		})
+
+		it("ADM-10: applies an approved change through the same write and audit", async () => {
+			const updated = channelRow({
+				providerCode: "linkbiz",
+				convenienceFeeCentavos: 2000,
+				convenienceFeeBps: 150,
+			})
+			const database = fakeDatabase([[channelRow()]], [updated])
+			service.onModuleInit()
+			const applier = changeApproval.register.mock.calls[0][1] as (
+				payload: Record<string, unknown>,
+				tx: unknown,
+				approverId: string
+			) => Promise<unknown>
+
+			await db.transaction(tx => applier(input, tx as never, "super-1") as never)
+
+			expect(changeApproval.register.mock.calls[0][0]).toBe("payment_channel")
+			expect(database.updates[0]).toMatchObject({
+				providerCode: "linkbiz",
+				convenienceFeeCentavos: 2000,
+			})
+			expect(audit.record).toHaveBeenCalledWith(
+				expect.objectContaining({ action: "payment_channel.fee.update", actorId: "super-1" }),
+				expect.anything()
+			)
+		})
+
 		it("refuses a provider this deployment does not have", async () => {
 			fakeDatabase([])
 
-			await expect(service.update({ ...input, providerCode: "gcash-direct" }, "admin-1")).rejects.toMatchObject({
+			await expect(
+				service.update({ ...input, providerCode: "gcash-direct" }, "admin-1")
+			).rejects.toMatchObject({
 				code: "BAD_REQUEST",
 			})
 			expect(audit.record).not.toHaveBeenCalled()
@@ -168,7 +274,9 @@ describe("PaymentChannelService", () => {
 		it("refuses the onsite cashier provider: it has no checkout page (PAY-4)", async () => {
 			fakeDatabase([])
 
-			await expect(service.update({ ...input, providerCode: "onsite" }, "admin-1")).rejects.toMatchObject({
+			await expect(
+				service.update({ ...input, providerCode: "onsite" }, "admin-1")
+			).rejects.toMatchObject({
 				code: "BAD_REQUEST",
 			})
 			expect(audit.record).not.toHaveBeenCalled()
@@ -217,7 +325,12 @@ describe("PaymentChannelService", () => {
 				[booking],
 				[
 					channelRow(),
-					channelRow({ code: "maya", name: "Maya", convenienceFeeCentavos: 0, convenienceFeeBps: 250 }),
+					channelRow({
+						code: "maya",
+						name: "Maya",
+						convenienceFeeCentavos: 0,
+						convenienceFeeBps: 250,
+					}),
 					channelRow({ code: "card", name: "Visa / Mastercard", providerCode: "retired-gateway" }),
 				],
 			])
@@ -235,7 +348,9 @@ describe("PaymentChannelService", () => {
 		it("answers 404 and audits a denial for someone else's booking", async () => {
 			fakeDatabase([[booking]])
 
-			await expect(service.checkoutChannels(31, "client-2")).rejects.toMatchObject({ code: "NOT_FOUND" })
+			await expect(service.checkoutChannels(31, "client-2")).rejects.toMatchObject({
+				code: "NOT_FOUND",
+			})
 			expect(audit.record).toHaveBeenCalledWith(
 				expect.objectContaining({ outcome: "denied", actorId: "client-2", reason: "not_owner" })
 			)

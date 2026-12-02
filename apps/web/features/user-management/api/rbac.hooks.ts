@@ -22,6 +22,7 @@ import type {
 } from "@repo/contracts"
 
 import { ApiError } from "@/core/lib/api-error"
+import type { MaybePending } from "@/features/change-approvals/lib/change-values"
 import { env } from "@/env"
 
 const API_BASE = `${env.NEXT_PUBLIC_API_BASE_URL}/${env.NEXT_PUBLIC_API_VERSION}`
@@ -153,7 +154,8 @@ export function useSetRolePermissionsMutation() {
 	const queryClient = useQueryClient()
 	return useMutation({
 		mutationFn: ({ id, permissions }: { id: number; permissions: PermissionName[] }) =>
-			apiFetch<Role>(`/rbac/roles/${id}/permissions`, {
+			// ADM-10: the change may come back held for approval.
+			apiFetch<MaybePending<Role>>(`/rbac/roles/${id}/permissions`, {
 				method: "PUT",
 				body: JSON.stringify({ permissions }),
 			}),

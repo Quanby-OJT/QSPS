@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common"
+import { Injectable, type OnModuleInit } from "@nestjs/common"
 import { randomUUID } from "node:crypto"
 import { ORPCError } from "@orpc/server"
 import { and, eq, ilike, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm"
@@ -52,6 +52,7 @@ import {
 } from "@repo/db/schema"
 
 import { AUDIT_DOMAIN_AUDIT, AUDIT_DOMAIN_RBAC, AuditService } from "@/common/audit/audit.service"
+import { ChangeApprovalService } from "@/common/change-approval/change-approval.service"
 import { db } from "@/common/database/database.client"
 import { ExportService } from "@/common/export/export.service"
 import { RbacCacheService } from "@/common/rbac/rbac-cache.service"
@@ -92,14 +93,46 @@ const MANILA_TIME = new Intl.DateTimeFormat("sv-SE", {
 
 type UserFilterInput = z.infer<typeof UserFilterQuerySchema>
 
+/** A role after a permission change, with the id of the change waiting for approval, if any (ADM-10). */
+export type RoleSaveResult = Role & { pendingChangeRequestId: number | null }
+
 @Injectable()
-export class RbacAdminService {
+export class RbacAdminService implements OnModuleInit {
 	constructor(
 		private readonly rbacService: RbacService,
 		private readonly cacheService: RbacCacheService,
 		private readonly auditService: AuditService,
-		private readonly exportService: ExportService
+		private readonly exportService: ExportService,
+		private readonly changeApproval: ChangeApprovalService
 	) {}
+
+	/**
+	 * ADM-10: how an approved permission change is applied. The role and the
+	 * permission names are checked again, since either may have changed while
+	 * the request waited.
+	 */
+	onModuleInit(): void {
+		this.changeApproval.register("role_permissions", async (payload, tx, approverId) => {
+			const roleId = payload.roleId
+			const names = payload.permissions
+			if (
+				typeof roleId !== "number" ||
+				!Array.isArray(names) ||
+				!names.every(name => typeof name === "string")
+			) {
+				throw new Error("A role permission change request has no valid role or permissions")
+			}
+			const role = await this.getRoleRowOrThrow(roleId)
+			if (role.name === ADMIN_ROLE) {
+				throw new ORPCError("FORBIDDEN", {
+					message: `The ${ADMIN_ROLE} role holds every permission and cannot be changed`,
+				})
+			}
+			const permissionRows = await this.permissionRowsOrThrow(names as string[])
+			await this.writeRolePermissions(tx, role.id, names as string[], permissionRows, approverId)
+			return () => this.cacheService.clear()
+		})
+	}
 
 	// ---------------------------------------------------------------- roles
 	async listRoles(): Promise<Role[]> {
@@ -251,7 +284,7 @@ export class RbacAdminService {
 	async setRolePermissions(
 		payload: SetRolePermissionsRequest,
 		actorId: string | null
-	): Promise<Role> {
+	): Promise<RoleSaveResult> {
 		const role = await this.getRoleRowOrThrow(payload.id)
 		const uniqueNames = Array.from(new Set(payload.permissions))
 
@@ -264,15 +297,7 @@ export class RbacAdminService {
 			)
 		}
 
-		const permissionRows = uniqueNames.length
-			? await db.select().from(permissions).where(inArray(permissions.name, uniqueNames))
-			: []
-
-		const foundNames = new Set(permissionRows.map(p => p.name))
-		const missing = uniqueNames.filter(name => !foundNames.has(name))
-		if (missing.length) {
-			throw new ORPCError("BAD_REQUEST", { message: `Unknown permissions: ${missing.join(", ")}` })
-		}
+		const permissionRows = await this.permissionRowsOrThrow(uniqueNames)
 
 		const previous = await db
 			.select({ name: permissions.name })
@@ -305,30 +330,86 @@ export class RbacAdminService {
 			}
 		}
 
-		await db.transaction(async tx => {
-			await tx.delete(rolePermissions).where(eq(rolePermissions.roleId, role.id))
-			if (permissionRows.length) {
-				await tx
-					.insert(rolePermissions)
-					.values(permissionRows.map(p => ({ roleId: role.id, permissionId: p.id })))
-			}
-
-			await this.auditService.record(
+		// ADM-10: role permissions are a major change, held for approval while
+		// that is on; the role keeps its permissions until then.
+		if (granted.length > 0 || revoked.length > 0) {
+			const pendingChangeRequestId = await this.changeApproval.submit(
+				"role_permissions",
 				{
-					domain: AUDIT_DOMAIN_RBAC,
-					action: "role.setPermissions",
-					actorId,
-					targetType: "role",
 					targetId: String(role.id),
+					targetLabel: role.name,
+					payload: { roleId: role.id, permissions: uniqueNames.slice().sort() },
 					oldValue: { permissions: [...before].sort() },
 					newValue: { permissions: uniqueNames.slice().sort(), granted, revoked },
 				},
-				tx
+				actorId
 			)
-		})
+			if (pendingChangeRequestId !== null) {
+				return { ...(await this.buildRole(role.id)), pendingChangeRequestId }
+			}
+		}
+
+		await db.transaction(tx =>
+			this.writeRolePermissions(tx, role.id, uniqueNames, permissionRows, actorId)
+		)
 
 		await this.cacheService.clear()
-		return this.buildRole(role.id)
+		return { ...(await this.buildRole(role.id)), pendingChangeRequestId: null }
+	}
+
+	/** The catalog rows for these names; a name that is not in the catalog is a 400. */
+	private async permissionRowsOrThrow(names: string[]) {
+		const permissionRows = names.length
+			? await db.select().from(permissions).where(inArray(permissions.name, names))
+			: []
+		const foundNames = new Set(permissionRows.map(p => p.name))
+		const missing = names.filter(name => !foundNames.has(name))
+		if (missing.length) {
+			throw new ORPCError("BAD_REQUEST", { message: `Unknown permissions: ${missing.join(", ")}` })
+		}
+		return permissionRows
+	}
+
+	/**
+	 * Replace a role's permissions inside `tx` and audit what was granted and
+	 * revoked, measured against what the role holds at that moment.
+	 */
+	private async writeRolePermissions(
+		tx: TransactionLike,
+		roleId: number,
+		names: string[],
+		permissionRows: { id: number }[],
+		actorId: string | null
+	): Promise<void> {
+		const previous = await tx
+			.select({ name: permissions.name })
+			.from(rolePermissions)
+			.innerJoin(permissions, eq(rolePermissions.permissionId, permissions.id))
+			.where(eq(rolePermissions.roleId, roleId))
+		const before = new Set(previous.map(p => p.name))
+		const after = new Set(names)
+		const granted = names.filter(name => !before.has(name)).sort()
+		const revoked = [...before].filter(name => !after.has(name)).sort()
+
+		await tx.delete(rolePermissions).where(eq(rolePermissions.roleId, roleId))
+		if (permissionRows.length) {
+			await tx
+				.insert(rolePermissions)
+				.values(permissionRows.map(p => ({ roleId, permissionId: p.id })))
+		}
+
+		await this.auditService.record(
+			{
+				domain: AUDIT_DOMAIN_RBAC,
+				action: "role.setPermissions",
+				actorId,
+				targetType: "role",
+				targetId: String(roleId),
+				oldValue: { permissions: [...before].sort() },
+				newValue: { permissions: names.slice().sort(), granted, revoked },
+			},
+			tx
+		)
 	}
 
 	/**

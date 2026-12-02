@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { toast } from "sonner"
 
 import { ADMIN_ROLE, type PermissionName, type Role } from "@repo/contracts"
 
@@ -17,6 +18,7 @@ import { Field, FieldError, FieldLabel } from "@/core/components/ui/field"
 import { Input } from "@/core/components/ui/input"
 import { Textarea } from "@/core/components/ui/textarea"
 import { useRateLimitToast } from "@/core/hooks/use-rate-limit-toast"
+import { pendingApprovalMessage } from "@/features/change-approvals/lib/change-values"
 import {
 	useCreateRoleMutation,
 	useSetRolePermissionsMutation,
@@ -89,7 +91,8 @@ function RoleForm({ role, onClose }: { role?: Role; onClose: () => void }) {
 				const before = new Set(role.permissions)
 				const changed = permissions.length !== before.size || permissions.some(p => !before.has(p))
 				if (changed) {
-					await setRolePermissions.mutateAsync({ id: role.id, permissions })
+					const saved = await setRolePermissions.mutateAsync({ id: role.id, permissions })
+					announcePending(saved.name, saved.pendingChangeRequestId)
 				}
 			} else {
 				const created = await createRole.mutateAsync({
@@ -97,7 +100,8 @@ function RoleForm({ role, onClose }: { role?: Role; onClose: () => void }) {
 					description: description.trim() || undefined,
 				})
 				if (permissions.length) {
-					await setRolePermissions.mutateAsync({ id: created.id, permissions })
+					const saved = await setRolePermissions.mutateAsync({ id: created.id, permissions })
+					announcePending(saved.name, saved.pendingChangeRequestId)
 				}
 			}
 			onClose()
@@ -171,4 +175,11 @@ function RoleForm({ role, onClose }: { role?: Role; onClose: () => void }) {
 			</form>
 		</>
 	)
+}
+
+/** ADM-10: tell the admin when the permission change is waiting for approval. */
+function announcePending(roleName: string, pendingChangeRequestId: number | null | undefined) {
+	if (pendingChangeRequestId) {
+		toast.info(pendingApprovalMessage(`${roleName} permissions`, pendingChangeRequestId))
+	}
 }

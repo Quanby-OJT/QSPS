@@ -12,6 +12,7 @@ import type {
 } from "@repo/contracts"
 
 import { ApiError } from "@/core/lib/api-error"
+import type { MaybePending } from "@/features/change-approvals/lib/change-values"
 import { env } from "@/env"
 
 const API_BASE = `${env.NEXT_PUBLIC_API_BASE_URL}/${env.NEXT_PUBLIC_API_VERSION}`
@@ -96,7 +97,11 @@ export function useUpdateServiceMutation() {
 	const refresh = useRefreshServiceQueries()
 	return useMutation({
 		mutationFn: ({ id, ...input }: UpdateServiceRequest) =>
-			apiFetch<Service>(`/services/${id}`, { method: "PUT", body: JSON.stringify(input) }),
+			// ADM-10: a fee change may come back held for approval.
+			apiFetch<MaybePending<Service>>(`/services/${id}`, {
+				method: "PUT",
+				body: JSON.stringify(input),
+			}),
 		onSuccess: refresh,
 	})
 }

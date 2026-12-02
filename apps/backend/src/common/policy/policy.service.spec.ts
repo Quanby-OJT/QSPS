@@ -41,9 +41,15 @@ jest.mock("@repo/auth/auth-policies", () => ({
 
 // @repo/contracts' index also loads every oRPC contract, and @orpc/contract is
 // ESM-only, which Jest cannot load. PolicyService needs only the registry.
-jest.mock("@repo/contracts", () =>
-	jest.requireActual("../../../../../packages/contracts/src/modules/v1/policies/policies.registry")
-)
+jest.mock("@repo/contracts", () => ({
+	...jest.requireActual(
+		"../../../../../packages/contracts/src/modules/v1/policies/policies.registry"
+	),
+	// ADM-10: the change types whose approval switch is stored as a Policy row.
+	...jest.requireActual(
+		"../../../../../packages/contracts/src/modules/v1/change-requests/change-requests.schema"
+	),
+}))
 
 const mutableEnv = env as unknown as Record<string, number | undefined>
 
@@ -498,5 +504,36 @@ describe("AUTH-3 reader", () => {
 			lockoutMinutes: 15,
 			staffPasswordMaxAgeDays: 60,
 		})
+	})
+})
+
+describe("PolicyService change approval switches (ADM-10)", () => {
+	beforeEach(() => {
+		jest.clearAllMocks()
+	})
+
+	it("holds every change type until a switch is turned off", async () => {
+		jest
+			.mocked(db.select)
+			.mockReturnValue(query([{ key: "change_approval.policy_value", value: false }]) as never)
+		const service = new PolicyService({ record: jest.fn() } as unknown as AuditService, null)
+
+		await expect(service.changeApprovalRequired()).resolves.toEqual({
+			service_fee: true,
+			policy_value: false,
+			role_permissions: true,
+			payment_channel: true,
+		})
+	})
+
+	it("keeps the switches off the policy screen", async () => {
+		jest
+			.mocked(db.select)
+			.mockReturnValue(query([{ key: "change_approval.service_fee", value: false }]) as never)
+		const service = new PolicyService({ record: jest.fn() } as unknown as AuditService, null)
+
+		const keys = (await service.list()).map(policy => policy.key as string)
+
+		expect(keys.some(key => key.startsWith("change_approval."))).toBe(false)
 	})
 })

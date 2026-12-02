@@ -5,6 +5,7 @@ import { bookingsContract } from "./bookings/bookings.contract.js"
 import { expediteContract } from "./bookings/expedite.contract.js"
 import { walkInContract } from "./bookings/walk-in.contract.js"
 import { certificatesContract } from "./certificates/certificates.contract.js"
+import { changeRequestsContract } from "./change-requests/change-requests.contract.js"
 import { formsContract } from "./forms/forms.contract.js"
 import { healthContract } from "./health/health.contract.js"
 import { locationsContract } from "./locations/locations.contract.js"
@@ -12,9 +13,9 @@ import { meContract } from "./me/me.contract.js"
 import { importsContract } from "./migration/imports.contract.js"
 import { turnoverContract } from "./migration/turnover.contract.js"
 import { cashierContract } from "./payments/cashier.contract.js"
+import { kioskContract, kioskDevicesContract } from "./payments/kiosks.contract.js"
 import { paymentExceptionsContract } from "./payments/payment-exceptions.contract.js"
 import { paymentChannelsContract, paymentsContract } from "./payments/payments.contract.js"
-import { kioskContract, kioskDevicesContract } from "./payments/kiosks.contract.js"
 import { refundRequestsContract } from "./payments/refund-requests.contract.js"
 import { policiesContract } from "./policies/policies.contract.js"
 import { policyDocumentsContract } from "./policies/policy-documents.contract.js"
@@ -34,6 +35,8 @@ export const v1Contract = oc.prefix("/v1").router(
 		announcements: announcementsContract,
 		bookings: bookingsContract,
 		certificates: certificatesContract,
+		// ADM-10: major configuration changes held for Super Admin approval.
+		changeRequests: changeRequestsContract,
 		// BKG-6: expedite requests and their approval.
 		expedite: expediteContract,
 		health: healthContract,

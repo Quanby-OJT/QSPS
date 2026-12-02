@@ -180,6 +180,14 @@ export const navItems: readonly DashboardNavItem[] = [
 		requiredPermission: "settings.policies:manage",
 	},
 	{
+		// ADM-10: major configuration changes held for Super Admin approval.
+		label: "Change approvals",
+		href: "/change-approvals",
+		icon: AccountSetting01Icon,
+		section: "Administration",
+		requiredPermission: "settings.changes:approve",
+	},
+	{
 		label: "Staff activity",
 		href: "/staff-activity",
 		icon: File01Icon,

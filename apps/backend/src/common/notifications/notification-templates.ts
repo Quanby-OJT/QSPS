@@ -50,6 +50,19 @@ const messages: Record<NotificationTemplate, [string, string]> = {
 		"Document reissued",
 		"BOQ has reissued one of your documents with corrected details. The old one is no longer valid. Sign in to view or download the new one.",
 	],
+	// ADM-10: to staff, about a held configuration change.
+	change_request_pending: [
+		"Configuration change waiting for approval",
+		"A major configuration change is waiting for your approval. Sign in and open Change approvals to review it.",
+	],
+	change_request_approved: [
+		"Configuration change approved",
+		"Your configuration change has been approved and is now live. Sign in to see it.",
+	],
+	change_request_rejected: [
+		"Configuration change rejected",
+		"Your configuration change was rejected and nothing was changed. Sign in and open Change approvals to see the reason.",
+	],
 }
 
 function escapeHtml(value: string): string {
@@ -61,7 +74,15 @@ function escapeHtml(value: string): string {
 		.replaceAll("'", "&#39;")
 }
 
-export function renderNotification(template: string, referenceNumber: string) {
+/**
+ * The email for one outbox row. `referenceLabel` names what `referenceNumber`
+ * is: a Booking reference for clients, a change request for staff (ADM-10).
+ */
+export function renderNotification(
+	template: string,
+	referenceNumber: string,
+	referenceLabel = "Booking reference"
+) {
 	if (!Object.hasOwn(messages, template)) {
 		throw new Error("Unknown notification template")
 	}
@@ -70,13 +91,13 @@ export function renderNotification(template: string, referenceNumber: string) {
 
 	return {
 		subject: `BOQ QSPS — ${title}`,
-		text: `${title}\n\n${message}\n\nBooking reference: ${referenceNumber}`,
+		text: `${title}\n\n${message}\n\n${referenceLabel}: ${referenceNumber}`,
 		html: `<!doctype html>
 <html>
 <body style="font-family:Arial,sans-serif">
 	<h2>${escapeHtml(title)}</h2>
 	<p>${escapeHtml(message)}</p>
-	<p>Booking reference: ${escapeHtml(referenceNumber)}</p>
+	<p>${escapeHtml(referenceLabel)}: ${escapeHtml(referenceNumber)}</p>
 </body>
 </html>`,
 	}

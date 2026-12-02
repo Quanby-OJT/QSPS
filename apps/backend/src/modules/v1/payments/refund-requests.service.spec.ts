@@ -34,6 +34,11 @@ import { RefundRequestService } from "./refund-requests.service"
  */
 // Real database, but not the real policy store or oRPC: both load ESM-only
 // packages Jest cannot require. Policies are answered by a stub below.
+// ADM-10: loads @repo/contracts' oRPC router, which Jest cannot load (ESM-only).
+jest.mock("@/common/change-approval/change-approval.service", () => ({
+	ChangeApprovalService: jest.fn(),
+}))
+
 jest.mock("@orpc/server", () => ({
 	ORPCError: class ORPCError extends Error {
 		constructor(

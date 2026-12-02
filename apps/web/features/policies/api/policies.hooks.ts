@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { Policy, UpdatePolicyRequest } from "@repo/contracts"
 
 import { ApiError } from "@/core/lib/api-error"
+import type { MaybePending } from "@/features/change-approvals/lib/change-values"
 import { env } from "@/env"
 
 const API_BASE = `${env.NEXT_PUBLIC_API_BASE_URL}/${env.NEXT_PUBLIC_API_VERSION}`
@@ -67,7 +68,8 @@ export function useUpdatePolicyMutation() {
 	const queryClient = useQueryClient()
 	return useMutation({
 		mutationFn: (input: UpdatePolicyRequest) =>
-			apiFetch<Policy>("/policies", { method: "PUT", body: JSON.stringify(input) }),
+			// ADM-10: the change may come back held for approval, with the live value.
+			apiFetch<MaybePending<Policy>>("/policies", { method: "PUT", body: JSON.stringify(input) }),
 		onSuccess: saved => {
 			queryClient.setQueryData<Policy[]>(policyKeys.all, current =>
 				current?.map(policy => (policy.key === saved.key ? saved : policy))

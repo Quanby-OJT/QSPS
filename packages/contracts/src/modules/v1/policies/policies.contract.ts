@@ -1,6 +1,7 @@
 import { oc } from "@orpc/contract"
 import { z } from "zod"
 
+import { pendingChangeRequestField } from "../change-requests/change-requests.schema.js"
 import { PolicySchema, UpdatePolicyRequestSchema } from "./policies.schema.js"
 
 export const policiesContract = {
@@ -25,5 +26,6 @@ export const policiesContract = {
 			tags: ["Policies"],
 		})
 		.input(UpdatePolicyRequestSchema)
-		.output(PolicySchema),
+		// ADM-10: the change may be held for approval; the Policy returned is then the live one.
+		.output(PolicySchema.extend(pendingChangeRequestField)),
 }
