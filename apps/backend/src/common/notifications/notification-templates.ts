@@ -38,6 +38,11 @@ const messages: Record<NotificationTemplate, [string, string]> = {
 		"Expedite decision available",
 		"A decision on your expedite request is available in your account.",
 	],
+	// BKG-8: staff reinstated a cancelled booking; it awaits payment again.
+	booking_reinstated: [
+		"Booking reinstated",
+		"BOQ has reinstated your booking. Sign in to view it and pay before the new deadline.",
+	],
 	assessment_returned: ["Assessment returned", "Your assessment requires your attention."],
 	assessment_rejected: ["Assessment rejected", "Sign in to view your assessment details."],
 	document_ready: ["Document ready", "Your document is ready. Sign in to view or download it."],
@@ -96,6 +101,7 @@ const pushText: Record<NotificationTemplate, string> = {
 	booking_cancelled: "Your booking has been cancelled.",
 	booking_rescheduled: "Your appointment has a new schedule.",
 	expedite_decision: "There is a decision on your expedite request.",
+	booking_reinstated: "BOQ has reinstated your booking. Pay before the new deadline.",
 	assessment_returned: "Your assessment needs your attention.",
 	assessment_rejected: "Your assessment was not approved.",
 	document_ready: "Your document is ready.",

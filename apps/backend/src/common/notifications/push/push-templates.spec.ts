@@ -11,6 +11,7 @@ const TEMPLATES: NotificationTemplate[] = [
 	"booking_cancelled",
 	"booking_rescheduled",
 	"expedite_decision",
+	"booking_reinstated",
 	"assessment_returned",
 	"assessment_rejected",
 	"document_ready",

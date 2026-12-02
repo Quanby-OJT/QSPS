@@ -132,6 +132,11 @@ describe("navItems", () => {
 					requiredPermission: "bookings.vip:create",
 				}),
 				expect.objectContaining({
+					label: "Manage bookings",
+					href: "/manage-bookings",
+					requiredPermission: "bookings.all:read",
+				}),
+				expect.objectContaining({
 					label: "Walk-in",
 					href: "/processing/walk-in",
 					requiredPermission: "bookings.walk-in:create",
@@ -291,6 +296,13 @@ describe("navItems", () => {
 			)
 		).toEqual(["Dashboard", "VIP booking"])
 
+		// BKG-8: Manage bookings needs bookings.all:read (Module and System Admin).
+		expect(
+			getAccessibleNavItems({ roles: [], permissions: ["bookings.all:read"] }).map(
+				item => item.label
+			)
+		).toEqual(["Dashboard", "Manage bookings"])
+
 		// PRC-3: Approvals needs processing.assessments:approve (Module Admin), not the officer keys.
 		expect(
 			getAccessibleNavItems({
@@ -345,7 +357,14 @@ describe("navItems", () => {
 					"reports.dashboard:read",
 				],
 			}).map(item => item.label)
-		).toEqual(["Dashboard", "Cashier", "Payment exceptions", "Refunds", "My collections"])
+		).toEqual([
+			"Dashboard",
+			"Manage bookings",
+			"Cashier",
+			"Payment exceptions",
+			"Refunds",
+			"My collections",
+		])
 
 		// ADM-3: the Audit log link needs audit.logs:read.
 		expect(
@@ -364,6 +383,7 @@ describe("navItems", () => {
 			"Walk-in",
 			"Expedite requests",
 			"VIP booking",
+			"Manage bookings",
 			"Approvals",
 			"Offline sync",
 			"Seminars",
@@ -437,6 +457,7 @@ describe("navItems", () => {
 		expect(getDashboardRouteTitle("/book/expedite")).toBe("Expedite request")
 		expect(getDashboardRouteTitle("/expedite-requests")).toBe("Expedite requests")
 		expect(getDashboardRouteTitle("/vip-bookings")).toBe("VIP booking")
+		expect(getDashboardRouteTitle("/manage-bookings")).toBe("Manage bookings")
 		expect(getDashboardRouteTitle("/account")).toBe("Account")
 		expect(getDashboardRouteTitle("/cashier")).toBe("Cashier")
 		expect(getDashboardRouteTitle("/payment-exceptions")).toBe("Payment exceptions")

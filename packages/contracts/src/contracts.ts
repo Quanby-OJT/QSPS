@@ -314,6 +314,30 @@ export type {
 	CreateWalkInBookingInput,
 } from "./modules/v1/bookings/walk-in.schema.js"
 
+// Staff reschedule and override contracts + schemas (BKG-8)
+export { staffBookingsContract } from "./modules/v1/bookings/staff-bookings.contract.js"
+export {
+	MIN_STAFF_REASON_LENGTH,
+	MAX_STAFF_REASON_LENGTH,
+	StaffBookingLookupSchema,
+	StaffBookingItemSchema,
+	StaffBookingSchema,
+	StaffBookingIdSchema,
+	StaffRescheduleSlotsRequestSchema,
+	StaffSlotSchema,
+	StaffRescheduleSchema,
+	StaffOverrideSchema,
+} from "./modules/v1/bookings/staff-bookings.schema.js"
+export type {
+	StaffBookingLookup,
+	StaffBookingItem,
+	StaffBooking,
+	StaffRescheduleSlotsRequest,
+	StaffSlot,
+	StaffRescheduleInput,
+	StaffOverrideInput,
+} from "./modules/v1/bookings/staff-bookings.schema.js"
+
 // VIP booking contracts + schemas (BKG-7)
 export { vipContract } from "./modules/v1/bookings/vip.contract.js"
 export {

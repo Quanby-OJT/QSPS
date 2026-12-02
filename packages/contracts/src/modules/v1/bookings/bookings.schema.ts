@@ -50,7 +50,13 @@ export const BOOKING_ITEM_STATUSES = [
 ] as const
 
 /** Why a Booking was cancelled (BKG-2). */
-export const BOOKING_CANCEL_REASONS = ["hold_expired", "no_show", "client_cancelled"] as const
+export const BOOKING_CANCEL_REASONS = [
+	"hold_expired",
+	"no_show",
+	"client_cancelled",
+	// BKG-8: staff cancelled a paid Booking (override, reason in the audit log).
+	"staff_override",
+] as const
 
 /** Most Services one checkout may hold (BKG-3). */
 export const MAX_BOOKING_ITEMS = 10

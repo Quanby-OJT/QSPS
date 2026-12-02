@@ -527,7 +527,10 @@ export const bookings = createTable(
 		 */
 		payOnsite: t.boolean("pay_onsite").notNull().default(false),
 		/** BKG-2: why a cancelled booking was cancelled; null for any other status. */
-		cancelReason: t.text("cancel_reason").$type<"hold_expired" | "no_show" | "client_cancelled">(),
+		/** BKG-8: `staff_override` when staff with `bookings.all:override` cancel a paid Booking. */
+		cancelReason: t
+			.text("cancel_reason")
+			.$type<"hold_expired" | "no_show" | "client_cancelled" | "staff_override">(),
 		/** BKG-2: when the booking was cancelled; null for any other status. */
 		cancelledAt: t.timestamp("cancelled_at"),
 		/** MIG-3: `legacy` for history imported from the legacy system; read-only unless a future paid booking. */

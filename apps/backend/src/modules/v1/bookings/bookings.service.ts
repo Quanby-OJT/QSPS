@@ -60,7 +60,7 @@ import {
 	type BookingCancelReason,
 } from "./booking-expiry"
 import { canOverrideItem, canTransitionItem, isTerminalItem } from "./booking-item-state"
-import { canTransition, initialStatus, toClientBookingStatus } from "./booking-state"
+import { canOverride, canTransition, initialStatus, toClientBookingStatus } from "./booking-state"
 import { generateReferenceNumber } from "./reference-number"
 
 const AUDIT_DOMAIN_BOOKINGS = "bookings"
@@ -1467,6 +1467,364 @@ export class BookingService {
 			`booking:${bookingId}:cancelled`
 		)
 		return true
+	}
+
+	/**
+	 * BKG-8: staff with `bookings.all:reschedule` move one `booked` item of a
+	 * `pending_payment` or `paid` Booking to another slot of the same Service
+	 * and Location, outside the client's limits: neither
+	 * `booking.max_reschedules` nor `booking.reschedule_min_hours_before`
+	 * applies, the client's `reschedule_count` is left alone, and the current
+	 * slot may be disabled or blocked (the usual reason for moving). The new
+	 * slot must be open, not started and not full. A reason is required.
+	 *
+	 * Both slots are locked in id order and both counts adjusted in one
+	 * transaction; audited as `booking_item.staff_reschedule` with the reason
+	 * and before and after; the client is notified. The caller checks Scope.
+	 */
+	async staffRescheduleItem(
+		input: { bookingId: number; bookingItemId: number; scheduleSlotId: number; reason: string },
+		staffId: string,
+		now: Date = new Date()
+	): Promise<void> {
+		await db.transaction(async tx => {
+			const [booking] = await tx
+				.select({ id: bookings.id, status: bookings.status })
+				.from(bookings)
+				.where(eq(bookings.id, input.bookingId))
+				.for("update")
+			if (!booking) throw new ORPCError("NOT_FOUND", { message: "Booking not found" })
+			if (booking.status !== "pending_payment" && booking.status !== "paid") {
+				throw new ORPCError("CONFLICT", {
+					message: "Only a booking that is awaiting payment or paid can be rescheduled",
+				})
+			}
+			const [item] = await tx
+				.select()
+				.from(bookingItems)
+				.where(
+					and(eq(bookingItems.id, input.bookingItemId), eq(bookingItems.bookingId, booking.id))
+				)
+				.for("update")
+			if (!item) throw new ORPCError("NOT_FOUND", { message: "Booking item not found" })
+			if (item.status !== "booked") {
+				throw new ORPCError("CONFLICT", {
+					message: "Only a service that has not been checked in yet can be rescheduled",
+				})
+			}
+			if (input.scheduleSlotId === item.scheduleSlotId) {
+				throw new ORPCError("BAD_REQUEST", { message: "Choose a different slot" })
+			}
+
+			const lockedSlots = await tx
+				.select()
+				.from(scheduleSlots)
+				.where(inArray(scheduleSlots.id, [item.scheduleSlotId, input.scheduleSlotId]))
+				.orderBy(asc(scheduleSlots.id))
+				.for("update")
+			const oldSlot = lockedSlots.find(slot => slot.id === item.scheduleSlotId)
+			const newSlot = lockedSlots.find(slot => slot.id === input.scheduleSlotId)
+			if (!oldSlot || !newSlot) {
+				throw new ORPCError("NOT_FOUND", { message: "Schedule slot not found" })
+			}
+			if (newSlot.serviceId !== item.serviceId || newSlot.locationId !== item.locationId) {
+				throw new ORPCError("BAD_REQUEST", {
+					message: "Choose a slot for the same service at the same location",
+				})
+			}
+			const refuseSlot = (message: string) =>
+				new ORPCError("CONFLICT", { message, data: { scheduleSlotId: newSlot.id } })
+			if (newSlot.isDisabled) throw refuseSlot("The chosen slot is closed or its date is blocked")
+			if (newSlot.startsAt.getTime() <= now.getTime()) {
+				throw refuseSlot("The chosen slot has already started")
+			}
+			if (newSlot.bookedCount >= newSlot.capacity) {
+				throw refuseSlot(
+					"The chosen slot is full. Choose another slot, or raise its capacity in Schedules first."
+				)
+			}
+
+			await tx
+				.update(scheduleSlots)
+				.set({ bookedCount: sql`greatest(${scheduleSlots.bookedCount} - 1, 0)`, updatedAt: now })
+				.where(eq(scheduleSlots.id, oldSlot.id))
+			await tx
+				.update(scheduleSlots)
+				.set({ bookedCount: sql`${scheduleSlots.bookedCount} + 1`, updatedAt: now })
+				.where(eq(scheduleSlots.id, newSlot.id))
+			await tx
+				.update(bookingItems)
+				.set({ scheduleSlotId: newSlot.id, updatedAt: now })
+				.where(eq(bookingItems.id, item.id))
+
+			await this.auditService.record(
+				{
+					domain: AUDIT_DOMAIN_BOOKINGS,
+					action: "booking_item.staff_reschedule",
+					actorId: staffId,
+					targetType: "booking_item",
+					targetId: String(item.id),
+					reason: input.reason,
+					oldValue: {
+						bookingId: booking.id,
+						scheduleSlotId: oldSlot.id,
+						startsAt: oldSlot.startsAt.toISOString(),
+						endsAt: oldSlot.endsAt.toISOString(),
+						slotDisabled: oldSlot.isDisabled,
+						rescheduleCount: item.rescheduleCount,
+					},
+					newValue: {
+						bookingId: booking.id,
+						scheduleSlotId: newSlot.id,
+						startsAt: newSlot.startsAt.toISOString(),
+						endsAt: newSlot.endsAt.toISOString(),
+						// The client's own limit is not used up by a staff move.
+						rescheduleCount: item.rescheduleCount,
+						reason: input.reason,
+					},
+				},
+				tx
+			)
+			await NotificationService.enqueue(
+				tx,
+				booking.id,
+				"booking_rescheduled",
+				`booking-item:${item.id}:staff-rescheduled:${newSlot.id}:${now.getTime()}`
+			)
+		})
+	}
+
+	/**
+	 * BKG-8 override: reinstate a `cancelled` Booking. It awaits payment again
+	 * with a new hold, and each item takes its place back in its slot (a slot
+	 * may go over capacity; the override is the staff member's decision).
+	 * Refused when a slot is closed or has started, when the client already
+	 * has another booking awaiting payment, or when a payment for this Booking
+	 * already succeeded (that is resolved in Payment exceptions). Audited as
+	 * `booking.override.reinstate` with the reason; the client is notified.
+	 * The caller checks `bookings.all:override` and Scope.
+	 */
+	async overrideReinstate(
+		bookingId: number,
+		reason: string,
+		staffId: string,
+		now: Date = new Date()
+	): Promise<void> {
+		const holdMinutes = await this.policyService.get("booking.hold_minutes")
+
+		await db.transaction(async tx => {
+			const [owner] = await tx
+				.select({ clientId: bookings.clientId })
+				.from(bookings)
+				.where(eq(bookings.id, bookingId))
+				.limit(1)
+			if (!owner) throw new ORPCError("NOT_FOUND", { message: "Booking not found" })
+			// Same lock order as create: client, booking, then slots.
+			await tx
+				.select({ id: users.id })
+				.from(users)
+				.where(eq(users.id, owner.clientId))
+				.for("update")
+			const [booking] = await tx
+				.select()
+				.from(bookings)
+				.where(eq(bookings.id, bookingId))
+				.for("update")
+			if (!booking || !canOverride(booking.status, "pending_payment")) {
+				throw new ORPCError("CONFLICT", { message: "Only a cancelled booking can be reinstated" })
+			}
+
+			const [unpaid] = await tx
+				.select({ referenceNumber: bookings.referenceNumber })
+				.from(bookings)
+				.where(and(eq(bookings.clientId, booking.clientId), eq(bookings.status, "pending_payment")))
+				.limit(1)
+			if (unpaid) {
+				throw new ORPCError("CONFLICT", {
+					message: `The client has another booking awaiting payment (${unpaid.referenceNumber}). It must be paid or cancelled first.`,
+				})
+			}
+			const [paidAlready] = await tx
+				.select({ id: payments.id })
+				.from(payments)
+				.where(and(eq(payments.bookingId, bookingId), eq(payments.status, "succeeded")))
+				.limit(1)
+			if (paidAlready) {
+				throw new ORPCError("CONFLICT", {
+					message:
+						"A payment for this booking already succeeded. Resolve it in Payment exceptions instead.",
+				})
+			}
+
+			const items = await tx
+				.select({ id: bookingItems.id, scheduleSlotId: bookingItems.scheduleSlotId })
+				.from(bookingItems)
+				.where(eq(bookingItems.bookingId, bookingId))
+				.orderBy(asc(bookingItems.scheduleSlotId), asc(bookingItems.id))
+			if (items.length === 0) {
+				throw new ORPCError("CONFLICT", { message: "This booking has no service to reinstate" })
+			}
+			const slots = await tx
+				.select()
+				.from(scheduleSlots)
+				.where(inArray(scheduleSlots.id, [...new Set(items.map(item => item.scheduleSlotId))]))
+				.orderBy(asc(scheduleSlots.id))
+				.for("update")
+			for (const slot of slots) {
+				if (slot.isDisabled || slot.startsAt.getTime() <= now.getTime()) {
+					throw new ORPCError("CONFLICT", {
+						message:
+							"A slot of this booking is closed or has already started, so it cannot be reinstated. Ask the client to book again.",
+						data: { scheduleSlotId: slot.id },
+					})
+				}
+			}
+
+			for (const item of items) {
+				await tx
+					.update(scheduleSlots)
+					.set({ bookedCount: sql`${scheduleSlots.bookedCount} + 1`, updatedAt: now })
+					.where(eq(scheduleSlots.id, item.scheduleSlotId))
+			}
+			const holdExpiresAt = new Date(now.getTime() + holdMinutes * MS_PER_MINUTE)
+			await tx
+				.update(bookings)
+				.set({
+					status: "pending_payment",
+					holdExpiresAt,
+					payOnsite: false,
+					cancelReason: null,
+					cancelledAt: null,
+					updatedAt: now,
+				})
+				.where(eq(bookings.id, bookingId))
+
+			const overCapacity = slots.filter(slot => {
+				const taken = items.filter(item => item.scheduleSlotId === slot.id).length
+				return slot.bookedCount + taken > slot.capacity
+			})
+			await this.auditService.record(
+				{
+					domain: AUDIT_DOMAIN_BOOKINGS,
+					action: "booking.override.reinstate",
+					actorId: staffId,
+					targetType: "booking",
+					targetId: String(bookingId),
+					reason,
+					oldValue: {
+						status: booking.status,
+						cancelReason: booking.cancelReason,
+						cancelledAt: booking.cancelledAt?.toISOString() ?? null,
+					},
+					newValue: {
+						status: "pending_payment",
+						holdExpiresAt: holdExpiresAt.toISOString(),
+						retakenScheduleSlotIds: items.map(item => item.scheduleSlotId),
+						overCapacityScheduleSlotIds: overCapacity.map(slot => slot.id),
+						reason,
+					},
+				},
+				tx
+			)
+			await NotificationService.enqueue(
+				tx,
+				bookingId,
+				"booking_reinstated",
+				`booking:${bookingId}:reinstated:${now.getTime()}`
+			)
+		})
+	}
+
+	/**
+	 * BKG-8 override: cancel a `paid` Booking with a reason
+	 * (`cancel_reason = staff_override`). Only while every item is still
+	 * `booked` (nothing has been served); each item's place is released.
+	 * Refunding the payment is PAY-7's, outside this override. Audited as
+	 * `booking.override.cancel` with the reason; the client is notified.
+	 * The caller checks `bookings.all:override` and Scope.
+	 */
+	async overrideCancel(
+		bookingId: number,
+		reason: string,
+		staffId: string,
+		now: Date = new Date()
+	): Promise<void> {
+		await db.transaction(async tx => {
+			const [booking] = await tx
+				.select()
+				.from(bookings)
+				.where(eq(bookings.id, bookingId))
+				.for("update")
+			if (!booking) throw new ORPCError("NOT_FOUND", { message: "Booking not found" })
+			if (!canOverride(booking.status, "cancelled")) {
+				throw new ORPCError("CONFLICT", {
+					message:
+						"Only a paid booking can be cancelled by override. An unpaid one can be left to expire or cancelled by the client.",
+				})
+			}
+			const items = await tx
+				.select({
+					id: bookingItems.id,
+					scheduleSlotId: bookingItems.scheduleSlotId,
+					status: bookingItems.status,
+				})
+				.from(bookingItems)
+				.where(eq(bookingItems.bookingId, bookingId))
+				.orderBy(asc(bookingItems.scheduleSlotId), asc(bookingItems.id))
+			if (items.some(item => item.status !== "booked")) {
+				throw new ORPCError("CONFLICT", {
+					message:
+						"A service of this booking has already been checked in or processed, so it cannot be cancelled.",
+				})
+			}
+
+			await tx
+				.update(bookings)
+				.set({
+					status: "cancelled",
+					cancelReason: "staff_override",
+					cancelledAt: now,
+					holdExpiresAt: null,
+					updatedAt: now,
+				})
+				.where(eq(bookings.id, bookingId))
+			// One place back per item, slots in id order (as in cancel).
+			for (const item of items) {
+				await tx
+					.update(scheduleSlots)
+					.set({
+						bookedCount: sql`greatest(${scheduleSlots.bookedCount} - 1, 0)`,
+						updatedAt: now,
+					})
+					.where(eq(scheduleSlots.id, item.scheduleSlotId))
+			}
+
+			await this.auditService.record(
+				{
+					domain: AUDIT_DOMAIN_BOOKINGS,
+					action: "booking.override.cancel",
+					actorId: staffId,
+					targetType: "booking",
+					targetId: String(bookingId),
+					reason,
+					oldValue: { status: booking.status },
+					newValue: {
+						status: "cancelled",
+						cancelReason: "staff_override",
+						releasedScheduleSlotIds: items.map(item => item.scheduleSlotId),
+						reason,
+					},
+				},
+				tx
+			)
+			await NotificationService.enqueue(
+				tx,
+				bookingId,
+				"booking_cancelled",
+				// Its own key: an earlier cancellation of this Booking already used the plain one.
+				`booking:${bookingId}:override-cancelled:${now.getTime()}`
+			)
+		})
 	}
 
 	/**

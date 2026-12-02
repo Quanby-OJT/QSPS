@@ -7,6 +7,7 @@ import {
 	DashboardSquare01Icon,
 	File01Icon,
 	SecurityCheckIcon,
+	Search01Icon,
 	ShieldKeyIcon,
 	StarIcon,
 	Ticket01Icon,
@@ -87,6 +88,13 @@ export const navItems: readonly DashboardNavItem[] = [
 		href: "/vip-bookings",
 		icon: StarIcon,
 		requiredPermission: "bookings.vip:create",
+	},
+	{
+		// BKG-8: find a booking to reschedule a service or apply an override.
+		label: "Manage bookings",
+		href: "/manage-bookings",
+		icon: Search01Icon,
+		requiredPermission: "bookings.all:read",
 	},
 	{
 		// PRC-3: head approval and overrides. Processing Officers do not hold this key.
