@@ -176,7 +176,11 @@ export function useCollectOnsiteMutation() {
 	const queryClient = useQueryClient()
 	return useMutation({
 		// A later search shows the booking as paid, not the stale answer.
-		onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["payments", "cashier"] }),
+		onSuccess: () => {
+			void queryClient.invalidateQueries({ queryKey: ["payments", "cashier"] })
+			// A booking paid online leaves today's offline queue and changes the session summary.
+			void queryClient.invalidateQueries({ queryKey: cashierOfflineKeys.all })
+		},
 		mutationFn: async ({
 			idempotencyKey,
 			bookingId,
