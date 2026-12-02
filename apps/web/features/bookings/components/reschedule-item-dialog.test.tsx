@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { Booking, SlotAvailability } from "@repo/contracts"
 
@@ -52,7 +52,15 @@ const slots: SlotAvailability[] = [
 ]
 
 describe("RescheduleItemDialog (BKG-5)", () => {
+	// The slots below are on 2 and 4 Dec 2026, and past slots are hidden, so
+	// "today" is frozen before them. Only Date is faked; user-event timers stay real.
+	afterEach(() => {
+		vi.useRealTimers()
+	})
+
 	beforeEach(() => {
+		vi.useFakeTimers({ toFake: ["Date"] })
+		vi.setSystemTime(new Date("2026-12-01T00:00:00.000Z"))
 		mutateAsync.mockReset()
 		useSlotAvailabilityQueryMock.mockReturnValue({
 			data: slots,
@@ -70,14 +78,7 @@ describe("RescheduleItemDialog (BKG-5)", () => {
 			items: [{ ...item, scheduleSlotId: 12, rescheduleCount: 2 }],
 		})
 
-		render(
-			<RescheduleItemDialog
-				bookingId={31}
-				item={item}
-				open
-				onOpenChange={onOpenChange}
-			/>
-		)
+		render(<RescheduleItemDialog bookingId={31} item={item} open onOpenChange={onOpenChange} />)
 
 		expect(screen.getByText(/Reschedules used on this item:/)).toBeInTheDocument()
 		expect(screen.getByRole("button", { name: /Current slot/ })).toBeDisabled()
