@@ -91,4 +91,17 @@ class ApiConstants {
   static String get meProfile => '$versionedUrl/me/profile';
   static String get mePrivacyNotice => '$versionedUrl/me/privacy-notice';
   static String get activeAnnouncement => '$versionedUrl/announcements/active';
+
+  // Booking (MOB-2)
+  static String get servicesAvailable => '$versionedUrl/services/available';
+  static String get locationsAvailable => '$versionedUrl/locations/available';
+  static String get scheduleAvailability =>
+      '$versionedUrl/schedules/availability';
+  static String get bookings => '$versionedUrl/bookings';
+  static String get bookingPolicies => '$versionedUrl/bookings/policies';
+  static String get bookingForm => '$versionedUrl/bookings/form';
+  static String get bookingFormUploads => '$versionedUrl/bookings/form-uploads';
+  static String get unpaidBooking => '$versionedUrl/bookings/unpaid';
+  static String rescheduleBookingItem(int bookingId, int bookingItemId) =>
+      '$versionedUrl/bookings/$bookingId/items/$bookingItemId/reschedule';
 }

@@ -14,6 +14,9 @@ import 'package:mobile/features/auth/presentation/screens/login_screen.dart';
 import 'package:mobile/features/auth/presentation/screens/register_screen.dart';
 import 'package:mobile/features/auth/presentation/screens/two_factor_screen.dart';
 import 'package:mobile/features/auth/presentation/screens/unlock_screen.dart';
+import 'package:mobile/features/bookings/presentation/providers/reschedule_controller.dart';
+import 'package:mobile/features/bookings/presentation/screens/booking_wizard_screen.dart';
+import 'package:mobile/features/bookings/presentation/screens/reschedule_screen.dart';
 import 'package:mobile/features/support/presentation/screens/help_screen.dart';
 import 'package:mobile/features/home/presentation/screens/home_screen.dart';
 import 'package:mobile/features/profile/data/client_profile.dart';
@@ -43,6 +46,8 @@ class AppRoutes {
   static const announcement = '/announcement';
   static const unlock = '/unlock';
   static const help = '/help';
+  static const book = '/book';
+  static const reschedule = '/reschedule';
   static const home = '/';
 
   /// Shown only until the launch's first session check answers.
@@ -316,6 +321,22 @@ GoRouter appRouter(Ref ref) {
       GoRoute(
         path: AppRoutes.help,
         builder: (context, state) => const HelpScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.book,
+        builder: (context, state) => const BookingWizardScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.reschedule,
+        builder: (context, state) {
+          final args = state.extra;
+          if (args is! RescheduleArgs) {
+            return const Scaffold(
+              body: Center(child: Text('Nothing to reschedule')),
+            );
+          }
+          return RescheduleScreen(args: args);
+        },
       ),
       GoRoute(
         path: AppRoutes.announcement,
