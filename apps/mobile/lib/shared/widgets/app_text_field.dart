@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../core/theme/app_styles.dart';
 
 class AppTextField extends StatefulWidget {
@@ -14,6 +15,7 @@ class AppTextField extends StatefulWidget {
   final void Function(String)? onFieldSubmitted;
   final bool autofocus;
   final String? hintText;
+  final List<TextInputFormatter>? inputFormatters;
 
   const AppTextField({
     super.key,
@@ -29,6 +31,7 @@ class AppTextField extends StatefulWidget {
     this.onFieldSubmitted,
     this.autofocus = false,
     this.hintText,
+    this.inputFormatters,
   });
 
   @override
@@ -83,6 +86,7 @@ class _AppTextFieldState extends State<AppTextField> {
           keyboardType: widget.keyboardType,
           textInputAction: widget.textInputAction,
           autofillHints: widget.autofillHints,
+          inputFormatters: widget.inputFormatters,
           style: theme.textTheme.bodyLarge?.copyWith(
             color: theme.colorScheme.onSurface.withValues(alpha: 0.9),
           ),

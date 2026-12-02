@@ -1,9 +1,11 @@
 import 'package:awesome_snackbar_content/awesome_snackbar_content.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile/features/auth/presentation/providers/auth_provider.dart';
 import 'package:mobile/features/auth/presentation/utils/auth_error_message.dart';
 import 'package:mobile/features/profile/presentation/providers/client_profile_provider.dart';
+import 'package:mobile/features/profile/presentation/utils/profile_options.dart';
 import 'package:mobile/features/profile/presentation/utils/profile_validation.dart';
 import 'package:mobile/shared/utils/show_app_snack.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
@@ -29,6 +31,7 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
   final _birthDateController = TextEditingController();
   final _nationalityController = TextEditingController();
   final _genderController = TextEditingController();
+  bool _genderIsOther = false;
 
   bool _saving = false;
 
@@ -46,6 +49,9 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
     _birthDateController.text = profile?.birthDate ?? '';
     _nationalityController.text = profile?.nationality ?? '';
     _genderController.text = profile?.gender ?? '';
+    final gender = _genderController.text.trim();
+    _genderIsOther =
+        gender.isNotEmpty && !ProfileValidation.genderOptions.contains(gender);
     // Keeps the suggestion chips in step when the user types their own text.
     _genderController.addListener(() {
       if (mounted) setState(() {});
@@ -155,6 +161,15 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
                   AppTextField(
                     controller: _mobileController,
                     keyboardType: TextInputType.phone,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[0-9+\- ]')),
+                      TextInputFormatter.withFunction(
+                        (oldValue, newValue) =>
+                            RegExp(r'\d').allMatches(newValue.text).length > 15
+                            ? oldValue
+                            : newValue,
+                      ),
+                    ],
                     textInputAction: TextInputAction.next,
                     autofillHints: const [AutofillHints.telephoneNumber],
                     labelText: 'Mobile number',
@@ -188,40 +203,71 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
                     validator: ProfileValidation.birthDate,
                   ),
                   const SizedBox(height: 12),
-                  AppTextField(
-                    controller: _nationalityController,
-                    keyboardType: TextInputType.text,
-                    textInputAction: TextInputAction.next,
-                    labelText: 'Nationality',
-                    hintText: 'Filipino',
-                    prefixIcon: const Icon(Icons.flag_outlined),
-                    validator: ProfileValidation.nationality,
+                  DropdownButtonFormField<String>(
+                    initialValue: _nationalityController.text.trim().isEmpty
+                        ? null
+                        : _nationalityController.text.trim(),
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Nationality',
+                      prefixIcon: Icon(Icons.flag_outlined),
+                    ),
+                    items: [
+                      for (final option in ProfileOptions.nationalitiesWith(
+                        _nationalityController.text.trim(),
+                      ))
+                        DropdownMenuItem(value: option, child: Text(option)),
+                    ],
+                    validator: (_) => ProfileValidation.nationality(
+                      _nationalityController.text,
+                    ),
+                    onChanged: (value) => setState(
+                      () => _nationalityController.text = value ?? '',
+                    ),
                   ),
                   const SizedBox(height: 12),
-                  AppTextField(
-                    controller: _genderController,
-                    keyboardType: TextInputType.text,
-                    textInputAction: TextInputAction.done,
-                    labelText: 'Gender',
-                    hintText: 'Choose or type your own',
-                    prefixIcon: const Icon(Icons.wc_outlined),
-                    validator: ProfileValidation.gender,
-                    onFieldSubmitted: (_) => _handleSave(),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
-                    children: [
-                      for (final option in ProfileValidation.genderOptions)
-                        ChoiceChip(
-                          label: Text(option),
-                          selected: _genderController.text.trim() == option,
-                          onSelected: (_) =>
-                              setState(() => _genderController.text = option),
-                        ),
+                  DropdownButtonFormField<String>(
+                    initialValue: _genderIsOther
+                        ? ProfileOptions.genderOther
+                        : (ProfileValidation.genderOptions.contains(
+                                _genderController.text.trim(),
+                              )
+                              ? _genderController.text.trim()
+                              : null),
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Gender',
+                      prefixIcon: Icon(Icons.wc_outlined),
+                    ),
+                    items: [
+                      for (final option in [
+                        ...ProfileValidation.genderOptions,
+                        ProfileOptions.genderOther,
+                      ])
+                        DropdownMenuItem(value: option, child: Text(option)),
                     ],
+                    validator: (_) => _genderIsOther
+                        ? null
+                        : ProfileValidation.gender(_genderController.text),
+                    onChanged: (value) => setState(() {
+                      _genderIsOther = value == ProfileOptions.genderOther;
+                      _genderController.text = _genderIsOther
+                          ? ''
+                          : (value ?? '');
+                    }),
                   ),
+                  if (_genderIsOther) ...[
+                    const SizedBox(height: 12),
+                    AppTextField(
+                      controller: _genderController,
+                      keyboardType: TextInputType.text,
+                      textInputAction: TextInputAction.done,
+                      labelText: 'Gender, in your own words',
+                      prefixIcon: const Icon(Icons.edit_outlined),
+                      validator: ProfileValidation.gender,
+                      onFieldSubmitted: (_) => _handleSave(),
+                    ),
+                  ],
                   const SizedBox(height: 32),
                   AppButton(
                     onPressed: _saving ? null : _handleSave,
