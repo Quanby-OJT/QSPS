@@ -118,4 +118,19 @@ class ApiConstants {
       '$versionedUrl/payments/$paymentId/receipt';
   static String checkoutChannels(int bookingId) =>
       '$versionedUrl/payments/checkout/$bookingId/channels';
+
+  // History, documents and verification (MOB-4)
+  static String bookingDetails(int bookingId) =>
+      '$versionedUrl/bookings/$bookingId/details';
+  static String get myDocuments => '$versionedUrl/certificates/mine';
+  static String documentPdf(int documentId) =>
+      '$versionedUrl/certificates/documents/$documentId/pdf';
+  static String documentVerification(String token) =>
+      '$versionedUrl/certificates/verify/$token';
+  static String get legacyDocumentVerification =>
+      '$versionedUrl/certificates/legacy-verify';
+  static String get documentVerificationByNumber =>
+      '$versionedUrl/certificates/verify';
+  static String receiptVerification(String token) =>
+      '$versionedUrl/receipts/verify/$token';
 }

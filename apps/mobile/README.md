@@ -234,6 +234,94 @@ adb shell am start -a android.intent.action.VIEW -d "qsps://app/payments/return?
 - If the PDF cannot be drawn on a device, the screen says so and Download PDF still works.
 - Tests: `flutter test test/features/payments`.
 
+## History, documents and verification (MOB-4)
+
+A client can see their bookings and documents in the app and check a Bureau of Quarantine document by scanning its QR code. The app only shows what the server says. It never decides on its own that a document is genuine.
+
+### What the client can do
+
+- **My Transactions:** lists the client's bookings with their status. A booking opens to its services, payment and e-Receipt. An unpaid booking offers Pay now, and a paid one offers View e-Receipt.
+- **Booking QR code:** each booking shows a QR code of its Reference Number to show at the Bureau of Quarantine. The app draws it on the phone, so it works with no connection. It is hidden for cancelled, rejected, forfeited and refunded bookings.
+- **My Documents:** lists the documents issued to the client with their status (valid, revoked, expired or replaced). A document opens as a PDF, and Save as PDF puts a copy on the phone.
+- **Verify a document:** scans the QR code on a document or an e-Receipt and shows the result. If the phone cannot scan, or the client prefers, the keyboard button in the bar opens a form for the document number and the code printed on the document.
+- **Offline:** the lists, the booking details and the documents last seen are kept on the phone. Without a connection the app shows that saved copy with a notice saying when it was saved. Verifying always needs a connection.
+- Not in this ticket: payments (MOB-3) and issuing, revoking or reissuing documents (staff work on the web app).
+
+### Calls it makes
+
+Paths are relative to the API base. The first four need the client signed in. The verification calls are public.
+
+| Step | Call |
+| --- | --- |
+| The client's bookings | `GET /bookings` |
+| One booking, with payment, e-Receipt and documents | `GET /bookings/{id}/details` |
+| The client's documents | `GET /certificates/mine` |
+| A document as PDF | `GET /certificates/documents/{id}/pdf` |
+| Check a scanned document | `GET /certificates/verify/{token}` |
+| Check by typing | `GET /certificates/verify?documentNumber=...&code=...` |
+| Check a code from the old system | `GET /certificates/legacy-verify?content=...` |
+| Check a scanned e-Receipt | `GET /receipts/verify/{token}` |
+
+A document QR code holds `{APP_WEB_URL}/verify/{token}` and an e-Receipt QR code holds `{APP_WEB_URL}/receipts/verify/{token}`. The app reads the token from the address, so it does not matter which host the code was printed with. The server hides most of the holder's name, and the app shows it as the server sends it.
+
+### What the app does
+
+| Situation | What the app does |
+| --- | --- |
+| Server cannot be reached, a saved copy exists | Shows the saved copy with "Could not reach the server" and the time it was saved. |
+| Server cannot be reached, nothing saved | Shows the problem with a Try again button. |
+| Document is revoked, expired or replaced | Shows a clear banner for that status, with the date it changed when the server gives one. |
+| e-Receipt was refunded | Shows "Refunded e-Receipt". |
+| Code is not one of ours or is unknown | Shows "Cannot verify this code". It never says whether the number or the code was wrong. |
+| Too many checks in a short time | Asks the client to wait and try again. |
+| Client refuses camera access | Explains that camera access is off, with Try again and Type the code instead. |
+| Phone has no usable camera | Offers only Type the code instead. |
+| Document PDF is not ready | Shows the server's message and a Try again button. |
+| Client signs out | Deletes every saved copy on the phone. |
+
+The camera, and the phone's permission to use it, are only asked for when the scanner opens. The camera is switched off while a result is on screen, and the same code in front of the camera is ignored for 2 seconds after coming back, so a result does not reopen by itself.
+
+### Permissions
+
+- Android: `CAMERA` in `AndroidManifest.xml`, with the camera marked as not required so phones without one can still install the app.
+- iOS: `NSCameraUsageDescription` in `Info.plist`.
+
+### Saved copies
+
+Saved copies live in the phone's preferences under `history.v1.<user id>.<name>`. The app keeps the 30 booking details seen most recently and deletes the rest. Another account on the same phone never sees them.
+
+### Code map
+
+`lib/features/history/`
+
+- `data/`: models, repository, failure messages, the saved-copy store and the read-through service
+- `presentation/providers/`: bookings, booking details, documents, document PDF
+- `presentation/screens/`: My Transactions, booking, My Documents, document
+- `presentation/widgets/`: status chips, booking QR card, Home entry cards
+
+`lib/features/verification/`
+
+- `data/`: reads what a scan holds, models, repository, failure messages
+- `presentation/providers/`: the check itself, and the camera and clock it uses
+- `presentation/screens/`: scanner, type the code, result
+- `presentation/widgets/`: the camera view
+
+`lib/shared/utils/pdf_bytes.dart` checks that a download really is a PDF and builds safe file names.
+
+### Tests
+
+- `flutter test test/features/history test/features/verification`
+- The widget tests replace the camera with a stand-in and the clock with one they move by hand, so they need no phone.
+
+### Trying it locally
+
+You need the backend running and a client who has a paid booking with at least one document. Documents are issued by staff, so for a local test add one in your local database.
+
+- A document's QR code can be any QR image that holds `http://localhost:3001/verify/{token}` (use the document's real token). The e-Receipt equivalent is `http://localhost:3001/receipts/verify/{token}`.
+- On the Android emulator the camera shows a virtual room. In the emulator's extended controls open Camera, then Virtual scene, and use Add Image on Wall to put a QR image on the wall. Hold Alt and use the mouse and W, A, S, D to move the camera in front of it.
+- To test a refused permission: `adb shell pm revoke ph.gov.boq.qsps android.permission.CAMERA`. To give it back: `adb shell pm grant ph.gov.boq.qsps android.permission.CAMERA`, then tap Try again.
+- To test offline, open My Transactions, a booking and My Documents once while online, then turn on airplane mode and open them again.
+
 ## Push notifications (MOB-5)
 
 The app gets a push notification for every booking, payment and document event the client is emailed about. A push carries the event, a short text and the Reference Number, and nothing else personal. Tapping it opens the related screen.

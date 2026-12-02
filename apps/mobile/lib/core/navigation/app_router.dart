@@ -22,6 +22,13 @@ import 'package:mobile/features/payments/presentation/providers/pay_controller.d
 import 'package:mobile/features/payments/presentation/screens/checkout_browser_screen.dart';
 import 'package:mobile/features/payments/presentation/screens/payment_return_screen.dart';
 import 'package:mobile/features/payments/presentation/screens/payment_screen.dart';
+import 'package:mobile/features/history/presentation/screens/document_screen.dart';
+import 'package:mobile/features/history/presentation/screens/documents_screen.dart';
+import 'package:mobile/features/history/presentation/screens/transaction_detail_screen.dart';
+import 'package:mobile/features/history/presentation/screens/transactions_screen.dart';
+import 'package:mobile/features/verification/presentation/screens/scanner_screen.dart';
+import 'package:mobile/features/verification/presentation/screens/verification_screen.dart';
+import 'package:mobile/features/verification/presentation/screens/verify_by_number_screen.dart';
 import 'package:mobile/features/payments/presentation/screens/receipt_screen.dart';
 import 'package:mobile/features/support/presentation/screens/help_screen.dart';
 import 'package:mobile/features/home/presentation/screens/home_screen.dart';
@@ -57,6 +64,14 @@ class AppRoutes {
   static const pay = '/pay';
   static const checkout = '/checkout';
   static const receipt = '/receipt';
+  static const transactions = '/transactions';
+  static const transactionDetail = '/transactions/:bookingId';
+  static const documents = '/documents';
+  static const document = '/document';
+  static const scan = '/scan';
+  static const verifyByNumber = '/scan/type';
+  static const verification = '/verification';
+  static String transaction(int bookingId) => '/transactions/$bookingId';
 
   /// Also the address the app claims as a return link after paying.
   static const paymentReturn = kPaymentReturnPath;
@@ -380,6 +395,60 @@ GoRouter appRouter(Ref ref) {
             );
           }
           return ReceiptScreen(args: args);
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.scan,
+        builder: (context, state) => const ScannerScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.verifyByNumber,
+        builder: (context, state) => const VerifyByNumberScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.verification,
+        builder: (context, state) {
+          final args = state.extra;
+          if (args is! VerificationArgs) {
+            return const Scaffold(
+              body: Center(child: Text('Nothing to verify')),
+            );
+          }
+          return VerificationScreen(args: args);
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.documents,
+        builder: (context, state) => const DocumentsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.document,
+        builder: (context, state) {
+          final args = state.extra;
+          if (args is! DocumentArgs) {
+            return const Scaffold(
+              body: Center(child: Text('No document to show')),
+            );
+          }
+          return DocumentScreen(args: args);
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.transactions,
+        builder: (context, state) => const TransactionsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.transactionDetail,
+        builder: (context, state) {
+          final bookingId = int.tryParse(
+            state.pathParameters['bookingId'] ?? '',
+          );
+          if (bookingId == null) {
+            return const Scaffold(
+              body: Center(child: Text('Booking not found')),
+            );
+          }
+          return TransactionDetailScreen(bookingId: bookingId);
         },
       ),
       GoRoute(
