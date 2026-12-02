@@ -31,6 +31,22 @@ export function canTransition(from: BookingStatus, to: BookingStatus): boolean {
 	return TRANSITIONS[from].includes(to)
 }
 
+/**
+ * BKG-8: overrides staff with `bookings.all:override` may apply, with a
+ * reason, outside the normal arrows above: reinstate a cancelled Booking (it
+ * awaits payment again) and cancel a paid one. Only `BookingService` applies
+ * them (`overrideReinstate`, `overrideCancel`).
+ */
+const OVERRIDE_TRANSITIONS: Partial<Record<BookingStatus, readonly BookingStatus[]>> = {
+	cancelled: ["pending_payment"],
+	paid: ["cancelled"],
+}
+
+/** Whether staff may override a Booking from one status to another (BKG-8). */
+export function canOverride(from: BookingStatus, to: BookingStatus): boolean {
+	return OVERRIDE_TRANSITIONS[from]?.includes(to) ?? false
+}
+
 /** The statuses a Booking can never leave. */
 export function isTerminal(status: BookingStatus): boolean {
 	return TRANSITIONS[status].length === 0

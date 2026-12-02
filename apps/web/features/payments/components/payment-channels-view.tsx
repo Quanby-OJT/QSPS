@@ -27,6 +27,7 @@ import {
 	TableRow,
 } from "@/core/components/ui/table"
 import { ApiError } from "@/core/lib/api-error"
+import { pendingApprovalMessage } from "@/features/change-approvals/lib/change-values"
 import {
 	usePaymentChannelSettingsQuery,
 	useUpdatePaymentChannelMutation,
@@ -60,7 +61,8 @@ function parsePercentBps(value: string): number | null {
 
 function describeFee(channel: PaymentChannel): string {
 	const parts: string[] = []
-	if (channel.convenienceFeeCentavos > 0) parts.push(`₱${feeInPesos(channel.convenienceFeeCentavos)}`)
+	if (channel.convenienceFeeCentavos > 0)
+		parts.push(`₱${feeInPesos(channel.convenienceFeeCentavos)}`)
 	if (channel.convenienceFeeBps > 0) parts.push(`${bpsToPercent(channel.convenienceFeeBps)}%`)
 	return parts.length > 0 ? parts.join(" + ") : "No fee"
 }
@@ -101,7 +103,9 @@ export function PaymentChannelsView() {
 		event.preventDefault()
 		if (!editing || !form) return
 
-		const convenienceFeeCentavos = parseFeeCentavos(form.fixedFee.trim() === "" ? "0" : form.fixedFee)
+		const convenienceFeeCentavos = parseFeeCentavos(
+			form.fixedFee.trim() === "" ? "0" : form.fixedFee
+		)
 		if (convenienceFeeCentavos === null || convenienceFeeCentavos > MAX_FIXED_FEE_CENTAVOS) {
 			toast.error("Enter a fixed fee in pesos, up to ₱10,000.00, with no more than two decimals")
 			return
@@ -117,7 +121,7 @@ export function PaymentChannelsView() {
 		}
 
 		try {
-			await updateChannel.mutateAsync({
+			const saved = await updateChannel.mutateAsync({
 				code: editing.code,
 				name: form.name,
 				providerCode: form.providerCode === "" ? null : form.providerCode,
@@ -126,7 +130,12 @@ export function PaymentChannelsView() {
 				isEnabled: form.isEnabled,
 				idempotencyKey: saveKey,
 			})
-			toast.success(`${form.name} saved`)
+			if (saved.pendingChangeRequestId) {
+				// ADM-10: held for approval; the live channel is unchanged.
+				toast.info(pendingApprovalMessage(form.name, saved.pendingChangeRequestId))
+			} else {
+				toast.success(`${form.name} saved`)
+			}
 			close()
 		} catch (error) {
 			toast.error(error instanceof Error ? error.message : "Could not save the channel")

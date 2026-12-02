@@ -5,6 +5,7 @@ import 'package:mobile/core/constants/sentry_constants.dart';
 import 'package:mobile/features/auth/data/auth_repository.dart';
 import 'package:mobile/features/auth/data/models/session_model.dart';
 import 'package:mobile/features/auth/data/models/user_model.dart';
+import 'package:mobile/features/history/data/history_cache.dart';
 import 'package:mobile/features/auth/data/two_factor_repository.dart';
 import 'package:mobile/features/push/presentation/providers/push_providers.dart';
 import 'package:mobile/services/analytics/analytics_identity_marker.dart';
@@ -183,6 +184,9 @@ class AuthState extends _$AuthState {
     } finally {
       // Always clear local session even if the backend call fails,
       // so the user is logged out on the device.
+      // The saved copies of bookings and documents belong to this user,
+      // so they go too. Clearing them never throws.
+      await HistoryCache.clearStored();
       state = const AsyncData(null);
     }
   }

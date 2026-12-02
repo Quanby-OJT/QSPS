@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common"
+import { Injectable, type OnModuleInit } from "@nestjs/common"
 import { ORPCError } from "@orpc/server"
 import { and, asc, eq, ne } from "drizzle-orm"
 
@@ -11,6 +11,7 @@ import type {
 import { serviceCategories, services } from "@repo/db/schema"
 
 import { AuditService } from "@/common/audit/audit.service"
+import { ChangeApprovalService } from "@/common/change-approval/change-approval.service"
 import { db } from "@/common/database/database.client"
 import { denyOutsideScope } from "@/common/scope/scope-denial"
 import {
@@ -29,6 +30,9 @@ const AUDIT_DOMAIN_SERVICES = "services"
 
 type ServiceRow = typeof services.$inferSelect
 type CategoryRow = typeof serviceCategories.$inferSelect
+
+/** A saved Service, with the id of a fee change waiting for approval, if any (ADM-10). */
+export type ServiceSaveResult = Service & { pendingChangeRequestId: number | null }
 
 function serviceResponse(service: ServiceRow, category: CategoryRow): Service {
 	return {
@@ -53,8 +57,28 @@ function serviceResponse(service: ServiceRow, category: CategoryRow): Service {
  * only; every change is audited with old and new values in the same transaction.
  */
 @Injectable()
-export class ServicesService {
-	constructor(private readonly auditService: AuditService) {}
+export class ServicesService implements OnModuleInit {
+	constructor(
+		private readonly auditService: AuditService,
+		private readonly changeApproval: ChangeApprovalService
+	) {}
+
+	/** ADM-10: how an approved fee change is applied. */
+	onModuleInit(): void {
+		this.changeApproval.register("service_fee", async (payload, tx, approverId) => {
+			const serviceId = payload.serviceId
+			const feeCentavos = payload.feeCentavos
+			if (
+				typeof serviceId !== "number" ||
+				typeof feeCentavos !== "number" ||
+				!Number.isInteger(feeCentavos) ||
+				feeCentavos < 0
+			) {
+				throw new Error("A service fee change request has no valid service or fee")
+			}
+			await this.applyFee(tx, serviceId, feeCentavos, approverId)
+		})
+	}
 
 	async listCategories(): Promise<ServiceCategory[]> {
 		return db.select().from(serviceCategories).orderBy(asc(serviceCategories.name))
@@ -145,10 +169,120 @@ export class ServicesService {
 		})
 	}
 
+	/**
+	 * Change a Service. ADM-10: a fee change is a major change. While approval
+	 * is on for service fees, the other fields are saved now and the fee is
+	 * held for approval; the fee stays as it was until then.
+	 */
 	async update(
 		input: UpdateServiceRequest,
 		actorId: string | null,
 		scope: ResolvedScope = NATIONWIDE_SCOPE
+	): Promise<ServiceSaveResult> {
+		const held = await this.feeToHold(input, actorId, scope)
+		if (!held) return { ...(await this.save(input, actorId, scope)), pendingChangeRequestId: null }
+
+		const otherFields = Object.entries(input).some(
+			([field, value]) => field !== "id" && field !== "feeCentavos" && value !== undefined
+		)
+		const saved = otherFields
+			? await this.save({ ...input, feeCentavos: undefined }, actorId, scope)
+			: await this.read(input.id)
+		const pendingChangeRequestId = await this.changeApproval.submit(
+			"service_fee",
+			{
+				targetId: String(saved.id),
+				targetLabel: `${saved.name} (${saved.code})`,
+				payload: { serviceId: saved.id, feeCentavos: held.feeCentavos },
+				oldValue: { feeCentavos: saved.feeCentavos },
+				newValue: { feeCentavos: held.feeCentavos },
+			},
+			actorId
+		)
+		if (pendingChangeRequestId !== null) return { ...saved, pendingChangeRequestId }
+
+		// Approval was switched off in the meantime: save the fee now, as before.
+		const withFee = await this.save({ id: input.id, feeCentavos: held.feeCentavos }, actorId, scope)
+		return { ...withFee, pendingChangeRequestId: null }
+	}
+
+	/**
+	 * The fee to hold for approval, when this update changes it and approval is
+	 * on for service fees. Checks Scope and that no fee change for the Service
+	 * is already waiting first, so nothing is saved for a change that would be refused.
+	 */
+	private async feeToHold(
+		input: UpdateServiceRequest,
+		actorId: string | null,
+		scope: ResolvedScope
+	): Promise<{ feeCentavos: number } | null> {
+		if (input.feeCentavos === undefined) return null
+		if (!(await this.changeApproval.isRequired("service_fee"))) return null
+
+		const [current] = await db.select().from(services).where(eq(services.id, input.id))
+		if (!current || current.feeCentavos === input.feeCentavos) return null
+		await this.requireServiceInScope(current, actorId, scope)
+		await this.changeApproval.assertNoPending(
+			"service_fee",
+			String(current.id),
+			`${current.name} (${current.code})`
+		)
+		return { feeCentavos: input.feeCentavos }
+	}
+
+	private async read(id: number): Promise<Service> {
+		const [row] = await db
+			.select({ service: services, category: serviceCategories })
+			.from(services)
+			.innerJoin(serviceCategories, eq(services.serviceCategoryId, serviceCategories.id))
+			.where(eq(services.id, id))
+		if (!row) {
+			throw new ORPCError("NOT_FOUND", { message: `Service "${id}" was not found` })
+		}
+		return serviceResponse(row.service, row.category)
+	}
+
+	/** ADM-10: apply an approved fee inside the approval's transaction, audited like a direct change. */
+	private async applyFee(
+		tx: DbTx,
+		serviceId: number,
+		feeCentavos: number,
+		actorId: string
+	): Promise<void> {
+		const [current] = await tx
+			.select()
+			.from(services)
+			.where(eq(services.id, serviceId))
+			.for("update")
+		if (!current) {
+			throw new ORPCError("NOT_FOUND", { message: `Service "${serviceId}" was not found` })
+		}
+		const [updated] = await tx
+			.update(services)
+			.set({ feeCentavos, updatedAt: new Date() })
+			.where(eq(services.id, serviceId))
+			.returning()
+		if (!updated) {
+			throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Service could not be updated" })
+		}
+		await this.auditService.record(
+			{
+				domain: AUDIT_DOMAIN_SERVICES,
+				action: "service.fee.update",
+				actorId,
+				targetType: "service",
+				targetId: String(serviceId),
+				oldValue: this.auditValue(current),
+				newValue: this.auditValue(updated),
+			},
+			tx
+		)
+	}
+
+	private async save(
+		input: UpdateServiceRequest,
+		actorId: string | null,
+		scope: ResolvedScope
 	): Promise<Service> {
 		return db.transaction(async tx => {
 			const [current] = await tx.select().from(services).where(eq(services.id, input.id))

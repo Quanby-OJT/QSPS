@@ -23,6 +23,7 @@ import { TelemetryLifecycle } from "@/telemetry/telemetry.lifecycle"
 import { AnalyticsModule } from "./common/analytics/analytics.module"
 import { ArchiveModule } from "./common/archive/archive.module"
 import { AuditModule } from "./common/audit/audit.module"
+import { ChangeApprovalModule } from "./common/change-approval/change-approval.module"
 import { MaintenanceModule } from "./common/maintenance/maintenance.module"
 import { NotificationsModule } from "./common/notifications/notifications.module"
 import { ORPCCommonModule } from "./common/orpc/orpc.module"
@@ -120,6 +121,8 @@ import { env } from "./config/env.config"
 		ArchiveModule,
 		// ADM-6: booking, payment and sign-in Policies, read by every epic.
 		PolicyModule,
+		// ADM-10: major configuration changes held for Super Admin approval.
+		ChangeApprovalModule,
 		RbacModule,
 		// Scheduled sweeps of expired rows (the idempotency sweep; the verifications sweep extends it).
 		MaintenanceModule,

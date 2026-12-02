@@ -9,6 +9,7 @@ import type {
 } from "@repo/contracts"
 
 import { ApiError } from "@/core/lib/api-error"
+import type { MaybePending } from "@/features/change-approvals/lib/change-values"
 import { env } from "@/env"
 
 const API_BASE = `${env.NEXT_PUBLIC_API_BASE_URL}/${env.NEXT_PUBLIC_API_VERSION}`
@@ -60,11 +61,15 @@ export function useUpdatePaymentChannelMutation() {
 			idempotencyKey,
 			...input
 		}: UpdatePaymentChannelInput & { idempotencyKey: string }) =>
-			apiFetch<PaymentChannel>(`/settings/payment-channels/${encodeURIComponent(code)}`, {
-				method: "PUT",
-				headers: { "Idempotency-Key": idempotencyKey },
-				body: JSON.stringify(input),
-			}),
+			// ADM-10: the change may come back held for approval, with the live channel.
+			apiFetch<MaybePending<PaymentChannel>>(
+				`/settings/payment-channels/${encodeURIComponent(code)}`,
+				{
+					method: "PUT",
+					headers: { "Idempotency-Key": idempotencyKey },
+					body: JSON.stringify(input),
+				}
+			),
 		onSuccess: () => {
 			void queryClient.invalidateQueries({ queryKey: paymentChannelKeys.settings })
 			// Checkout lists read the same settings.

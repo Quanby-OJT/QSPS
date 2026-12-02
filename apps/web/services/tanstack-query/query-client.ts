@@ -50,6 +50,8 @@ export const NON_PERSISTED_QUERY_ROOTS = [
 	"custom-reports",
 	// BKG-7: VIP client lookups carry other people's personal data.
 	"vip",
+	// BKG-8: staff booking lookups carry clients' details.
+	"staff-bookings",
 ] as const
 
 const PERSISTED_WALK_IN_SUBKEYS = new Set(["slots", "form", "policies"])

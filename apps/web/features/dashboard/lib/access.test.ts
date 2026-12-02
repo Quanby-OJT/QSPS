@@ -132,6 +132,11 @@ describe("navItems", () => {
 					requiredPermission: "bookings.vip:create",
 				}),
 				expect.objectContaining({
+					label: "Manage bookings",
+					href: "/manage-bookings",
+					requiredPermission: "bookings.all:read",
+				}),
+				expect.objectContaining({
 					label: "Walk-in",
 					href: "/processing/walk-in",
 					requiredPermission: "bookings.walk-in:create",
@@ -224,6 +229,26 @@ describe("navItems", () => {
 		)
 	})
 
+	it("ADM-10: shows Change approvals only with settings.changes:approve", () => {
+		expect(
+			getAccessibleNavItems({ roles: [], permissions: ["settings.changes:approve"] }).map(
+				item => item.label
+			)
+		).toContain("Change approvals")
+		// A System Admin holds every other settings key, but not this one.
+		expect(
+			getAccessibleNavItems({
+				roles: ["System Admin"],
+				permissions: [
+					"settings.policies:manage",
+					"settings.services:manage",
+					"settings.payment-channels:manage",
+					"users.roles:manage",
+				],
+			}).map(item => item.label)
+		).not.toContain("Change approvals")
+	})
+
 	it("filters visible items from the shared access helper", () => {
 		expect(
 			getAccessibleNavItems({
@@ -291,6 +316,13 @@ describe("navItems", () => {
 			)
 		).toEqual(["Dashboard", "VIP booking"])
 
+		// BKG-8: Manage bookings needs bookings.all:read (Module and System Admin).
+		expect(
+			getAccessibleNavItems({ roles: [], permissions: ["bookings.all:read"] }).map(
+				item => item.label
+			)
+		).toEqual(["Dashboard", "Manage bookings"])
+
 		// PRC-3: Approvals needs processing.assessments:approve (Module Admin), not the officer keys.
 		expect(
 			getAccessibleNavItems({
@@ -345,7 +377,14 @@ describe("navItems", () => {
 					"reports.dashboard:read",
 				],
 			}).map(item => item.label)
-		).toEqual(["Dashboard", "Cashier", "Payment exceptions", "Refunds", "My collections"])
+		).toEqual([
+			"Dashboard",
+			"Manage bookings",
+			"Cashier",
+			"Payment exceptions",
+			"Refunds",
+			"My collections",
+		])
 
 		// ADM-3: the Audit log link needs audit.logs:read.
 		expect(
@@ -364,6 +403,7 @@ describe("navItems", () => {
 			"Walk-in",
 			"Expedite requests",
 			"VIP booking",
+			"Manage bookings",
 			"Approvals",
 			"Offline sync",
 			"Seminars",
@@ -381,6 +421,7 @@ describe("navItems", () => {
 			"Kiosks",
 			"Announcements",
 			"Policies",
+			"Change approvals",
 			"Staff activity",
 			"Transaction monitor",
 			"Sales and collections",
@@ -437,6 +478,7 @@ describe("navItems", () => {
 		expect(getDashboardRouteTitle("/book/expedite")).toBe("Expedite request")
 		expect(getDashboardRouteTitle("/expedite-requests")).toBe("Expedite requests")
 		expect(getDashboardRouteTitle("/vip-bookings")).toBe("VIP booking")
+		expect(getDashboardRouteTitle("/manage-bookings")).toBe("Manage bookings")
 		expect(getDashboardRouteTitle("/account")).toBe("Account")
 		expect(getDashboardRouteTitle("/cashier")).toBe("Cashier")
 		expect(getDashboardRouteTitle("/payment-exceptions")).toBe("Payment exceptions")

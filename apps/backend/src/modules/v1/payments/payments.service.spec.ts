@@ -14,6 +14,11 @@ import { PaymentProviderRegistry } from "./providers/provider-registry"
 
 // ADM-6: BookingService now reads PolicyService, which loads @repo/contracts
 // (and the ESM-only @orpc/contract). This spec does not test policies.
+// ADM-10: loads @repo/contracts' oRPC router, which Jest cannot load (ESM-only).
+jest.mock("@/common/change-approval/change-approval.service", () => ({
+	ChangeApprovalService: jest.fn(),
+}))
+
 jest.mock("@/common/policy/policy.service", () => ({
 	PolicyService: jest.fn(),
 }))

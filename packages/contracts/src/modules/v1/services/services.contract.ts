@@ -1,6 +1,7 @@
 import { oc } from "@orpc/contract"
 import { z } from "zod"
 
+import { pendingChangeRequestField } from "../change-requests/change-requests.schema.js"
 import {
 	CreateServiceSchema,
 	ServiceCategorySchema,
@@ -59,7 +60,8 @@ export const servicesContract = {
 			tags: ["Services"],
 		})
 		.input(UpdateServiceRequestSchema)
-		.output(ServiceSchema),
+		// ADM-10: a fee change may be held for approval; the Service returned is then the live one.
+		.output(ServiceSchema.extend(pendingChangeRequestField)),
 
 	setActive: oc
 		.route({

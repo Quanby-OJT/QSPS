@@ -38,6 +38,11 @@ const messages: Record<NotificationTemplate, [string, string]> = {
 		"Expedite decision available",
 		"A decision on your expedite request is available in your account.",
 	],
+	// BKG-8: staff reinstated a cancelled booking; it awaits payment again.
+	booking_reinstated: [
+		"Booking reinstated",
+		"BOQ has reinstated your booking. Sign in to view it and pay before the new deadline.",
+	],
 	assessment_returned: ["Assessment returned", "Your assessment requires your attention."],
 	assessment_rejected: ["Assessment rejected", "Sign in to view your assessment details."],
 	document_ready: ["Document ready", "Your document is ready. Sign in to view or download it."],
@@ -50,6 +55,19 @@ const messages: Record<NotificationTemplate, [string, string]> = {
 		"Document reissued",
 		"BOQ has reissued one of your documents with corrected details. The old one is no longer valid. Sign in to view or download the new one.",
 	],
+	// ADM-10: to staff, about a held configuration change.
+	change_request_pending: [
+		"Configuration change waiting for approval",
+		"A major configuration change is waiting for your approval. Sign in and open Change approvals to review it.",
+	],
+	change_request_approved: [
+		"Configuration change approved",
+		"Your configuration change has been approved and is now live. Sign in to see it.",
+	],
+	change_request_rejected: [
+		"Configuration change rejected",
+		"Your configuration change was rejected and nothing was changed. Sign in and open Change approvals to see the reason.",
+	],
 }
 
 function escapeHtml(value: string): string {
@@ -61,7 +79,15 @@ function escapeHtml(value: string): string {
 		.replaceAll("'", "&#39;")
 }
 
-export function renderNotification(template: string, referenceNumber: string) {
+/**
+ * The email for one outbox row. `referenceLabel` names what `referenceNumber`
+ * is: a Booking reference for clients, a change request for staff (ADM-10).
+ */
+export function renderNotification(
+	template: string,
+	referenceNumber: string,
+	referenceLabel = "Booking reference"
+) {
 	if (!Object.hasOwn(messages, template)) {
 		throw new Error("Unknown notification template")
 	}
@@ -70,13 +96,13 @@ export function renderNotification(template: string, referenceNumber: string) {
 
 	return {
 		subject: `BOQ QSPS — ${title}`,
-		text: `${title}\n\n${message}\n\nBooking reference: ${referenceNumber}`,
+		text: `${title}\n\n${message}\n\n${referenceLabel}: ${referenceNumber}`,
 		html: `<!doctype html>
 <html>
 <body style="font-family:Arial,sans-serif">
 	<h2>${escapeHtml(title)}</h2>
 	<p>${escapeHtml(message)}</p>
-	<p>Booking reference: ${escapeHtml(referenceNumber)}</p>
+	<p>${escapeHtml(referenceLabel)}: ${escapeHtml(referenceNumber)}</p>
 </body>
 </html>`,
 	}
@@ -96,11 +122,16 @@ const pushText: Record<NotificationTemplate, string> = {
 	booking_cancelled: "Your booking has been cancelled.",
 	booking_rescheduled: "Your appointment has a new schedule.",
 	expedite_decision: "There is a decision on your expedite request.",
+	booking_reinstated: "BOQ has reinstated your booking. Pay before the new deadline.",
 	assessment_returned: "Your assessment needs your attention.",
 	assessment_rejected: "Your assessment was not approved.",
 	document_ready: "Your document is ready.",
 	document_revoked: "One of your documents was revoked.",
 	document_reissued: "One of your documents was reissued.",
+	// ADM-10: staff templates are email only; these keep the map complete.
+	change_request_pending: "A configuration change is waiting for your approval.",
+	change_request_approved: "Your configuration change was approved.",
+	change_request_rejected: "Your configuration change was rejected.",
 }
 
 /** Title and body of a push notification: the event and the Reference Number only. */

@@ -16,11 +16,22 @@ export type NotificationTemplate =
 	| "booking_cancelled"
 	| "booking_rescheduled"
 	| "expedite_decision"
+	| "booking_reinstated"
 	| "assessment_returned"
 	| "assessment_rejected"
 	| "document_ready"
 	| "document_revoked"
 	| "document_reissued"
+	| StaffNotificationTemplate
+
+/**
+ * ADM-10: messages to staff about a held configuration change. They name the
+ * change request, not a Booking, and are sent by email only.
+ */
+export type StaffNotificationTemplate =
+	| "change_request_pending"
+	| "change_request_approved"
+	| "change_request_rejected"
 
 /**
  * Events that also go out by SMS (NTF-2), with the text sent. The message is
@@ -135,5 +146,31 @@ export class NotificationService {
 				})
 				.onConflictDoNothing({ target: notifications.dedupeKey })
 		}
+	}
+
+	/**
+	 * ADM-10: queue an email to a staff user about a change request, inside the
+	 * caller's transaction. The payload carries only the request id; the
+	 * message tells them to sign in for the details.
+	 */
+	static async enqueueForStaff(
+		tx: Transaction,
+		userId: string,
+		template: StaffNotificationTemplate,
+		changeRequestId: number
+	): Promise<void> {
+		const [user] = await tx.select({ email: users.email }).from(users).where(eq(users.id, userId))
+		if (!user || isPlaceholderEmail(user.email)) return
+
+		await tx
+			.insert(notifications)
+			.values({
+				userId,
+				channel: "email",
+				template,
+				payload: { changeRequestId },
+				dedupeKey: JSON.stringify(["email", userId, template, `change_request:${changeRequestId}`]),
+			})
+			.onConflictDoNothing({ target: notifications.dedupeKey })
 	}
 }

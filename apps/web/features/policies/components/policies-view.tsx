@@ -23,6 +23,7 @@ import { Skeleton } from "@/core/components/ui/skeleton"
 import { useHydrated } from "@/core/hooks/use-hydrated"
 import { ApiError } from "@/core/lib/api-error"
 import { useIsQueryLoading } from "@/services/tanstack-query/use-query-loading"
+import { pendingApprovalMessage } from "@/features/change-approvals/lib/change-values"
 import { usePoliciesQuery, useUpdatePolicyMutation } from "@/features/policies/api/policies.hooks"
 import {
 	changedLabel,
@@ -58,7 +59,7 @@ export function PoliciesView() {
 			<PageHeader
 				icon={AccountSetting01Icon}
 				title="Policies"
-				description="Booking, payment and sign-in rules, and the help desk contacts. A change applies at once and is recorded in the audit log."
+				description="Booking, payment and sign-in rules, and the help desk contacts. Every change is recorded in the audit log; while approval is on for policy values, a change waits on Change approvals until it is approved."
 			/>
 
 			{forbidden ? (
@@ -131,8 +132,15 @@ function PolicyRow({ policy }: { policy: Policy }) {
 		}
 		setError(null)
 		try {
-			await update.mutateAsync({ key: policy.key, value: parsed.value })
-			toast.success(`${policy.label} saved`)
+			const saved = await update.mutateAsync({ key: policy.key, value: parsed.value })
+			if (saved.pendingChangeRequestId) {
+				// ADM-10: held for approval; the live value is unchanged.
+				toast.info(pendingApprovalMessage(policy.label, saved.pendingChangeRequestId))
+				// The live value is unchanged, so the row shows it again.
+				setDraft(draftOf(saved))
+			} else {
+				toast.success(`${policy.label} saved`)
+			}
 		} catch (caught) {
 			setError(caught instanceof Error ? caught.message : `Could not save ${policy.label}`)
 		}

@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm"
 import { services } from "@repo/db/schema"
 
 import type { AuditService } from "@/common/audit/audit.service"
+import type { ChangeApprovalService } from "@/common/change-approval/change-approval.service"
 import { db } from "@/common/database/database.client"
 
 import { ServicesService } from "./services.service"
@@ -16,6 +17,11 @@ jest.mock("@orpc/server", () => ({
 			super(options.message)
 		}
 	},
+}))
+
+// ADM-10: the approval service is replaced by a stub in each test.
+jest.mock("@/common/change-approval/change-approval.service", () => ({
+	ChangeApprovalService: jest.fn(),
 }))
 
 jest.mock("@/common/database/database.client", () => ({
@@ -59,11 +65,27 @@ function mockTransaction(tx: Record<string, unknown>) {
 describe("ServicesService", () => {
 	let service: ServicesService
 	let auditService: { record: jest.Mock }
+	let changeApproval: {
+		register: jest.Mock
+		isRequired: jest.Mock
+		assertNoPending: jest.Mock
+		submit: jest.Mock
+	}
 
 	beforeEach(() => {
 		jest.clearAllMocks()
 		auditService = { record: jest.fn().mockResolvedValue(undefined) }
-		service = new ServicesService(auditService as unknown as AuditService)
+		// ADM-10: approval off unless a test turns it on.
+		changeApproval = {
+			register: jest.fn(),
+			isRequired: jest.fn().mockResolvedValue(false),
+			assertNoPending: jest.fn().mockResolvedValue(undefined),
+			submit: jest.fn().mockResolvedValue(null),
+		}
+		service = new ServicesService(
+			auditService as unknown as AuditService,
+			changeApproval as unknown as ChangeApprovalService
+		)
 	})
 
 	it("creates a service with its code, fee, approval setting and document type, and audits it", async () => {
@@ -204,6 +226,102 @@ describe("ServicesService", () => {
 				action: "service.update",
 				oldValue: expect.objectContaining({ autoIssue: true }),
 				newValue: expect.objectContaining({ autoIssue: false }),
+			}),
+			tx
+		)
+	})
+
+	it("ADM-10: holds a fee change for approval and keeps the live fee", async () => {
+		changeApproval.isRequired.mockResolvedValue(true)
+		changeApproval.submit.mockResolvedValue(9)
+		jest
+			.mocked(db.select)
+			.mockReturnValueOnce(selectRows([makeService()]) as never)
+			.mockReturnValueOnce({
+				from: () => ({
+					innerJoin: () => ({
+						where: () => Promise.resolve([{ service: makeService(), category: makeCategory() }]),
+					}),
+				}),
+			} as never)
+
+		await expect(service.update({ id: 42, feeCentavos: 15000 }, "staff-1")).resolves.toMatchObject({
+			id: 42,
+			feeCentavos: 12500,
+			pendingChangeRequestId: 9,
+		})
+		expect(changeApproval.assertNoPending).toHaveBeenCalledWith(
+			"service_fee",
+			"42",
+			"Yellow fever vaccination (YF-VAX)"
+		)
+		expect(changeApproval.submit).toHaveBeenCalledWith(
+			"service_fee",
+			expect.objectContaining({
+				payload: { serviceId: 42, feeCentavos: 15000 },
+				oldValue: { feeCentavos: 12500 },
+				newValue: { feeCentavos: 15000 },
+			}),
+			"staff-1"
+		)
+		expect(db.transaction).not.toHaveBeenCalled()
+		expect(auditService.record).not.toHaveBeenCalled()
+	})
+
+	it("ADM-10: saves the other fields now and holds only the fee", async () => {
+		changeApproval.isRequired.mockResolvedValue(true)
+		changeApproval.submit.mockResolvedValue(9)
+		const current = makeService()
+		const renamed = makeService({ name: "Yellow fever vaccine" })
+		const returning = jest.fn().mockResolvedValue([renamed])
+		const set = jest.fn().mockReturnValue({ where: () => ({ returning }) })
+		jest.mocked(db.select).mockReturnValueOnce(selectRows([current]) as never)
+		mockTransaction({
+			select: jest
+				.fn()
+				.mockReturnValueOnce(selectRows([current]))
+				.mockReturnValueOnce(selectRows([makeCategory()]))
+				.mockReturnValueOnce(selectLimited([])),
+			update: jest.fn().mockReturnValue({ set }),
+		})
+
+		await expect(
+			service.update({ id: 42, name: "Yellow fever vaccine", feeCentavos: 15000 }, "staff-1")
+		).resolves.toMatchObject({
+			name: "Yellow fever vaccine",
+			feeCentavos: 12500,
+			pendingChangeRequestId: 9,
+		})
+		expect(set).toHaveBeenCalledWith(expect.objectContaining({ feeCentavos: 12500 }))
+		expect(auditService.record).toHaveBeenCalledWith(
+			expect.objectContaining({ action: "service.update" }),
+			expect.anything()
+		)
+	})
+
+	it("ADM-10: applies an approved fee and audits it with the approver as actor", async () => {
+		service.onModuleInit()
+		const [type, applier] = changeApproval.register.mock.calls[0] as [
+			string,
+			(payload: Record<string, unknown>, tx: unknown, approverId: string) => Promise<unknown>,
+		]
+		const returning = jest.fn().mockResolvedValue([makeService({ feeCentavos: 15000 })])
+		const tx = {
+			select: () => ({
+				from: () => ({ where: () => ({ for: () => Promise.resolve([makeService()]) }) }),
+			}),
+			update: () => ({ set: () => ({ where: () => ({ returning }) }) }),
+		}
+
+		await applier({ serviceId: 42, feeCentavos: 15000 }, tx, "super-1")
+
+		expect(type).toBe("service_fee")
+		expect(auditService.record).toHaveBeenCalledWith(
+			expect.objectContaining({
+				action: "service.fee.update",
+				actorId: "super-1",
+				oldValue: expect.objectContaining({ feeCentavos: 12500 }),
+				newValue: expect.objectContaining({ feeCentavos: 15000 }),
 			}),
 			tx
 		)

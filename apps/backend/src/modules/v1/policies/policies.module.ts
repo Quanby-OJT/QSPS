@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common"
 
 import { PoliciesController } from "./policies.controller"
+import { PolicyChangesService } from "./policy-changes.service"
 import { PolicyDocumentsController } from "./policy-documents.controller"
 import { PolicyDocumentService } from "./policy-documents.service"
 
@@ -11,7 +12,7 @@ import { PolicyDocumentService } from "./policy-documents.service"
  */
 @Module({
 	controllers: [PoliciesController, PolicyDocumentsController],
-	providers: [PolicyDocumentService],
+	providers: [PolicyDocumentService, PolicyChangesService],
 	exports: [PolicyDocumentService],
 })
 export class PoliciesModule {}

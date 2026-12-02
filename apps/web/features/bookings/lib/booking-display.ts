@@ -134,6 +134,8 @@ export function cancelReasonLabel(reason: Booking["cancelReason"]): string | nul
 			return "Payment hold expired"
 		case "no_show":
 			return "Missed onsite payment arrival cutoff"
+		case "staff_override":
+			return "Cancelled by BOQ"
 		case null:
 			return null
 		default:

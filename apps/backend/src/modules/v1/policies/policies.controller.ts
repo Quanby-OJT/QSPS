@@ -9,10 +9,15 @@ import { RequirePermissions } from "@/shared/decorators/require-permissions.deco
 import { StrictThrottle } from "@/shared/decorators/strict-throttle.decorator"
 import { IdempotencyInterceptor } from "@/shared/interceptors/idempotency.interceptor"
 
+import { PolicyChangesService } from "./policy-changes.service"
+
 /** ADM-6: the policy screen. Policies are nationwide, so there is no Scope check. */
 @Controller()
 export class PoliciesController {
-	constructor(private readonly policyService: PolicyService) {}
+	constructor(
+		private readonly policyService: PolicyService,
+		private readonly policyChanges: PolicyChangesService
+	) {}
 
 	@RequirePermissions("settings.policies:manage")
 	@Implement(v1.policies.list)
@@ -26,7 +31,8 @@ export class PoliciesController {
 	@Implement(v1.policies.update)
 	async update(@Session() session?: UserSession) {
 		return implement(v1.policies.update).handler(({ input }) =>
-			this.policyService.set(input.key, input.value, session?.user?.id ?? null)
+			// ADM-10: held for approval while that is on for policy values.
+			this.policyChanges.update(input.key, input.value, session?.user?.id ?? null)
 		)
 	}
 }

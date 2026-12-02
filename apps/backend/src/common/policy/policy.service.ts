@@ -4,9 +4,11 @@ import { eq, sql } from "drizzle-orm"
 
 import { setAuthPolicyReader, type AuthPolicies } from "@repo/auth/auth-policies"
 import {
+	CHANGE_REQUEST_TYPES,
 	POLICY_DEFINITIONS,
 	validatePolicyValue,
 	type AnyPolicyValue,
+	type ChangeRequestType,
 	type Policy,
 	type PolicyKey,
 	type PolicyValue,
@@ -29,6 +31,13 @@ const CACHE_KEY = "policy:values"
 const CACHE_TTL_SECONDS = 60
 
 type RegisteredDefinition = (typeof POLICY_DEFINITIONS)[number]
+
+type TransactionLike = Parameters<Parameters<typeof db.transaction>[0]>[0]
+
+/** ADM-10: the `policies` key that says whether changes of one type need approval. */
+export function changeApprovalKey(type: ChangeRequestType): string {
+	return `change_approval.${type}`
+}
 
 type StoredRow = {
 	key: string
@@ -176,47 +185,131 @@ export class PolicyService implements OnModuleInit, OnModuleDestroy {
 			throw new ORPCError("BAD_REQUEST", { message: checked.message })
 		}
 
-		const now = new Date()
-		await db.transaction(async tx => {
-			// One writer per key at a time, so the old value in the audit entry is
-			// the value this change actually replaced. Released on commit or rollback.
-			await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`qsps.policy:${key}`}))`)
-
-			const [current] = await tx
-				.select({ value: policies.value })
-				.from(policies)
-				.where(eq(policies.key, key))
-			const old = this.effective(key, current?.value)
-
-			await tx
-				.insert(policies)
-				.values({ key, value: checked.value, updatedBy: actorId, updatedAt: now })
-				.onConflictDoUpdate({
-					target: policies.key,
-					set: { value: checked.value, updatedBy: actorId, updatedAt: now },
-				})
-
-			await this.auditService.record(
-				{
-					domain: AUDIT_DOMAIN_SETTINGS,
-					action: "policy.update",
-					actorId,
-					targetType: "policy",
-					targetId: key,
-					oldValue: { value: old.value, isDefault: old.isDefault },
-					newValue: { value: checked.value },
-				},
-				tx
-			)
-		})
-
+		await db.transaction(tx => this.writeValue(tx, key, checked.value, actorId))
 		await this.invalidate()
+		return this.read(key)
+	}
 
+	/** One Policy as the policy screen shows it. */
+	async read(key: PolicyKey): Promise<Policy> {
 		const policy = (await this.list()).find(entry => entry.key === key)
 		if (!policy) {
 			throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Policy could not be read back" })
 		}
 		return policy
+	}
+
+	/**
+	 * ADM-10: apply an approved change inside the approval's transaction. The
+	 * value is checked again, since the rules may have changed while it waited.
+	 * The caller clears the cache with {@link invalidate} once that commits.
+	 */
+	async applyApproved(
+		tx: TransactionLike,
+		key: PolicyKey,
+		value: unknown,
+		actorId: string
+	): Promise<void> {
+		const checked = validatePolicyValue(key, value)
+		if (!checked.ok) {
+			throw new ORPCError("BAD_REQUEST", { message: checked.message })
+		}
+		await this.writeValue(tx, key, checked.value, actorId)
+	}
+
+	/** Store one checked value and audit it with the value it replaced. */
+	private async writeValue(
+		tx: TransactionLike,
+		key: PolicyKey,
+		value: AnyPolicyValue,
+		actorId: string
+	): Promise<void> {
+		const now = new Date()
+		// One writer per key at a time, so the old value in the audit entry is
+		// the value this change actually replaced. Released on commit or rollback.
+		await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`qsps.policy:${key}`}))`)
+
+		const [current] = await tx
+			.select({ value: policies.value })
+			.from(policies)
+			.where(eq(policies.key, key))
+		const old = this.effective(key, current?.value)
+
+		await tx
+			.insert(policies)
+			.values({ key, value, updatedBy: actorId, updatedAt: now })
+			.onConflictDoUpdate({
+				target: policies.key,
+				set: { value, updatedBy: actorId, updatedAt: now },
+			})
+
+		await this.auditService.record(
+			{
+				domain: AUDIT_DOMAIN_SETTINGS,
+				action: "policy.update",
+				actorId,
+				targetType: "policy",
+				targetId: key,
+				oldValue: { value: old.value, isDefault: old.isDefault },
+				newValue: { value },
+			},
+			tx
+		)
+	}
+
+	// ------------------------------------------------------------ ADM-10
+
+	/**
+	 * Whether changes of each type are held for approval. Stored as
+	 * `change_approval.<type>` rows in `policies`, outside the policy registry,
+	 * so they never appear on the policy screen and only
+	 * {@link setChangeApprovalRequired} changes them. A type with no row is held.
+	 */
+	async changeApprovalRequired(): Promise<Record<ChangeRequestType, boolean>> {
+		const stored = await this.storedValues()
+		return Object.fromEntries(
+			CHANGE_REQUEST_TYPES.map(type => [type, stored.get(changeApprovalKey(type)) !== false])
+		) as Record<ChangeRequestType, boolean>
+	}
+
+	/** Turn approval on or off for one change type; audited with the old and new setting. */
+	async setChangeApprovalRequired(
+		type: ChangeRequestType,
+		required: boolean,
+		actorId: string
+	): Promise<void> {
+		const key = changeApprovalKey(type)
+		const now = new Date()
+		await db.transaction(async tx => {
+			await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`qsps.policy:${key}`}))`)
+			const [current] = await tx
+				.select({ value: policies.value })
+				.from(policies)
+				.where(eq(policies.key, key))
+			const old = current?.value !== false
+
+			await tx
+				.insert(policies)
+				.values({ key, value: required, updatedBy: actorId, updatedAt: now })
+				.onConflictDoUpdate({
+					target: policies.key,
+					set: { value: required, updatedBy: actorId, updatedAt: now },
+				})
+
+			await this.auditService.record(
+				{
+					domain: AUDIT_DOMAIN_SETTINGS,
+					action: "change_approval.setting.update",
+					actorId,
+					targetType: "change_approval",
+					targetId: type,
+					oldValue: { required: old },
+					newValue: { required },
+				},
+				tx
+			)
+		})
+		await this.invalidate()
 	}
 
 	private toPolicy(definition: RegisteredDefinition, row: StoredRow | undefined): Policy {
@@ -295,7 +388,7 @@ export class PolicyService implements OnModuleInit, OnModuleDestroy {
 	 * thrown: the change is already stored, and every instance reads it within
 	 * one TTL.
 	 */
-	private async invalidate(): Promise<void> {
+	async invalidate(): Promise<void> {
 		if (!this.redis) return
 		try {
 			await this.redis.del(CACHE_KEY)

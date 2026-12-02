@@ -18,6 +18,7 @@ import { RbacAdminModule } from "./rbac/rbac.module"
 import { ReportsModule } from "./reports/reports.module"
 import { SchedulesModule } from "./schedules/schedules.module"
 import { ServicesModule } from "./services/services.module"
+import { StaffBookingsModule } from "./staff-bookings/staff-bookings.module"
 import { SupportModule } from "./support/support.module"
 import { VipModule } from "./vip/vip.module"
 import { WalkInModule } from "./walk-in/walk-in.module"
@@ -31,6 +32,8 @@ import { WalkInModule } from "./walk-in/walk-in.module"
 		ExpediteModule,
 		// BKG-7: VIP bookings.
 		VipModule,
+		// BKG-8: staff reschedule and override.
+		StaffBookingsModule,
 		HealthModule,
 		LocationsModule,
 		MeModule,

@@ -139,7 +139,14 @@ function makeRbacService() {
 function makeAdminService() {
 	const cache = new RbacCacheService(null)
 	const audit = new AuditService()
-	return new RbacAdminService(new RbacService(cache, audit), cache, audit, new ExportService())
+	return new RbacAdminService(
+		new RbacService(cache, audit),
+		cache,
+		audit,
+		new ExportService(),
+		// ADM-10: approval off, so role changes apply at once as these tests expect.
+		{ register: jest.fn(), submit: jest.fn().mockResolvedValue(null) } as never
+	)
 }
 
 /** Entries about `targetId` written during the current test, oldest first. */
