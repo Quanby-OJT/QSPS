@@ -3,3 +3,9 @@ service,OLD-YF,YV-FAX
 service,OLD-PE,PHYSICAL-EXAM
 location,L-MNL,MNL
 location,L-CRK,CRK
+service,OLD-MV,MENINGO-VAX
+location,L-CEB,CEB
+location,L-SMP,SMP1
+service,OLD-ZZ,NO-SUCH-SERVICE
+office,L-DVO,DVO
+service,OLD-YF,PHYSICAL-EXAM

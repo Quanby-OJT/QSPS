@@ -17,6 +17,8 @@
 		"db:migrate": "pnpm -F @repo/db migrate",
 		"db:seed": "pnpm -F @repo/db seed",
 		"db:seed:e2e": "pnpm -F @repo/db seed:e2e",
+		"db:seed:demo": "pnpm -F @repo/db seed:demo",
+		"db:reset:demo": "pnpm -F @repo/db reset:demo",
 		"dev": "turbo watch dev --continue",
 		"dev:web": "turbo watch dev -F @repo/web...",
 		"dev:mobile": "turbo watch dev -F @repo/mobile...",

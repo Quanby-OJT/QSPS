@@ -1,1 +1,5 @@
 {"legacy_id":"SVC-2001","category_code":"sanitation","code":"SMP-SAN","name":"Sample Sanitation Inspection","fee_centavos":"50000","requires_approval":"no","is_active":"false"}
+{"legacy_id":"SVC-2002","category_code":"sanitation","code":"SMP-SAN2","name":"Sample Water Inspection","fee_centavos":"75000","requires_approval":"yes","is_active":"false"}
+{"legacy_id":"SVC-2003","category_code":"no-such-category","code":"SMP-X","name":"Sample Unknown Category","fee_centavos":"10000"}
+{"legacy_id":"SVC-2004","category_code":"sanitation","code":"SMP-NEG","name":"Sample Negative Fee","fee_centavos":"-500"}
+{"legacy_id":"SVC-2001","category_code":"sanitation","code":"SMP-DUP","name":"Sample Repeated Legacy Id","fee_centavos":"50000"}
