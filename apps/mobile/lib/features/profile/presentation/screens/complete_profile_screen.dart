@@ -6,6 +6,10 @@ import 'package:mobile/features/profile/presentation/providers/client_profile_pr
 import 'package:mobile/features/profile/presentation/widgets/profile_form_fields.dart';
 import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
+import 'package:mobile/core/theme/app_styles.dart';
+import 'package:mobile/shared/layout/app_layout.dart';
+import 'package:mobile/shared/widgets/app_form.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// The "Complete your profile" form (MOB-1), the same five fields as the web.
 ///
@@ -20,11 +24,10 @@ class CompleteProfileScreen extends ConsumerStatefulWidget {
       _CompleteProfileScreenState();
 }
 
-class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
+class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen>
+    with SubmitGuard {
   final _formKey = GlobalKey<FormState>();
   final _fields = ProfileFormControllers();
-
-  bool _saving = false;
 
   @override
   void initState() {
@@ -43,11 +46,10 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
     super.dispose();
   }
 
-  Future<void> _handleSave() async {
-    if (_saving) return;
-    if (!_formKey.currentState!.validate()) return;
+  Future<void> _handleSave() => guardSubmit(() async {
+    FocusScope.of(context).unfocus();
+    if (!AppForm.validateAndReveal(_formKey)) return;
 
-    setState(() => _saving = true);
     final values = _fields.values();
     try {
       await ref
@@ -67,10 +69,8 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
         message: authErrorMessage(error),
         type: AppToastType.error,
       );
-    } finally {
-      if (mounted) setState(() => _saving = false);
     }
-  }
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -80,47 +80,51 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-            child: Form(
-              key: _formKey,
+            padding: contentPadding(context, vertical: AppSpacing.s24),
+            child: AppForm(
+              formKey: _formKey,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    'Complete your profile',
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.9),
-                      letterSpacing: -0.5,
-                      height: 1.1,
+                  Semantics(
+                    header: true,
+                    child: AppText(
+                      AppString.completeYourProfile,
+                      style: theme.textTheme.headlineMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: theme.colorScheme.onSurface,
+                        letterSpacing: -0.5,
+                        height: 1.1,
+                      ),
+                      textAlign: TextAlign.center,
                     ),
-                    textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'We need a few details before you can book BOQ services.',
+                  const SizedBox(height: AppSpacing.s8),
+                  AppText(
+                    AppString.weNeedAFewDetailsBefore,
                     style: theme.textTheme.bodyLarge?.copyWith(
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                      color: theme.colorScheme.onSurfaceVariant,
                       height: 1.47,
                     ),
                     textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: 32),
+                  const SizedBox(height: AppSpacing.s32),
                   ProfileFormFields(
                     controllers: _fields,
                     onSubmitted: _handleSave,
                   ),
-                  const SizedBox(height: 32),
+                  const SizedBox(height: AppSpacing.s32),
                   AppButton(
-                    onPressed: _saving ? null : _handleSave,
-                    isLoading: _saving,
-                    child: const Text('Save and continue'),
+                    onPressed: isSubmitting ? null : _handleSave,
+                    isLoading: isSubmitting,
+                    child: const AppText(AppString.saveAndContinue),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpacing.s16),
                   AppTextButton(
-                    onPressed: () =>
-                        ref.read(authStateProvider.notifier).signOut(),
-                    child: const Text('Sign out'),
+                    onPressed: isSubmitting
+                        ? null
+                        : () => ref.read(authStateProvider.notifier).signOut(),
+                    child: const AppText(AppString.signOut),
                   ),
                 ],
               ),

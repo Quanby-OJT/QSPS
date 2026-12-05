@@ -9,6 +9,7 @@ import 'package:mobile/core/theme/app_colors.dart';
 import 'package:mobile/shared/widgets/app_states.dart';
 import 'package:mobile/shared/widgets/brand_logo.dart';
 import 'package:mobile/core/theme/app_styles.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// The Gender and Development announcement, shown before sign-in (MOB-1,
 /// AUTH-4) when the app is opened signed out and an announcement is active.
@@ -68,8 +69,8 @@ class _AnnouncementScreenState extends ConsumerState<AnnouncementScreen> {
             color: theme.colorScheme.onSurfaceVariant,
           ),
           const SizedBox(height: 8),
-          Text(
-            'This announcement could not be loaded.',
+          AppText(
+            AppString.thisAnnouncementCouldNotBeLoaded,
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -162,7 +163,7 @@ class _AnnouncementScreenState extends ConsumerState<AnnouncementScreen> {
               AppButton(
                 onPressed: () =>
                     ref.read(announcementFlowProvider.notifier).dismiss(),
-                child: const Text('Continue'),
+                child: const AppText(AppString.continueText),
               ),
             ],
           ),

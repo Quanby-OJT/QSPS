@@ -12,6 +12,8 @@ import 'package:mobile/shared/widgets/app_card.dart';
 import 'package:mobile/shared/widgets/app_dialog.dart';
 import 'package:mobile/shared/widgets/app_states.dart';
 import 'package:mobile/shared/widgets/app_toast.dart';
+import 'package:mobile/shared/widgets/app_form.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// The profile as the server has it now, for the edit form.
 ///
@@ -35,7 +37,7 @@ class EditProfileScreen extends ConsumerWidget {
     return switch (state) {
       AsyncData(:final value) => _EditProfileForm(profile: value),
       AsyncError(:final error) => Scaffold(
-        appBar: AppBar(title: const Text('Edit profile')),
+        appBar: AppBar(title: const AppText(AppString.editProfile)),
         body: ErrorState(
           title: 'Could not load your profile',
           message: accountFailureFrom(error).message,
@@ -43,7 +45,7 @@ class EditProfileScreen extends ConsumerWidget {
         ),
       ),
       _ => Scaffold(
-        appBar: AppBar(title: const Text('Edit profile')),
+        appBar: AppBar(title: const AppText(AppString.editProfile)),
         body: const AppSkeletonList(
           semanticLabel: 'Loading your profile',
           itemCount: 5,
@@ -87,7 +89,7 @@ class _EditProfileFormState extends ConsumerState<_EditProfileForm> {
   Future<void> _save() async {
     if (_saving) return;
     FocusScope.of(context).unfocus();
-    if (!_formKey.currentState!.validate()) return;
+    if (!AppForm.validateAndReveal(_formKey)) return;
     if (!_dirty) {
       AppToast.info(context, 'Nothing to save: your profile is unchanged.');
       return;
@@ -155,7 +157,7 @@ class _EditProfileFormState extends ConsumerState<_EditProfileForm> {
         if (!didPop) _confirmDiscard();
       },
       child: Scaffold(
-        appBar: AppBar(title: const Text('Edit profile')),
+        appBar: AppBar(title: const AppText(AppString.editProfile)),
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(
@@ -164,8 +166,8 @@ class _EditProfileFormState extends ConsumerState<_EditProfileForm> {
               ),
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(AppSpacing.screen),
-                child: Form(
-                  key: _formKey,
+                child: AppForm(
+                  formKey: _formKey,
                   onChanged: () => setState(() {}),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -184,8 +186,8 @@ class _EditProfileFormState extends ConsumerState<_EditProfileForm> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(
-                                    'Email',
+                                  AppText(
+                                    AppString.email,
                                     style: theme.textTheme.labelMedium
                                         ?.copyWith(
                                           color: theme
@@ -204,10 +206,8 @@ class _EditProfileFormState extends ConsumerState<_EditProfileForm> {
                         ),
                       ),
                       const SizedBox(height: AppSpacing.s8),
-                      Text(
-                        'Your email address is how you sign in, so it cannot '
-                        'be changed here. Changing your mobile number means '
-                        'verifying it again before SMS can use it.',
+                      AppText(
+                        AppString.yourEmailAddressIsHowYou,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -222,7 +222,7 @@ class _EditProfileFormState extends ConsumerState<_EditProfileForm> {
                       AppButton(
                         onPressed: _saving ? null : _save,
                         isLoading: _saving,
-                        child: const Text('Save changes'),
+                        child: const AppText(AppString.saveChanges),
                       ),
                     ],
                   ),

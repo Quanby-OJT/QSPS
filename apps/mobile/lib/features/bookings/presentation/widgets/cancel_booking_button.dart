@@ -7,6 +7,7 @@ import 'package:mobile/features/history/presentation/providers/history_providers
 import 'package:mobile/core/theme/app_styles.dart';
 import 'package:mobile/shared/widgets/app_dialog.dart';
 import 'package:mobile/shared/widgets/app_toast.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// Text shown when the cancel request got no answer. The booking may or may
 /// not be cancelled, so the client is asked to check before trying again.
@@ -156,7 +157,7 @@ class _CancelBookingButtonState extends ConsumerState<CancelBookingButton> {
                 child: CircularProgressIndicator(strokeWidth: 2),
               )
             : const Icon(Icons.event_busy_outlined),
-        label: const Text('Cancel booking'),
+        label: const AppText(AppString.cancelBooking),
       ),
     );
   }

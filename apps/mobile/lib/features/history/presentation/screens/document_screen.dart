@@ -7,6 +7,8 @@ import 'package:mobile/features/payments/data/payment_models.dart';
 import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_states.dart';
+import 'package:mobile/shared/widgets/app_motion.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// What the document screen needs to open.
 class DocumentArgs {
@@ -68,7 +70,7 @@ class _DocumentScreenState extends ConsumerState<DocumentScreen> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Document')),
+      appBar: AppBar(title: const AppText(AppString.document)),
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -80,10 +82,13 @@ class _DocumentScreenState extends ConsumerState<DocumentScreen> {
                 AppSpacing.s24,
                 AppSpacing.s8,
               ),
-              child: Text(
-                widget.args.documentNumber,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
+              child: AppHero(
+                tag: AppHeroTags.document(widget.args.documentId),
+                child: Text(
+                  widget.args.documentNumber,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),
@@ -113,7 +118,7 @@ class _DocumentScreenState extends ConsumerState<DocumentScreen> {
                     ? null
                     : () => _download(file),
                 isLoading: _saving,
-                child: const Text('Save as PDF'),
+                child: const AppText(AppString.saveAsPdf),
               ),
             ),
           ],

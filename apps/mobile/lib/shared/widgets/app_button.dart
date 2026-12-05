@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../core/theme/app_styles.dart';
 
 /// The app's main button: full-width friendly, 52 px tall, BOQ
 /// blue. [isSecondary] gives a quiet tonal button; [isDestructive] a red one
 /// for actions that delete or cancel. [isLoading] swaps the label for a
-/// spinner and disables the button.
+/// spinner and disables the button. A press gives a light haptic tick.
 class AppButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final Widget child;
@@ -24,6 +25,11 @@ class AppButton extends StatelessWidget {
     this.isLoading = false,
     this.icon,
   });
+
+  void _press() {
+    HapticFeedback.lightImpact();
+    onPressed?.call();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -52,7 +58,7 @@ class AppButton extends StatelessWidget {
         height: AppSizes.buttonHeight,
         decoration: BoxDecoration(borderRadius: AppRadii.smallRadius),
         child: FilledButton(
-          onPressed: isLoading ? null : onPressed,
+          onPressed: isLoading || onPressed == null ? null : _press,
           style: FilledButton.styleFrom(
             backgroundColor: color,
             foregroundColor: onColor,

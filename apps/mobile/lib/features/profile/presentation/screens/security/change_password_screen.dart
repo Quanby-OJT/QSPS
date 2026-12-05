@@ -8,6 +8,8 @@ import 'package:mobile/features/profile/data/account_repository.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_text_field.dart';
 import 'package:mobile/shared/widgets/app_toast.dart';
+import 'package:mobile/shared/widgets/app_form.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// Checks for the change-password form. Same rules as the server: at least
 /// 8 characters (at most 128), different from the current password, typed
@@ -70,7 +72,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
   Future<void> _save() async {
     if (_saving) return;
     FocusScope.of(context).unfocus();
-    if (!_formKey.currentState!.validate()) return;
+    if (!AppForm.validateAndReveal(_formKey)) return;
 
     setState(() => _saving = true);
     try {
@@ -111,7 +113,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Change password')),
+      appBar: AppBar(title: const AppText(AppString.changePassword)),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -121,16 +123,15 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(AppSpacing.screen),
               child: AutofillGroup(
-                child: Form(
-                  key: _formKey,
+                child: AppForm(
+                  formKey: _formKey,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
-                        'Use at least ${AuthValidation.passwordMinLength} '
-                        'characters. When you change it, every other device '
-                        'signed in to your account is signed out. You stay '
-                        'signed in here.',
+                        context.l10n.useAtLeastCharactersWhenYou(
+                          AuthValidation.passwordMinLength,
+                        ),
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -181,7 +182,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                       AppButton(
                         onPressed: _saving ? null : _save,
                         isLoading: _saving,
-                        child: const Text('Change password'),
+                        child: const AppText(AppString.changePassword),
                       ),
                     ],
                   ),

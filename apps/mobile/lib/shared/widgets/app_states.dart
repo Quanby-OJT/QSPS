@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mobile/core/theme/app_colors.dart';
 import 'package:mobile/core/theme/app_styles.dart';
+import 'package:mobile/shared/layout/app_layout.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
 
 /// Loading, empty, error and pull-to-refresh building blocks.
@@ -493,12 +494,15 @@ class AppRefreshList extends StatelessWidget {
     super.key,
     required this.onRefresh,
     required this.children,
-    this.padding = const EdgeInsets.all(AppSpacing.s24),
+    this.padding,
   });
 
   final Future<void> Function() onRefresh;
   final List<Widget> children;
-  final EdgeInsetsGeometry padding;
+
+  /// Defaults to [AppSpacing.s24] all round on a phone, and on a wide screen
+  /// to side padding that keeps the content [AppSizes.maxContentWidth] wide.
+  final EdgeInsetsGeometry? padding;
 
   @override
   Widget build(BuildContext context) {
@@ -506,7 +510,7 @@ class AppRefreshList extends StatelessWidget {
       onRefresh: onRefresh,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: padding,
+        padding: padding ?? contentPadding(context, vertical: AppSpacing.s24),
         children: children,
       ),
     );

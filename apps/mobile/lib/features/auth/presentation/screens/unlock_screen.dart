@@ -4,6 +4,7 @@ import 'package:mobile/features/auth/presentation/providers/app_lock_provider.da
 import 'package:mobile/features/auth/presentation/providers/auth_provider.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/features/auth/presentation/widgets/auth_layout.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// Shown when the app is reopened with a saved session and the user turned on
 /// fingerprint / face unlock (MOB-1). The system prompt opens by itself; the
@@ -58,8 +59,8 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
               children: [
                 const AuthHeroIcon(icon: Icons.fingerprint),
                 const SizedBox(height: 32),
-                Text(
-                  'QSPS is locked',
+                AppText(
+                  AppString.qspsIsLocked,
                   style: AuthStyles.title(theme),
                   textAlign: TextAlign.center,
                 ),
@@ -81,13 +82,13 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
                 AppButton(
                   onPressed: _busy ? null : _unlock,
                   isLoading: _busy,
-                  child: const Text('Unlock'),
+                  child: const AppText(AppString.unlock),
                 ),
                 const SizedBox(height: 16),
                 AppTextButton(
                   onPressed: () =>
                       ref.read(authStateProvider.notifier).signOut(),
-                  child: const Text('Sign out'),
+                  child: const AppText(AppString.signOut),
                 ),
               ],
             ),

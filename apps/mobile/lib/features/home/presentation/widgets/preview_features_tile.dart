@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile/services/analytics/feature_flags.dart';
 import 'package:mobile/shared/widgets/section_header.dart';
 import 'package:mobile/shared/widgets/settings_group.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// The PostHog flag that switches this section on.
 const kPreviewFeaturesFlag = 'mobile-preview';
@@ -31,8 +32,8 @@ class PreviewFeaturesTile extends ConsumerWidget {
           children: [
             ListTile(
               leading: Icon(Icons.science_outlined),
-              title: Text('Preview features'),
-              subtitle: Text('Enabled for this account'),
+              title: AppText(AppString.previewFeatures),
+              subtitle: AppText(AppString.enabledForThisAccount),
             ),
           ],
         ),

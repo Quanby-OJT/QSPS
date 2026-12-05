@@ -8,8 +8,11 @@ import 'package:mobile/features/auth/data/password_reset_repository.dart';
 import 'package:mobile/features/auth/presentation/utils/auth_error_message.dart';
 import 'package:mobile/features/auth/presentation/widgets/turnstile_captcha.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
+import 'package:mobile/features/auth/presentation/utils/auth_validation.dart';
+import 'package:mobile/shared/widgets/app_form.dart';
 import 'package:mobile/shared/widgets/app_text_field.dart';
 import 'package:mobile/features/auth/presentation/widgets/auth_layout.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// Asks for an email address and sends a password-reset link (MOB-1).
 ///
@@ -61,7 +64,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
 
   Future<void> _handleSend() async {
     if (_sending) return;
-    if (!_formKey.currentState!.validate()) return;
+    if (!AppForm.validateAndReveal(_formKey)) return;
     if (!_captchaReady) return;
 
     final email = _emailController.text.trim();
@@ -98,6 +101,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         child: Center(
           child: SingleChildScrollView(
             padding: AuthStyles.padding(context),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             child: sentTo == null
                 ? _buildForm(theme)
                 : _buildSent(theme, sentTo),
@@ -108,22 +112,22 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   }
 
   Widget _buildForm(ThemeData theme) {
-    return Form(
-      key: _formKey,
+    return AppForm(
+      formKey: _formKey,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           AuthHeroIcon(icon: Icons.lock_reset_outlined),
           const SizedBox(height: 32),
-          Text(
-            'Forgot password?',
+          AppText(
+            AppString.forgotPassword,
             style: AuthStyles.title(theme),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 8),
-          Text(
-            'Enter your email and we will send you a link to reset it.',
+          AppText(
+            AppString.enterYourEmailAndWeWill,
             style: AuthStyles.subtitle(theme),
             textAlign: TextAlign.center,
           ),
@@ -135,15 +139,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             autofillHints: const [AutofillHints.email],
             labelText: 'Email',
             prefixIcon: const Icon(Icons.email_outlined),
-            validator: (value) {
-              if (value == null || value.trim().isEmpty) {
-                return 'Email is required';
-              }
-              if (!value.contains('@')) {
-                return 'Enter a valid email';
-              }
-              return null;
-            },
+            validator: AuthValidation.email,
             onFieldSubmitted: (_) => _handleSend(),
           ),
           if (CaptchaConstants.isEnabled) ...[
@@ -157,7 +153,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
           AppButton(
             onPressed: _sending || !_captchaReady ? null : _handleSend,
             isLoading: _sending,
-            child: const Text('Send reset link'),
+            child: const AppText(AppString.sendResetLink),
           ),
         ],
       ),
@@ -171,22 +167,21 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       children: [
         AuthHeroIcon(icon: Icons.mark_email_read_outlined),
         const SizedBox(height: 32),
-        Text(
-          'Check your email',
+        AppText(
+          AppString.checkYourEmail,
           style: AuthStyles.title(theme),
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 8),
         Text(
-          'If $email has an account, we sent a link to reset the password. '
-          'Open it, choose a new password, then come back and sign in.',
+          context.l10n.ifHasAnAccountWeSent(email),
           style: AuthStyles.subtitle(theme),
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 48),
         AppButton(
           onPressed: () => context.go(AppRoutes.login),
-          child: const Text('Back to Sign In'),
+          child: const AppText(AppString.backToSignIn),
         ),
       ],
     );

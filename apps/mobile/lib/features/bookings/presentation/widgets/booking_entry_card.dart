@@ -5,6 +5,7 @@ import 'package:mobile/core/theme/app_styles.dart';
 import 'package:mobile/features/bookings/presentation/widgets/unpaid_booking_card.dart';
 import 'package:mobile/features/expedite/expedite_routes.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// The booking part of the Home tab: the booking awaiting payment, when there
 /// is one, and "Book a service", the way into the booking wizard.
@@ -38,15 +39,15 @@ class BookingEntryCard extends StatelessWidget {
                 color: theme.colorScheme.primary,
               ),
             ),
-            title: Text(
-              'Book a service',
+            title: AppText(
+              AppString.bookAService,
               style: theme.textTheme.bodyLarge?.copyWith(
                 fontWeight: FontWeight.w600,
                 color: theme.colorScheme.onSurface.withValues(alpha: 0.9),
               ),
             ),
-            subtitle: Text(
-              'Choose a service, a place and a time',
+            subtitle: AppText(
+              AppString.chooseAServiceAPlaceAnd,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
               ),
@@ -63,7 +64,7 @@ class BookingEntryCard extends StatelessWidget {
               minimumSize: const Size(0, AppSizes.minTapTarget),
             ),
             icon: const Icon(Icons.bolt_outlined, size: AppSizes.iconSmall),
-            label: const Text('No open slot on your date? Request an expedite'),
+            label: const AppText(AppString.noOpenSlotOnYourDate),
           ),
         ),
       ],

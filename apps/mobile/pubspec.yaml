@@ -10,6 +10,10 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  # gen-l10n (strings in lib/l10n/app_en.arb) and PH formats.
+  flutter_localizations:
+    sdk: flutter
+  intl: any
 
   cupertino_icons: ^1.0.8
 
@@ -28,7 +32,6 @@ dependencies:
 
   # Navigation
   go_router: ^16.3.0
-  persistent_bottom_nav_bar_v2: ^6.2.0
 
   # Code generation annotations
   freezed_annotation: ^3.0.0
@@ -61,9 +64,6 @@ dependencies:
 
   # Toasts and dialogs: no package. One in-house API, see
   # lib/shared/widgets/app_toast.dart and app_dialog.dart.
-
-  # Feature tour / showcase
-  showcaseview: ^5.0.1
 
   # Local push notifications
   awesome_notifications: ^0.11.0
@@ -139,6 +139,9 @@ flutter_native_splash:
 
 flutter:
   uses-material-design: true
+  # `flutter gen-l10n` (also run by `flutter pub get`) writes
+  # lib/l10n/gen from lib/l10n/app_en.arb; see l10n.yaml.
+  generate: true
 
   # The `.env` file is deliberately NOT bundled. A Flutter asset ships
   # inside the APK in cleartext and is readable by unzipping it, so config

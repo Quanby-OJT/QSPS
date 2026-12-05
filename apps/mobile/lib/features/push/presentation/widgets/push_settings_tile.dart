@@ -5,6 +5,7 @@ import 'package:mobile/services/notifications/notification_service.dart';
 import 'package:mobile/shared/widgets/section_header.dart';
 import 'package:mobile/shared/widgets/settings_group.dart';
 import 'package:mobile/shared/widgets/app_toast.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// The push notification switch on the Settings tab (MOB-5).
 ///
@@ -74,11 +75,8 @@ class _PushSettingsTileState extends ConsumerState<PushSettingsTile> {
               type: MaterialType.transparency,
               child: SwitchListTile(
                 secondary: const Icon(Icons.notifications_active_outlined),
-                title: const Text('Booking and payment alerts'),
-                subtitle: const Text(
-                  'A notification on this phone when your booking, payment '
-                  'or document changes',
-                ),
+                title: const AppText(AppString.bookingAndPaymentAlerts),
+                subtitle: const AppText(AppString.aNotificationOnThisPhoneWhen),
                 value: on,
                 onChanged: _saving ? null : _change,
               ),

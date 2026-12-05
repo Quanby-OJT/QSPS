@@ -1,0 +1,537 @@
+{
+  "@@locale": "en",
+  "aNotificationOnThisPhoneWhen": "A notification on this phone when your booking, payment or document changes",
+  "aTappableCard": "A tappable card",
+  "aTicketOrItineraryHelpsStaff": "A ticket or itinerary helps staff decide. PDF, JPG or PNG, up to 5 MB. Only BOQ staff can open it.",
+  "acceptAndContinue": "Accept and continue",
+  "account": "Account",
+  "addAnotherService": "Add another service",
+  "alreadyHaveAnAccount": "Already have an account?",
+  "amount": "Amount {amountCentavos}",
+  "@amount": {
+    "placeholders": {
+      "amountCentavos": {
+        "type": "Object"
+      }
+    }
+  },
+  "anEReceiptCarriesNoPersonal": "An e-Receipt carries no personal details.",
+  "answerTheQuestions": "Answer the questions",
+  "answeredFor": "Answered for {services}.",
+  "@answeredFor": {
+    "placeholders": {
+      "services": {
+        "type": "String"
+      }
+    }
+  },
+  "appdialogConfirmContext": "AppDialog.confirm(context, ...)",
+  "askBoqToFitYouIn": "Ask BOQ to fit you in, for example before urgent travel. Staff review each request. If it is approved you get a booking in a slot, which you then pay for like any other booking.",
+  "askForADateThatHas": "Ask for a date that has no open slot. BOQ staff decide; if they approve, you get a booking to pay. Fields marked * are required.",
+  "askForItWhenYouOpen": "Ask for it when you open the app. Your screen lock works too.",
+  "askedForAt": "Asked for {requestedDate} at {locationName}",
+  "@askedForAt": {
+    "placeholders": {
+      "requestedDate": {
+        "type": "Object"
+      },
+      "locationName": {
+        "type": "Object"
+      }
+    }
+  },
+  "attachATravelDocument": "Attach a travel document",
+  "authenticatorApp": "Authenticator app",
+  "backToHome": "Back to home",
+  "backToSignIn": "Back to Sign In",
+  "book": "Book",
+  "bookAService": "Book a service",
+  "bookAServiceAndYourNext": "Book a service and your next visit, with its QR code, shows here.",
+  "bookAnAppointment": "Book an appointment",
+  "bookAnOpenSlot": "Book an open slot",
+  "bookedFor": "Booked for {endsAt}",
+  "@bookedFor": {
+    "placeholders": {
+      "endsAt": {
+        "type": "Object"
+      }
+    }
+  },
+  "booking": "Booking",
+  "booking2": "Booking {referenceNumber}",
+  "@booking2": {
+    "placeholders": {
+      "referenceNumber": {
+        "type": "Object"
+      }
+    }
+  },
+  "bookingAndPaymentAlerts": "Booking and payment alerts",
+  "bookingAwaitingPayment": "Booking awaiting payment",
+  "bookingNotFound": "Booking not found",
+  "bookingTerms": "Booking terms",
+  "boqStaffUseYourAnswersTo": "BOQ staff use your answers to prepare for your visit. Questions marked * are required. You can change your answers until you pay.",
+  "boqStaffWillReviewYourRequest": "BOQ staff will review your request. You will be notified of the decision.",
+  "bureauOfQuarantine": "Bureau of Quarantine",
+  "cancel": "Cancel",
+  "cancelBooking": "Cancel booking",
+  "cartTotalForServices": "Total {total} for {count, plural, =1{1 service} other{{count} services}}, paid once.",
+  "@cartTotalForServices": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "changePassword": "Change password",
+  "checkAgain": "Check again",
+  "checkDocument": "Check document",
+  "checkYourEmail": "Check your email",
+  "chooseADateAndTime": "Choose a date and time",
+  "chooseAFile": "Choose a file",
+  "chooseALocation": "Choose a location",
+  "chooseANewDateAndTime": "Choose a new date and time",
+  "chooseAServiceAPlaceAnd": "Choose a service, a place and a time",
+  "chooseField": "Choose {field}",
+  "@chooseField": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "chooseHowToPay": "Choose how to pay",
+  "completeYourProfile": "Complete your profile",
+  "confirmingReservesEverySlotAboveTogether": "Confirming reserves every slot above together, under one Reference Number. You do not need to pay now, but an unpaid booking is held for a limited time.",
+  "continueText": "Continue",
+  "copyAllCodes": "Copy all codes",
+  "copySetupKey": "Copy setup key",
+  "couldNotReachTheServerShowing": "Could not reach the server. Showing your saved copy from {savedAt}. It may be out of date.",
+  "@couldNotReachTheServerShowing": {
+    "placeholders": {
+      "savedAt": {
+        "type": "Object"
+      }
+    }
+  },
+  "createAccount": "Create Account",
+  "createAnAccountToGetStarted": "Create an account to get started",
+  "dark": "Dark",
+  "debugBuildsOnly": "Debug builds only",
+  "deleteAccount": "Delete account",
+  "deletingYourAccountSignsYouOut": "Deleting your account signs you out on every device and removes your name, email, mobile number, birth date, nationality and gender. You cannot undo this.",
+  "designSystem": "Design system",
+  "destructive": "Destructive",
+  "disabled": "Disabled",
+  "document": "Document",
+  "donTHaveAnAccount": "Don't have an account?",
+  "done": "Done",
+  "downloadPdf": "Download PDF",
+  "eReceipt": "e-Receipt",
+  "editProfile": "Edit profile",
+  "email": "Email",
+  "enabledForThisAccount": "Enabled for this account",
+  "enterTheCodeWeTextedTo": "Enter the code we texted to {_sentTo}.",
+  "@enterTheCodeWeTextedTo": {
+    "placeholders": {
+      "_sentTo": {
+        "type": "Object"
+      }
+    }
+  },
+  "enterTheDocumentNumberAndThe": "Enter the document number and the verification code printed on the document.",
+  "enterYourEmailAndWeWill": "Enter your email and we will send you a link to reset it.",
+  "expediteRequests": "Expedite requests",
+  "followDeviceTheme": "Follow device theme",
+  "forAt": "For {name} at {name2}",
+  "@forAt": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      },
+      "name2": {
+        "type": "Object"
+      }
+    }
+  },
+  "forService": "For {name}",
+  "@forService": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "forYourInformation": "For your information.",
+  "forYourSecurityYouMustHave": "For your security, you must have signed in within the last {recentSignInMinutes} minutes. If not, sign out, sign in again with your text message code, and come back.",
+  "@forYourSecurityYouMustHave": {
+    "placeholders": {
+      "recentSignInMinutes": {
+        "type": "Object"
+      }
+    }
+  },
+  "forgotPassword": "Forgot password?",
+  "fullyBooked": "Fully booked",
+  "getNewRecoveryCodes": "Get new recovery codes",
+  "getStarted": "Get started",
+  "greyedOutTimesAreFullOr": "Greyed-out times are full or closed and cannot be picked.",
+  "helpAndContact": "Help and contact",
+  "home": "Home",
+  "iAlreadyPaidCheckAgain": "I already paid, check again",
+  "iHaveReadAndAccept": "I have read and accept \"{title}\".",
+  "@iHaveReadAndAccept": {
+    "placeholders": {
+      "title": {
+        "type": "Object"
+      }
+    }
+  },
+  "iHaveReadAndAcceptThe": "I have read and accept the Privacy Notice",
+  "iSavedMyRecoveryCodes": "I saved my recovery codes",
+  "ifHasAnAccountWeSent": "If {email} has an account, we sent a link to reset the password. Open it, choose a new password, then come back and sign in.",
+  "@ifHasAnAccountWeSent": {
+    "placeholders": {
+      "email": {
+        "type": "Object"
+      }
+    }
+  },
+  "issued": "Issued {issuedAt}",
+  "@issued": {
+    "placeholders": {
+      "issuedAt": {
+        "type": "Object"
+      }
+    }
+  },
+  "joinQsps": "Join QSPS",
+  "light": "Light",
+  "loading": "Loading",
+  "memberSince": "Member since {createdAt}",
+  "@memberSince": {
+    "placeholders": {
+      "createdAt": {
+        "type": "Object"
+      }
+    }
+  },
+  "mobileNumberAndSms": "Mobile number and SMS",
+  "myBookings": "My bookings",
+  "myDocuments": "My Documents",
+  "needADateWithNoOpen": "Need a date with no open slot?",
+  "needHelp": "Need help?",
+  "needHelpWithYourQspsAccount": "Need help with your QSPS account or an application? Reach the Bureau of Quarantine here.",
+  "nextSteps": "Next steps",
+  "no": "No",
+  "noAnnouncementsRightNow": "No announcements right now.",
+  "noDocumentToShow": "No document to show",
+  "noEReceiptToShow": "No e-Receipt to show",
+  "noOpenSlotOnYourDate": "No open slot on your date? Request an expedite",
+  "noServicesAddedYet": "No services added yet.",
+  "noTimeThatWorksRequestAn": "No time that works? Request an expedite",
+  "noUpcomingVisit": "No upcoming visit",
+  "noneOfYourServicesHasQuestions": "None of your services has questions to answer.",
+  "nothingToPay": "Nothing to pay",
+  "nothingToReschedule": "Nothing to reschedule",
+  "nothingToVerify": "Nothing to verify",
+  "now": "Now: {endsAt}",
+  "@now": {
+    "placeholders": {
+      "endsAt": {
+        "type": "Object"
+      }
+    }
+  },
+  "onlyOpenTimesAtAreShown": "Only open times at {locationName} are shown. Times are Philippine time.",
+  "@onlyOpenTimesAtAreShown": {
+    "placeholders": {
+      "locationName": {
+        "type": "Object"
+      }
+    }
+  },
+  "openAuthenticatorApp": "Open authenticator app",
+  "openTheAppStoreOnYour": "Open the app store on your phone and update QSPS.",
+  "opensYourDeviceSettings": "Opens your device settings",
+  "payAtTheBoqCashier": "Pay at the BOQ cashier",
+  "payByOrTheBookingIs": "Pay by {deadline} or the booking is cancelled and the slot is released.",
+  "@payByOrTheBookingIs": {
+    "placeholders": {
+      "deadline": {
+        "type": "Object"
+      }
+    }
+  },
+  "payByOrTheBookingIs2": "Pay by {hold} or the booking is cancelled and the slot is released.",
+  "@payByOrTheBookingIs2": {
+    "placeholders": {
+      "hold": {
+        "type": "Object"
+      }
+    }
+  },
+  "payByToKeepThisSlot": "Pay {feeCentavos} by {hold} to keep this slot.",
+  "@payByToKeepThisSlot": {
+    "placeholders": {
+      "feeCentavos": {
+        "type": "Object"
+      },
+      "hold": {
+        "type": "Object"
+      }
+    }
+  },
+  "payByToKeepYourSlot": "Pay by {deadline} to keep your slot.",
+  "@payByToKeepYourSlot": {
+    "placeholders": {
+      "deadline": {
+        "type": "Object"
+      }
+    }
+  },
+  "payNow": "Pay now",
+  "payOnProviderPage": "You will pay on your payment provider's secure page. Your booking is marked paid only after the provider confirms your payment.",
+  "payOnProviderPageDemo": "You will pay on your payment provider's secure page. Your booking is marked paid only after the provider confirms your payment. Ways to pay marked Demo use a test checkout: no real money is moved.",
+  "payOnline": "Pay online",
+  "payment": "Payment",
+  "paymentReceived": "Payment received",
+  "pdfJpgOrPngUpTo": "PDF, JPG or PNG, up to 5 MB.",
+  "phoneEmailAndServiceHours": "Phone, email and service hours",
+  "pleaseAcceptThePrivacyNoticeTo": "Please accept the Privacy Notice to create an account.",
+  "pointTheCameraAtTheQr": "Point the camera at the QR code on the document or e-Receipt.",
+  "previewFeatures": "Preview features",
+  "primary": "Primary",
+  "primaryWithIcon": "Primary with icon",
+  "print": "Print",
+  "privacyNotice": "Privacy Notice",
+  "qspsIsLocked": "QSPS is locked",
+  "questionsForThisService": "Questions for this service",
+  "readThePrivacyNotice": "Read the Privacy Notice",
+  "reason": "Reason: {rejection}",
+  "@reason": {
+    "placeholders": {
+      "rejection": {
+        "type": "Object"
+      }
+    }
+  },
+  "referenceNumber": "Reference Number",
+  "remove": "Remove",
+  "removeYourPersonalDetails": "Remove your personal details",
+  "requestAnExpedite": "Request an expedite",
+  "reschedule": "Reschedule",
+  "reschedule2": "Reschedule {serviceName}",
+  "@reschedule2": {
+    "placeholders": {
+      "serviceName": {
+        "type": "Object"
+      }
+    }
+  },
+  "rescheduled": "Rescheduled {rescheduleCount} {times}",
+  "@rescheduled": {
+    "placeholders": {
+      "rescheduleCount": {
+        "type": "Object"
+      },
+      "times": {
+        "type": "Object"
+      }
+    }
+  },
+  "reschedulesUsed": "Reschedules used on this item: {count}",
+  "@reschedulesUsed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reschedulesUsedOfLimit": "Reschedules used on this item: {count} of {limit}",
+  "@reschedulesUsedOfLimit": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "resetOnboarding": "Reset onboarding",
+  "retryPayment": "Retry payment",
+  "reviewYourBooking": "Review your booking",
+  "saveAndContinue": "Save and continue",
+  "saveAsPdf": "Save as PDF",
+  "saveChanges": "Save changes",
+  "saveTheseCodesNowTheyWill": "Save these codes now. They will not be shown again.",
+  "scanAnotherCode": "Scan another code",
+  "scanAnotherDocument": "Scan another document",
+  "secondary": "Secondary",
+  "secureCheckout": "Secure checkout",
+  "security": "Security",
+  "selectThemeMode": "Select Theme Mode",
+  "sendRequest": "Send request",
+  "sendResetLink": "Send reset link",
+  "sent": "Sent {createdAt}",
+  "@sent": {
+    "placeholders": {
+      "createdAt": {
+        "type": "Object"
+      }
+    }
+  },
+  "serviceFeesEachWayToPay": "Service fees {subtotalCentavos}. Each way to pay shows its convenience fee and the total you pay.",
+  "@serviceFeesEachWayToPay": {
+    "placeholders": {
+      "subtotalCentavos": {
+        "type": "Object"
+      }
+    }
+  },
+  "setUpAuthenticatorApp": "Set up authenticator app",
+  "setupKey": "Setup key",
+  "share": "Share",
+  "showThisQrCodeAtThe": "Show this QR code at the Bureau of Quarantine.",
+  "showThisQrCodeAtThe2": "Show this QR code at the Bureau. Tap for details.",
+  "signIn": "Sign In",
+  "signInToContinue": "Sign in to continue",
+  "signOut": "Sign out",
+  "signUp": "Sign Up",
+  "skip": "Skip",
+  "smsNotifications": "SMS notifications",
+  "stepOf": "Step {number} of {total} · {title}",
+  "@stepOf": {
+    "placeholders": {
+      "number": {
+        "type": "Object"
+      },
+      "total": {
+        "type": "Object"
+      },
+      "title": {
+        "type": "Object"
+      }
+    }
+  },
+  "stepOf2": "Step {index} of {length}",
+  "@stepOf2": {
+    "placeholders": {
+      "index": {
+        "type": "Object"
+      },
+      "length": {
+        "type": "Object"
+      }
+    }
+  },
+  "system": "System",
+  "testBuildsOnly": "Test builds only",
+  "textButton": "Text button",
+  "theHolderSNameIsPartly": "The holder's name is partly hidden to protect their privacy.",
+  "theProviderHasNotConfirmedYour": "The provider has not confirmed your payment yet. If you completed the payment, it will be confirmed automatically; check your booking again later.",
+  "theQrCodeCouldNotBe": "The QR code could not be drawn. Show the Reference Number instead.",
+  "theSecurityCheckCouldNotLoad": "The security check could not load. Check your connection, then try again.",
+  "themeMode": "Theme Mode",
+  "thisAccountCannotBeDeletedFrom": "This account cannot be deleted from the app.",
+  "thisAnnouncementCouldNotBeLoaded": "This announcement could not be loaded.",
+  "thisBookingIsSoItsQr": "This booking is {status}, so its QR code is no longer used.",
+  "@thisBookingIsSoItsQr": {
+    "placeholders": {
+      "status": {
+        "type": "Object"
+      }
+    }
+  },
+  "thisIsADemoReceiptNo": "This is a demo receipt. No real money was paid.",
+  "thisPaymentWasRefunded": "This payment was refunded.",
+  "thisVersionOfQspsIsNo": "This version of QSPS is no longer supported. Update the app to continue.",
+  "timesArePhilippineTime": "Times are Philippine time.",
+  "total": "Total",
+  "total2": "Total {totalCentavos}",
+  "@total2": {
+    "placeholders": {
+      "totalCentavos": {
+        "type": "Object"
+      }
+    }
+  },
+  "transactionNumber": "Transaction number",
+  "transactionNumber2": "Transaction number {transaction}",
+  "@transactionNumber2": {
+    "placeholders": {
+      "transaction": {
+        "type": "Object"
+      }
+    }
+  },
+  "travelDocumentOptional": "Travel document (optional)",
+  "tryAgain": "Try again",
+  "turnOff": "Turn off",
+  "turnOnNotifications": "Turn on notifications",
+  "twoStepVerification": "Two-step verification",
+  "typeTheCode": "Type the code",
+  "typeTheCodeInstead": "Type the code instead",
+  "unlock": "Unlock",
+  "unlockWithFingerprintOrFace": "Unlock with fingerprint or face",
+  "updateNow": "Update now",
+  "updateRequired": "Update required",
+  "uploading": "Uploading",
+  "useARecoveryCode": "Use a recovery code",
+  "useAtLeastCharactersWhenYou": "Use at least {passwordMinLength} characters. When you change it, every other device signed in to your account is signed out. You stay signed in here.",
+  "@useAtLeastCharactersWhenYou": {
+    "placeholders": {
+      "passwordMinLength": {
+        "type": "Object"
+      }
+    }
+  },
+  "useAuthenticatorApp": "Use authenticator app",
+  "validUntil": "Valid until {validUntil}",
+  "@validUntil": {
+    "placeholders": {
+      "validUntil": {
+        "type": "Object"
+      }
+    }
+  },
+  "verification": "Verification",
+  "verify": "Verify",
+  "verifyADocument": "Verify a document",
+  "verifyAndTurnOn": "Verify and turn on",
+  "verifyMobileNumber": "Verify mobile number",
+  "verifyNumber": "Verify number",
+  "viewEReceipt": "View e-Receipt",
+  "weAreWaitingForThePayment": "We are waiting for the payment provider to confirm your payment. This page updates by itself; please do not pay again.",
+  "weCouldNotReachTheServer": "We could not reach the server just now. Trying again…",
+  "weCouldNotShowTheOn": "We could not show the {subject} on this phone. You can still download it and open it in another app.",
+  "@weCouldNotShowTheOn": {
+    "placeholders": {
+      "subject": {
+        "type": "Object"
+      }
+    }
+  },
+  "weCouldNotTellHowThis": "We could not tell how this payment went. Check again in a moment.",
+  "weNeedAFewDetailsBefore": "We need a few details before you can book BOQ services.",
+  "welcomeBack": "Welcome Back",
+  "whatWouldYouLikeToDo": "What would you like to do today?",
+  "yes": "Yes",
+  "youAlreadyHaveARequestWaiting": "You already have a request waiting for a decision. You can send another one once BOQ staff have decided.",
+  "youCanBookUpToServices": "You can book up to {kMaxBookingItems} services in one checkout.",
+  "@youCanBookUpToServices": {
+    "placeholders": {
+      "kMaxBookingItems": {
+        "type": "Object"
+      }
+    }
+  },
+  "youChoseToPayAtThe": "You chose to pay at the BOQ cashier. Arrive early: an unpaid booking is cancelled shortly before its slot starts.",
+  "yourBookingsPaymentsReceiptsAndIssued": "Your bookings, payments, receipts and issued documents are kept as government records, shown as \"Deleted user\". Finish or cancel any active booking first.",
+  "yourEmailAddressIsHowYou": "Your email address is how you sign in, so it cannot be changed here. Changing your mobile number means verifying it again before SMS can use it.",
+  "yourServices": "Your services"
+}

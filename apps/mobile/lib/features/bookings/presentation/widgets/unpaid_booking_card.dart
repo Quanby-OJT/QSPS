@@ -10,6 +10,8 @@ import 'package:mobile/features/payments/presentation/widgets/pay_launcher.dart'
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
 import 'package:mobile/shared/widgets/app_states.dart';
+import 'package:mobile/shared/layout/app_layout.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// The client's booking awaiting payment, on the Home tab, with a way to move
 /// each of its items to another time. Nothing is shown when there is none.
@@ -77,8 +79,8 @@ class _UnpaidDetails extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  'Booking awaiting payment',
+                child: AppText(
+                  AppString.bookingAwaitingPayment,
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -91,17 +93,19 @@ class _UnpaidDetails extends StatelessWidget {
               ),
             ],
           ),
-          Text(
-            'Reference Number',
+          AppText(
+            AppString.referenceNumber,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
-          SelectableText(
-            booking.referenceNumber,
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.5,
+          MinTapHeight(
+            child: SelectableText(
+              booking.referenceNumber,
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.5,
+              ),
             ),
           ),
           const Divider(height: AppSpacing.s24),
@@ -111,29 +115,27 @@ class _UnpaidDetails extends StatelessWidget {
               child: _ItemRow(booking: booking, item: item),
             ),
           Text(
-            'Total ${formatPesos(booking.totalCentavos)}',
+            context.l10n.total2(formatPesos(booking.totalCentavos)),
             style: theme.textTheme.bodyLarge?.copyWith(
               fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: AppSpacing.s8),
           if (booking.payOnsite)
-            Text(
-              'You chose to pay at the BOQ cashier. Arrive early: an unpaid '
-              'booking is cancelled shortly before its slot starts.',
+            AppText(
+              AppString.youChoseToPayAtThe,
               style: theme.textTheme.bodyMedium,
             )
           else if (deadline != null)
             Text(
-              'Pay by ${deadlineLabel(deadline)} or the booking is cancelled '
-              'and the slot is released.',
+              context.l10n.payByOrTheBookingIs(deadlineLabel(deadline)),
               style: theme.textTheme.bodyMedium,
             ),
           if (booking.totalCentavos > 0) ...[
             const SizedBox(height: AppSpacing.s12),
             AppButton(
               onPressed: () => openPayment(context, booking),
-              child: const Text('Pay online'),
+              child: const AppText(AppString.payOnline),
             ),
           ],
           if (booking.isPendingPayment) ...[
@@ -180,7 +182,7 @@ class _ItemRow extends StatelessWidget {
                 ),
               ),
               Text(
-                'Rescheduled ${item.rescheduleCount} $times',
+                context.l10n.rescheduled(item.rescheduleCount, times),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -193,7 +195,7 @@ class _ItemRow extends StatelessWidget {
             padding: const EdgeInsets.only(left: AppSpacing.s8),
             child: OutlinedButton(
               onPressed: () => openReschedule(context, booking, item),
-              child: const Text('Reschedule'),
+              child: const AppText(AppString.reschedule),
             ),
           ),
       ],

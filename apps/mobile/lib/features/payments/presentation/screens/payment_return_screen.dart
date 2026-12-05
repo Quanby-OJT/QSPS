@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile/core/navigation/app_router.dart';
-import 'package:mobile/core/theme/app_colors.dart';
 import 'package:mobile/core/theme/app_styles.dart';
 import 'package:mobile/features/bookings/data/booking_format.dart';
 import 'package:mobile/features/bookings/presentation/widgets/wizard_common.dart';
@@ -12,9 +11,12 @@ import 'package:mobile/features/payments/presentation/providers/payment_progress
 import 'package:mobile/features/payments/presentation/screens/receipt_screen.dart';
 import 'package:mobile/features/payments/presentation/widgets/payment_brand.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
+import 'package:mobile/shared/widgets/app_motion.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
 import 'package:mobile/shared/widgets/app_states.dart';
 import 'package:mobile/shared/widgets/status_chip.dart';
+import 'package:mobile/shared/layout/app_layout.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// Where the client lands after checkout, whether the browser closed, they
 /// came back from a wallet app, or they opened a return link.
@@ -83,10 +85,10 @@ class _PaymentReturnScreenState extends ConsumerState<PaymentReturnScreen>
         id != null && ref.watch(checkoutLeftEarlyProvider).contains(id);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Payment')),
+      appBar: AppBar(title: const AppText(AppString.payment)),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.s24),
+          padding: contentPadding(context, vertical: AppSpacing.s24),
           child: widget.paymentId == null
               ? _MissingPayment(onHome: _home)
               : _Body(
@@ -133,7 +135,10 @@ class _MissingPayment extends StatelessWidget {
           message: 'Open your booking from the Home screen to see its payment.',
         ),
         const SizedBox(height: AppSpacing.s16),
-        AppButton(onPressed: onHome, child: const Text('Back to home')),
+        AppButton(
+          onPressed: onHome,
+          child: const AppText(AppString.backToHome),
+        ),
       ],
     );
   }
@@ -177,7 +182,7 @@ class _Body extends StatelessWidget {
             AppButton(
               onPressed: onHome,
               isSecondary: true,
-              child: const Text('Back to home'),
+              child: const AppText(AppString.backToHome),
             ),
           ],
         );
@@ -218,7 +223,7 @@ class _Body extends StatelessWidget {
         AppButton(
           onPressed: onHome,
           isSecondary: true,
-          child: const Text('Back to home'),
+          child: const AppText(AppString.backToHome),
         ),
       ],
     );
@@ -244,33 +249,37 @@ class _Summary extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(child: Text('Reference Number', style: muted)),
+              Expanded(child: AppText(AppString.referenceNumber, style: muted)),
               if (payment.isSimulated) const DemoMarker(),
             ],
           ),
-          SelectableText(
-            payment.referenceNumber,
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.5,
+          MinTapHeight(
+            child: SelectableText(
+              payment.referenceNumber,
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.5,
+              ),
             ),
           ),
           const SizedBox(height: AppSpacing.s8),
           Text(
-            'Amount ${formatPesos(payment.amountCentavos)}',
+            context.l10n.amount(formatPesos(payment.amountCentavos)),
             style: theme.textTheme.bodyLarge?.copyWith(
               fontWeight: FontWeight.w600,
             ),
           ),
           if (transaction != null) ...[
             const SizedBox(height: AppSpacing.s8),
-            Text('Transaction number', style: muted),
-            SelectableText(
-              transaction,
-              key: const ValueKey('transaction-number'),
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.5,
+            AppText(AppString.transactionNumber, style: muted),
+            MinTapHeight(
+              child: SelectableText(
+                transaction,
+                key: const ValueKey('transaction-number'),
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.5,
+                ),
               ),
             ),
           ],
@@ -340,16 +349,14 @@ class _Outcome extends StatelessWidget {
                 tone: StatusTone.waiting,
               ),
               const SizedBox(height: AppSpacing.s8),
-              Text(
-                'The provider has not confirmed your payment yet. If you '
-                'completed the payment, it will be confirmed automatically; '
-                'check your booking again later.',
+              AppText(
+                AppString.theProviderHasNotConfirmedYour,
                 style: theme.textTheme.bodyMedium,
               ),
               const SizedBox(height: AppSpacing.s12),
               AppButton(
                 onPressed: onCheckAgain,
-                child: const Text('Check again'),
+                child: const AppText(AppString.checkAgain),
               ),
             ],
           );
@@ -362,15 +369,14 @@ class _Outcome extends StatelessWidget {
               tone: StatusTone.info,
             ),
             const SizedBox(height: AppSpacing.s8),
-            Text(
-              'We are waiting for the payment provider to confirm your '
-              'payment. This page updates by itself; please do not pay again.',
+            AppText(
+              AppString.weAreWaitingForThePayment,
               style: theme.textTheme.bodyMedium,
             ),
             if (state.problem != null) ...[
               const SizedBox(height: AppSpacing.s8),
-              Text(
-                'We could not reach the server just now. Trying again…',
+              AppText(
+                AppString.weCouldNotReachTheServer,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.error,
                 ),
@@ -391,14 +397,11 @@ class _Outcome extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(
-                  Icons.check_circle,
-                  color: AppColors.of(context).tone(StatusTone.good).solid,
-                ),
+                const SuccessCheck(size: AppSizes.iconMedium),
                 const SizedBox(width: AppSpacing.s8),
                 Expanded(
-                  child: Text(
-                    'Payment received',
+                  child: AppText(
+                    AppString.paymentReceived,
                     style: theme.textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -416,22 +419,24 @@ class _Outcome extends StatelessWidget {
             ),
             if (payment.receiptNumber != null) ...[
               const SizedBox(height: AppSpacing.s12),
-              Text(
-                'e-Receipt',
+              AppText(
+                AppString.eReceipt,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
-              SelectableText(
-                payment.receiptNumber!,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
+              MinTapHeight(
+                child: SelectableText(
+                  payment.receiptNumber!,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
               const SizedBox(height: AppSpacing.s12),
               AppButton(
                 onPressed: onViewReceipt,
-                child: const Text('View e-Receipt'),
+                child: const AppText(AppString.viewEReceipt),
               ),
             ],
           ],
@@ -450,8 +455,8 @@ class _Outcome extends StatelessWidget {
         );
 
       case PaymentOutcome.refunded:
-        return Text(
-          'This payment was refunded.',
+        return AppText(
+          AppString.thisPaymentWasRefunded,
           style: theme.textTheme.bodyMedium,
         );
 
@@ -459,15 +464,14 @@ class _Outcome extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'We could not tell how this payment went. Check again in a '
-              'moment.',
+            AppText(
+              AppString.weCouldNotTellHowThis,
               style: theme.textTheme.bodyMedium,
             ),
             const SizedBox(height: AppSpacing.s12),
             AppButton(
               onPressed: onCheckAgain,
-              child: const Text('Check again'),
+              child: const AppText(AppString.checkAgain),
             ),
           ],
         );
@@ -514,7 +518,7 @@ class _NotPaidYet extends StatelessWidget {
             AppButton(
               onPressed: onPayAgain,
               icon: Icons.refresh,
-              child: const Text('Retry payment'),
+              child: const AppText(AppString.retryPayment),
             ),
           ],
           if (check != null) ...[
@@ -522,7 +526,7 @@ class _NotPaidYet extends StatelessWidget {
             AppButton(
               onPressed: checking ? null : check,
               isSecondary: true,
-              child: const Text('I already paid, check again'),
+              child: const AppText(AppString.iAlreadyPaidCheckAgain),
             ),
           ],
         ],

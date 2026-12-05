@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import 'package:mobile/core/navigation/app_page.dart';
 import 'package:mobile/features/expedite/presentation/screens/expedite_request_form_screen.dart';
 import 'package:mobile/features/expedite/presentation/screens/expedite_requests_screen.dart';
 
@@ -17,10 +18,14 @@ class ExpediteRoutes {
 final List<RouteBase> expediteRoutes = [
   GoRoute(
     path: ExpediteRoutes.requests,
-    builder: (context, state) => const ExpediteRequestsScreen(),
+    pageBuilder: appPageBuilder(
+      (context, state) => const ExpediteRequestsScreen(),
+    ),
   ),
   GoRoute(
     path: ExpediteRoutes.newRequest,
-    builder: (context, state) => const ExpediteRequestFormScreen(),
+    pageBuilder: appPageBuilder(
+      (context, state) => const ExpediteRequestFormScreen(),
+    ),
   ),
 ];

@@ -19,6 +19,8 @@ import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
 import 'package:mobile/shared/widgets/app_states.dart';
 import 'package:mobile/shared/widgets/app_toast.dart';
+import 'package:mobile/shared/layout/app_layout.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// Picks a file for the travel document. Tests replace this, because the
 /// real picker needs the phone.
@@ -81,7 +83,7 @@ class ExpediteRequestFormScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final enabled = ref.watch(expediteEnabledProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Request an expedite')),
+      appBar: AppBar(title: const AppText(AppString.requestAnExpedite)),
       body: SafeArea(
         child: switch (enabled) {
           AsyncData(:final value) when value.failed => ErrorState(
@@ -89,7 +91,7 @@ class ExpediteRequestFormScreen extends ConsumerWidget {
             onRetry: () => ref.invalidate(expediteEnabledProvider),
           ),
           AsyncData(:final value) when value.data != true => ListView(
-            padding: const EdgeInsets.all(AppSpacing.screen),
+            padding: contentPadding(context, vertical: AppSpacing.screen),
             children: const [ExpediteClosedNotice()],
           ),
           AsyncData() => const _ExpediteForm(),
@@ -295,11 +297,10 @@ class _ExpediteFormState extends ConsumerState<_ExpediteForm> {
     final reasonError = _showErrors ? checkExpediteReason(_reason.text) : null;
 
     return ListView(
-      padding: const EdgeInsets.all(AppSpacing.screen),
+      padding: contentPadding(context, vertical: AppSpacing.screen),
       children: [
-        Text(
-          'Ask for a date that has no open slot. BOQ staff decide; if they '
-          'approve, you get a booking to pay. Fields marked * are required.',
+        AppText(
+          AppString.askForADateThatHas,
           style: theme.textTheme.bodyMedium?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -408,7 +409,7 @@ class _ExpediteFormState extends ConsumerState<_ExpediteForm> {
               : () => _submit(loadedTerms),
           isLoading: _sending,
           icon: Icons.send_outlined,
-          child: const Text('Send request'),
+          child: const AppText(AppString.sendRequest),
         ),
       ],
     );
@@ -502,7 +503,9 @@ class _Choice<T> extends StatelessWidget {
           errorText: error == null ? null : '',
           errorStyle: AppTypography.hiddenErrorStyle,
         ),
-        hint: Text('Choose ${label.replaceAll(' *', '').toLowerCase()}'),
+        hint: Text(
+          context.l10n.chooseField(label.replaceAll(' *', '').toLowerCase()),
+        ),
         items: [
           for (final item in items)
             DropdownMenuItem<int>(
@@ -549,16 +552,15 @@ class _TravelDocumentField extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'Travel document (optional)',
+          AppText(
+            AppString.travelDocumentOptional,
             style: theme.textTheme.bodyMedium?.copyWith(
               fontWeight: FontWeight.w600,
             ),
           ),
           const SizedBox(height: AppSpacing.s4),
-          Text(
-            'A ticket or itinerary helps staff decide. PDF, JPG or PNG, up '
-            'to 5 MB. Only BOQ staff can open it.',
+          AppText(
+            AppString.aTicketOrItineraryHelpsStaff,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -572,7 +574,7 @@ class _TravelDocumentField extends StatelessWidget {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 ),
                 SizedBox(width: AppSpacing.s8),
-                Text('Uploading'),
+                AppText(AppString.uploading),
               ],
             )
           else if (attached != null)
@@ -581,7 +583,10 @@ class _TravelDocumentField extends StatelessWidget {
                 const Icon(Icons.attach_file, size: AppSizes.iconSmall),
                 const SizedBox(width: AppSpacing.s4),
                 Expanded(child: Text(attached.fileName)),
-                TextButton(onPressed: onRemove, child: const Text('Remove')),
+                TextButton(
+                  onPressed: onRemove,
+                  child: const AppText(AppString.remove),
+                ),
               ],
             )
           else
@@ -591,7 +596,7 @@ class _TravelDocumentField extends StatelessWidget {
                 minimumSize: const Size.fromHeight(AppSizes.minTapTarget),
               ),
               icon: const Icon(Icons.upload_file_outlined),
-              label: const Text('Attach a travel document'),
+              label: const AppText(AppString.attachATravelDocument),
             ),
           _FieldError(problem),
         ],
@@ -634,8 +639,8 @@ class _Terms extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (form != null) ...[
-          Text(
-            'Questions for this service',
+          AppText(
+            AppString.questionsForThisService,
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w700,
             ),
@@ -677,7 +682,9 @@ class _Terms extends StatelessWidget {
                       controlAffinity: ListTileControlAffinity.leading,
                       value: accepted.contains(policy.id),
                       onChanged: (value) => onAccept(policy.id, value ?? false),
-                      title: Text('I have read and accept "${policy.title}".'),
+                      title: Text(
+                        context.l10n.iHaveReadAndAccept(policy.title),
+                      ),
                     ),
                     _FieldError(
                       showErrors && !accepted.contains(policy.id)

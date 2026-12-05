@@ -19,6 +19,7 @@ import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:mobile/shared/widgets/section_header.dart';
 import 'package:mobile/shared/widgets/settings_group.dart';
 import 'package:mobile/shared/widgets/status_chip.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// Sign-in security: two-step verification on or off, new recovery codes,
 /// where one-time sign-in codes go (email or SMS), and the password.
@@ -104,7 +105,7 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('Save these codes now. They will not be shown again.'),
+              const AppText(AppString.saveTheseCodesNowTheyWill),
               const SizedBox(height: AppSpacing.s16),
               RecoveryCodesView(codes: codes),
             ],
@@ -170,7 +171,7 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
     final state = ref.watch(smsSettingsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Security')),
+      appBar: AppBar(title: const AppText(AppString.security)),
       body: SafeArea(
         child: switch (state) {
           AsyncData(:final value) => _content(context, value),
@@ -212,8 +213,8 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
                   Row(
                     children: [
                       Expanded(
-                        child: Text(
-                          'Authenticator app',
+                        child: AppText(
+                          AppString.authenticatorApp,
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
@@ -244,20 +245,20 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
                     AppButton(
                       onPressed: _busy ? null : _setUp,
                       icon: Icons.phonelink_lock_outlined,
-                      child: const Text('Set up authenticator app'),
+                      child: const AppText(AppString.setUpAuthenticatorApp),
                     )
                   else ...[
                     AppButton(
                       onPressed: _busy ? null : _newRecoveryCodes,
                       isSecondary: true,
                       icon: Icons.key_outlined,
-                      child: const Text('Get new recovery codes'),
+                      child: const AppText(AppString.getNewRecoveryCodes),
                     ),
                     const SizedBox(height: AppSpacing.s12),
                     AppButton(
                       onPressed: _busy ? null : _turnOff,
                       isDestructive: true,
-                      child: const Text('Turn off'),
+                      child: const AppText(AppString.turnOff),
                     ),
                   ],
                 ],
@@ -282,7 +283,7 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
                         await ref.read(smsSettingsProvider.notifier).refresh();
                       }
                     },
-                    child: const Text('Verify mobile number'),
+                    child: const AppText(AppString.verifyMobileNumber),
                   ),
                 ),
               ),
@@ -295,7 +296,7 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
                     Icons.password_outlined,
                     color: theme.colorScheme.primary,
                   ),
-                  title: const Text('Change password'),
+                  title: const AppText(AppString.changePassword),
                   trailing: Icon(
                     Icons.chevron_right,
                     color: theme.colorScheme.onSurfaceVariant,
