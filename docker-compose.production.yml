@@ -152,8 +152,22 @@ services:
       - DOCUMENT_PAYLOAD_KEY
       - PE_RESULTS_ENCRYPTION_KEY
       - TURNOVER_EXPORT_KEY
+      # Turnover release folder (RON-245): source bundle, docs and env
+      # templates built by scripts/turnover/build-source-bundle.sh and
+      # mounted read-only at /app/turnover-source (below). Set
+      # TURNOVER_SOURCE_DIR=/app/turnover-source in the host env to include
+      # it; unset, a turnover marks source and docs as missing.
+      # TURNOVER_WORK_DIR: where the archive is built (default: the
+      # container's temp folder); needs room for DB + uploads + source.
+      # Bare names, same rule as above: never NAME= with nothing after it.
+      - TURNOVER_SOURCE_DIR
+      - TURNOVER_WORK_DIR
     volumes:
       - ${BACKEND_STORAGE_DIR:-backend-storage}:/app/storage
+      # Host folder holding the turnover release folder (e.g.
+      # /srv/qsps/turnover-source). Default: an empty named volume, so the
+      # backend starts on a host that has none.
+      - ${TURNOVER_SOURCE_HOST_DIR:-turnover-source}:/app/turnover-source:ro
     healthcheck:
       test:
         [
@@ -261,3 +275,6 @@ volumes:
   # points at a host directory).
   backend-storage:
   backup-state:
+  # Turnover release folder when TURNOVER_SOURCE_HOST_DIR is unset: empty and
+  # mounted read-only, so a turnover reports the source as missing.
+  turnover-source:

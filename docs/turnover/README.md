@@ -99,8 +99,27 @@ because `git bundle` needs a ref, so tag the commit first.
 
 Put the folder on the backend host and mount it read-only into the backend
 container, then set `TURNOVER_SOURCE_DIR` to its path inside the container and
-restart. Rebuild it at each release so it matches what is deployed. When
-`TURNOVER_SOURCE_DIR` is unset, points nowhere or has no bundle, the export
+restart. Rebuild it at each release so it matches what is deployed.
+
+With `docker-compose.production.yml`:
+
+| Setting (host env / SSM payload) | Value |
+| -- | -- |
+| `TURNOVER_SOURCE_HOST_DIR` | the host folder, e.g. `/srv/qsps/turnover-source`; mounted read-only at `/app/turnover-source` |
+| `TURNOVER_SOURCE_DIR` | `/app/turnover-source` (the path inside the container) |
+| `TURNOVER_WORK_DIR` | optional; a folder with room for the archive (default: the container's temp folder) |
+
+With `TURNOVER_SOURCE_HOST_DIR` unset, compose mounts an empty named volume
+(`turnover-source`), so the backend still starts on a host without the
+folder. `TURNOVER_SOURCE_DIR` and `TURNOVER_WORK_DIR` are passed by name only:
+set them or leave them out, never as an empty `NAME=` (the backend rejects
+empty values). The production workflow forwards all three from GitHub
+repository variables of the same name, only when they are set. On the Auto
+Scaling group the folder must exist on every instance (put it in place in
+the boot step, e.g. copied from S3); otherwise an export that runs on an
+instance without it marks the source missing.
+
+When `TURNOVER_SOURCE_DIR` is unset, points nowhere or has no bundle, the export
 still completes but marks `source` and `docs` as **missing** with the reason;
 it never skips them silently.
 
