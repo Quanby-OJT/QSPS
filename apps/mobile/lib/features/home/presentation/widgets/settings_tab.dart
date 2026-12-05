@@ -1,9 +1,8 @@
-import 'package:awesome_snackbar_content/awesome_snackbar_content.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile/core/navigation/app_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:toastification/toastification.dart';
 import 'package:mobile/core/widgets/tour_item.dart';
 import 'package:mobile/features/auth/presentation/providers/auth_provider.dart';
 import 'package:mobile/features/home/presentation/providers/tour_provider.dart';
@@ -15,6 +14,8 @@ import 'package:mobile/features/onboarding/presentation/providers/onboarding_pro
 import 'package:mobile/core/theme/theme_provider.dart';
 import 'package:mobile/services/storage/tour_storage_service.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
+import 'package:mobile/shared/widgets/app_dialog.dart';
+import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:mobile/shared/widgets/section_header.dart';
 import 'package:mobile/shared/widgets/settings_group.dart';
 
@@ -157,6 +158,17 @@ class SettingsTab extends ConsumerWidget {
                 ),
                 onTap: () => context.push(AppRoutes.help),
               ),
+              if (kDebugMode)
+                ListTile(
+                  leading: const Icon(Icons.palette_outlined),
+                  title: const Text('Design system'),
+                  subtitle: const Text('Debug builds only'),
+                  trailing: Icon(
+                    Icons.chevron_right,
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.3),
+                  ),
+                  onTap: () => context.push(AppRoutes.designSystem),
+                ),
             ],
           ),
 
@@ -199,20 +211,11 @@ class SettingsTab extends ConsumerWidget {
                       .read(onboardingStateProvider.notifier)
                       .resetOnboarding();
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context)
-                      ..hideCurrentSnackBar()
-                      ..showSnackBar(
-                        SnackBar(
-                          elevation: 0,
-                          behavior: SnackBarBehavior.floating,
-                          backgroundColor: Colors.transparent,
-                          content: AwesomeSnackbarContent(
-                            title: 'Onboarding Reset',
-                            message: 'Restart the app to see onboarding again.',
-                            contentType: ContentType.success,
-                          ),
-                        ),
-                      );
+                    AppToast.success(
+                      context,
+                      'Restart the app to see onboarding again.',
+                      title: 'Onboarding reset',
+                    );
                   }
                 },
               ),
@@ -239,31 +242,18 @@ class SettingsTab extends ConsumerWidget {
                   style: TextStyle(color: theme.colorScheme.error),
                 ),
                 onTap: () async {
-                  final confirmed = await showDialog<bool>(
-                    context: context,
-                    builder: (ctx) => AlertDialog(
-                      title: const Text('Sign Out'),
-                      content: const Text('Are you sure you want to sign out?'),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.of(ctx).pop(false),
-                          child: const Text('Cancel'),
-                        ),
-                        FilledButton(
-                          onPressed: () => Navigator.of(ctx).pop(true),
-                          child: const Text('Sign Out'),
-                        ),
-                      ],
-                    ),
+                  final confirmed = await AppDialog.confirm(
+                    context,
+                    title: 'Sign out?',
+                    message: 'Are you sure you want to sign out?',
+                    confirmLabel: 'Sign out',
+                    destructive: true,
+                    icon: Icons.logout,
                   );
-                  if (confirmed == true) {
+                  if (confirmed) {
                     await ref.read(authStateProvider.notifier).signOut();
-                    toastification.show(
-                      title: const Text('Signed out successfully'),
-                      type: ToastificationType.success,
-                      autoCloseDuration: const Duration(seconds: 2),
-                      style: ToastificationStyle.flat,
-                    );
+                    // The router has left this screen: show it app-wide.
+                    AppToast.success(null, 'You have signed out.');
                   }
                 },
               ),

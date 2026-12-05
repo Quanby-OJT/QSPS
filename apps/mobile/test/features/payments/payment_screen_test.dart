@@ -65,11 +65,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Service fees'), findsOneWidget);
-    expect(find.text('₱500.00'), findsOneWidget);
+    expect(find.text('₱500.00'), findsWidgets);
     expect(find.text('Convenience fee (GCash)'), findsOneWidget);
     expect(find.text('₱15.00'), findsOneWidget);
     expect(find.text('Total to pay'), findsOneWidget);
-    expect(find.text('₱515.00'), findsOneWidget);
+    // On the GCash tile and in the breakdown.
+    expect(find.text('₱515.00'), findsNWidgets(2));
     expect(find.text('Pay ₱515.00'), findsOneWidget);
   });
 

@@ -1,4 +1,5 @@
-import 'package:awesome_snackbar_content/awesome_snackbar_content.dart';
+import 'package:dio/dio.dart';
+import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +9,30 @@ import 'package:mobile/features/auth/presentation/providers/auth_provider.dart';
 import 'package:mobile/features/auth/presentation/utils/auth_error_message.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_text_field.dart';
+import 'package:mobile/features/auth/presentation/widgets/auth_layout.dart';
+
+/// Text for a one-time code that could not be sent. The server sends it by
+/// email, or by SMS when the account chose text messages; an SMS refusal
+/// (number no longer verified, too many requests, SMS down) points to the
+/// other ways in.
+String _sendCodeErrorMessage(Object? error) {
+  if (error is DioException && error.type == DioExceptionType.badResponse) {
+    final status = error.response?.statusCode;
+    if (status == 400) {
+      return 'A code cannot be texted because your mobile number is not '
+          'verified. Use your authenticator app or a recovery code.';
+    }
+    if (status == 429) {
+      return 'Too many code requests. Please try again in 15 minutes, or use '
+          'your authenticator app.';
+    }
+    if (status != null && status >= 500) {
+      return 'We could not send a code right now. Use your authenticator app '
+          'or a recovery code.';
+    }
+  }
+  return authErrorMessage(error);
+}
 
 /// The second step of sign-in for an account with MFA turned on (MOB-1).
 ///
@@ -42,7 +67,7 @@ class _TwoFactorScreenState extends ConsumerState<TwoFactorScreen> {
       case TwoFactorMethod.authenticator:
         return 'Authentication code';
       case TwoFactorMethod.emailCode:
-        return 'Email code';
+        return 'One-time code';
       case TwoFactorMethod.recoveryCode:
         return 'Recovery code';
     }
@@ -53,7 +78,8 @@ class _TwoFactorScreenState extends ConsumerState<TwoFactorScreen> {
       case TwoFactorMethod.authenticator:
         return 'Enter the 6-digit code from your authenticator app.';
       case TwoFactorMethod.emailCode:
-        return 'Enter the 6-digit code we sent to your email.';
+        return 'Enter the 6-digit code we sent to your email, or by text '
+            'message if you chose SMS for sign-in codes.';
       case TwoFactorMethod.recoveryCode:
         return 'Enter one of your saved recovery codes. Each one works only '
             'once.';
@@ -80,23 +106,8 @@ class _TwoFactorScreenState extends ConsumerState<TwoFactorScreen> {
   void _showSnack({
     required String title,
     required String message,
-    required ContentType type,
-  }) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          elevation: 0,
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: Colors.transparent,
-          content: AwesomeSnackbarContent(
-            title: title,
-            message: message,
-            contentType: type,
-          ),
-        ),
-      );
-  }
+    required AppToastType type,
+  }) => AppToast.show(context, title: title, message: message, type: type);
 
   Future<void> _requestEmailCode() async {
     if (_sendingEmail) return;
@@ -108,15 +119,17 @@ class _TwoFactorScreenState extends ConsumerState<TwoFactorScreen> {
       _switchTo(TwoFactorMethod.emailCode);
       _showSnack(
         title: 'Code sent',
-        message: 'Check your email for the sign-in code.',
-        type: ContentType.success,
+        message:
+            'Check your email, or your phone if you chose SMS for sign-in '
+            'codes.',
+        type: AppToastType.success,
       );
     } catch (error) {
       if (!mounted) return;
       _showSnack(
         title: 'Could not send',
-        message: authErrorMessage(error),
-        type: ContentType.failure,
+        message: _sendCodeErrorMessage(error),
+        type: AppToastType.error,
       );
     } finally {
       if (mounted) setState(() => _sendingEmail = false);
@@ -143,7 +156,7 @@ class _TwoFactorScreenState extends ConsumerState<TwoFactorScreen> {
       _showSnack(
         title: 'Verification failed',
         message: authErrorMessage(authState.error),
-        type: ContentType.failure,
+        type: AppToastType.error,
       );
     }
   }
@@ -158,36 +171,24 @@ class _TwoFactorScreenState extends ConsumerState<TwoFactorScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
+            padding: AuthStyles.padding(context),
             child: Form(
               key: _formKey,
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(
-                    Icons.shield_outlined,
-                    size: 64,
-                    color: theme.colorScheme.primary,
-                  ),
+                  AuthHeroIcon(icon: Icons.shield_outlined),
                   const SizedBox(height: 32),
                   Text(
                     'Two-step verification',
-                    style: theme.textTheme.headlineLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.9),
-                      letterSpacing: -0.5,
-                      height: 1.1,
-                    ),
+                    style: AuthStyles.title(theme),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 8),
                   Text(
                     _hint,
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                      height: 1.47,
-                    ),
+                    style: AuthStyles.subtitle(theme),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 48),
@@ -227,8 +228,8 @@ class _TwoFactorScreenState extends ConsumerState<TwoFactorScreen> {
                     onPressed: _sendingEmail ? () {} : _requestEmailCode,
                     child: Text(
                       _method == TwoFactorMethod.emailCode
-                          ? 'Send a new email code'
-                          : 'Email me a code',
+                          ? 'Send a new code'
+                          : 'Send me a one-time code',
                     ),
                   ),
                   AppTextButton(

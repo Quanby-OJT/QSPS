@@ -4,7 +4,10 @@ import 'package:go_router/go_router.dart';
 import 'package:mobile/core/navigation/app_router.dart';
 import 'package:mobile/core/theme/app_styles.dart';
 import 'package:mobile/features/bookings/data/booking_format.dart';
+import 'package:mobile/features/bookings/data/booking_models.dart';
 import 'package:mobile/features/bookings/data/manila_time.dart';
+import 'package:mobile/features/bookings/presentation/widgets/cancel_booking_button.dart';
+import 'package:mobile/features/bookings/presentation/widgets/reschedule_launcher.dart';
 import 'package:mobile/features/bookings/presentation/widgets/wizard_common.dart';
 import 'package:mobile/features/history/data/history_labels.dart';
 import 'package:mobile/features/history/data/history_models.dart';
@@ -17,6 +20,7 @@ import 'package:mobile/features/payments/presentation/providers/pay_controller.d
 import 'package:mobile/features/payments/presentation/screens/receipt_screen.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
+import 'package:mobile/shared/widgets/app_states.dart';
 
 /// One booking: its QR code, Services, payment, e-Receipt and documents.
 class TransactionDetailScreen extends ConsumerStatefulWidget {
@@ -70,7 +74,14 @@ class _TransactionDetailScreenState
       appBar: AppBar(title: const Text('Booking')),
       body: SafeArea(
         child: detail.when(
-          loading: () => const LoadingView(label: 'Loading your booking'),
+          // Laid out like the loaded page: QR card, then detail cards.
+          loading: () => AppSkeletonList(
+            semanticLabel: 'Loading your booking',
+            itemCount: 2,
+            header: const _QrCardSkeleton(),
+            itemBuilder: (_, _) =>
+                const SkeletonCard(lines: 4, showChip: false),
+          ),
           error: (_, _) => failed('Something went wrong. Please try again.'),
           data: (lookup) {
             final result = lookup.data;
@@ -140,6 +151,15 @@ class _TransactionDetailScreenState
             child: const Text('Pay now'),
           ),
         ],
+        // Only an unpaid booking can be cancelled from the app; a paid one
+        // can be rescheduled below instead. Never from a saved copy.
+        if (!r.fromCache) ...[
+          const SizedBox(height: AppSpacing.s4),
+          CancelBookingButton(
+            bookingId: booking.id,
+            referenceNumber: booking.referenceNumber,
+          ),
+        ],
       ],
       const SectionTitle('Services'),
       AppCard(
@@ -158,9 +178,67 @@ class _TransactionDetailScreenState
           totalCentavos: booking.totalCentavos,
         ),
       ),
+      if (!r.fromCache && _reschedulable(booking).isNotEmpty)
+        ..._reschedule(booking),
       if (detail.payment != null) ..._payment(detail.payment!, booking),
       if (detail.receipt != null) ..._receipt(context, detail.receipt!),
       if (detail.documents.isNotEmpty) ..._documents(detail.documents),
+    ];
+  }
+
+  /// The items the client may still move: only on an unpaid or paid booking,
+  /// and only while the item is still booked. The server has the last word
+  /// (notice period, limit, open slots).
+  List<BookingItem> _reschedulable(BookingSummary booking) {
+    if (booking.status != 'pending_payment' && booking.status != 'paid') {
+      return const [];
+    }
+    return [
+      for (final item in booking.items)
+        if (item.isBooked) item,
+    ];
+  }
+
+  /// Opens the reschedule screen for one item, then reloads this booking.
+  Future<void> _openReschedule(BookingSummary summary, BookingItem item) async {
+    final booking = Booking(
+      id: summary.id,
+      referenceNumber: summary.referenceNumber,
+      status: summary.status,
+      totalCentavos: summary.totalCentavos,
+      holdExpiresAt: summary.holdExpiresAt,
+      payOnsite: summary.payOnsite,
+      items: summary.items,
+    );
+    final moved = await openReschedule(context, booking, item);
+    if (!mounted || moved == null) return;
+    ref.invalidate(bookingDetailProvider(widget.bookingId));
+    ref.invalidate(myBookingsProvider);
+  }
+
+  List<Widget> _reschedule(BookingSummary booking) {
+    return [
+      const SectionTitle('Change a time'),
+      AppCard(
+        padding: const EdgeInsets.all(AppSpacing.s16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final item in _reschedulable(booking))
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.s8),
+                child: OutlinedButton.icon(
+                  onPressed: () => _openReschedule(booking, item),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(AppSizes.minTapTarget),
+                  ),
+                  icon: const Icon(Icons.edit_calendar_outlined),
+                  label: Text('Reschedule ${item.serviceName}'),
+                ),
+              ),
+          ],
+        ),
+      ),
     ];
   }
 
@@ -296,6 +374,26 @@ class _DocumentRow extends StatelessWidget {
             label: documentStatusLabel(document.status),
             tone: documentTone(document.status),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The QR card while the booking loads: a square code and two lines.
+class _QrCardSkeleton extends StatelessWidget {
+  const _QrCardSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return const SkeletonCardFrame(
+      child: Column(
+        children: [
+          AppSkeleton(width: 200, height: 200),
+          SizedBox(height: AppSpacing.s16),
+          AppSkeleton(width: 180, height: 18),
+          SizedBox(height: AppSpacing.s8),
+          AppSkeleton(width: 120),
         ],
       ),
     );

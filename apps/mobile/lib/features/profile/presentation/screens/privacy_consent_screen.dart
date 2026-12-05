@@ -1,11 +1,10 @@
-import 'package:awesome_snackbar_content/awesome_snackbar_content.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile/core/constants/privacy_notice_constants.dart';
 import 'package:mobile/features/auth/presentation/providers/auth_provider.dart';
 import 'package:mobile/features/auth/presentation/utils/auth_error_message.dart';
 import 'package:mobile/features/profile/presentation/providers/client_profile_provider.dart';
-import 'package:mobile/shared/utils/show_app_snack.dart';
+import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
 
 /// Asks a signed-in client to accept the current Privacy Notice (MOB-1, PRC-2b).
@@ -32,11 +31,11 @@ class _PrivacyConsentScreenState extends ConsumerState<PrivacyConsentScreen> {
       await ref.read(clientProfileProvider.notifier).acceptPrivacyNotice();
     } catch (error) {
       if (!mounted) return;
-      showAppSnack(
+      AppToast.show(
         context,
         title: 'Could not save',
         message: authErrorMessage(error),
-        type: ContentType.failure,
+        type: AppToastType.error,
       );
     } finally {
       if (mounted) setState(() => _saving = false);

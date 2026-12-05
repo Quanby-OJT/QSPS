@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:mobile/core/constants/posthog_constants.dart';
 import 'package:mobile/core/constants/sentry_constants.dart';
+import 'package:mobile/core/debug/design_system_screen.dart';
 import 'package:mobile/core/widgets/startup_screen.dart';
 import 'package:mobile/features/announcements/presentation/providers/announcement_flow_provider.dart';
 import 'package:mobile/features/announcements/presentation/screens/announcement_screen.dart';
@@ -20,6 +22,7 @@ import 'package:mobile/features/auth/presentation/screens/unlock_screen.dart';
 import 'package:mobile/features/bookings/presentation/providers/reschedule_controller.dart';
 import 'package:mobile/features/bookings/presentation/screens/booking_wizard_screen.dart';
 import 'package:mobile/features/bookings/presentation/screens/reschedule_screen.dart';
+import 'package:mobile/features/expedite/expedite_routes.dart';
 import 'package:mobile/features/payments/data/checkout_navigation.dart';
 import 'package:mobile/features/payments/presentation/providers/pay_controller.dart';
 import 'package:mobile/features/payments/presentation/screens/checkout_browser_screen.dart';
@@ -35,6 +38,7 @@ import 'package:mobile/features/verification/presentation/screens/verify_by_numb
 import 'package:mobile/features/payments/presentation/screens/receipt_screen.dart';
 import 'package:mobile/features/support/presentation/screens/help_screen.dart';
 import 'package:mobile/features/home/presentation/screens/home_screen.dart';
+import 'package:mobile/features/profile/account_routes.dart';
 import 'package:mobile/features/profile/data/client_profile.dart';
 import 'package:mobile/features/profile/presentation/providers/client_profile_provider.dart';
 import 'package:mobile/features/profile/presentation/screens/complete_profile_screen.dart';
@@ -77,6 +81,9 @@ class AppRoutes {
   static const verifyByNumber = '/scan/type';
   static const verification = '/verification';
   static String transaction(int bookingId) => '/transactions/$bookingId';
+
+  /// Debug builds only: every design-system component in light and dark.
+  static const designSystem = '/design-system';
 
   /// Also the address the app claims as a return link after paying.
   static const paymentReturn = kPaymentReturnPath;
@@ -425,6 +432,7 @@ GoRouter appRouter(Ref ref) {
           return ReceiptScreen(args: args);
         },
       ),
+      ...expediteRoutes,
       GoRoute(
         path: AppRoutes.scan,
         builder: (context, state) => const ScannerScreen(),
@@ -513,6 +521,12 @@ GoRouter appRouter(Ref ref) {
         path: AppRoutes.home,
         builder: (context, state) => const HomeScreen(),
       ),
+      ...accountRoutes,
+      if (kDebugMode)
+        GoRoute(
+          path: AppRoutes.designSystem,
+          builder: (context, state) => const DesignSystemScreen(),
+        ),
     ],
     errorBuilder: (context, state) =>
         Scaffold(body: Center(child: Text('Page not found: ${state.uri}'))),

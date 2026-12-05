@@ -1,0 +1,12 @@
+# QSPS backups (RON-243): daily at 18:00 UTC (02:00 Asia/Manila).
+# Persistent=true runs a missed backup at the next boot.
+[Unit]
+Description=Daily QSPS backup
+
+[Timer]
+OnCalendar=*-*-* 18:00:00 UTC
+Persistent=true
+RandomizedDelaySec=10m
+
+[Install]
+WantedBy=timers.target

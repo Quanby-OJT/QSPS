@@ -430,3 +430,25 @@ jobs:
 
       - name: Check no signing keys are committed
         run: bash scripts/check-no-signing-keys.sh
+
+  # RON-243: scheduled backup tooling. Lint the scripts, run the retention /
+  # schedule / key-safety unit tests, and build the backup image so a broken
+  # Dockerfile or allow-list is caught before deploy. Nothing is pushed.
+  backup-scripts:
+    name: Backup scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: ShellCheck
+        run: shellcheck -x ops/backup/*.sh ops/backup/test/*.sh
+
+      - name: Unit tests
+        run: bash ops/backup/test/lib.test.sh
+
+      - name: Build the backup image
+        run: DOCKER_BUILDKIT=1 docker build -f ops/backup/Dockerfile -t qsps-backup:ci .

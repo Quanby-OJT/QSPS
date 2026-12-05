@@ -10,8 +10,8 @@ import 'package:mobile/features/history/data/history_labels.dart';
 import 'package:mobile/features/history/data/history_models.dart';
 import 'package:mobile/features/history/presentation/providers/history_providers.dart';
 import 'package:mobile/features/history/presentation/widgets/history_widgets.dart';
-import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
+import 'package:mobile/shared/widgets/app_states.dart';
 
 /// "My Transactions": every booking the client has made, newest first.
 class TransactionsScreen extends ConsumerWidget {
@@ -40,7 +40,8 @@ class TransactionsScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('My Transactions')),
       body: SafeArea(
         child: bookings.when(
-          loading: () => const LoadingView(label: 'Loading your bookings'),
+          loading: () =>
+              const AppSkeletonList(semanticLabel: 'Loading your bookings'),
           error: (_, _) => failed('Something went wrong. Please try again.'),
           data: (lookup) {
             final result = lookup.data;
@@ -58,7 +59,15 @@ class TransactionsScreen extends ConsumerWidget {
                   const SizedBox(height: AppSpacing.s12),
                 ],
                 if (items.isEmpty)
-                  const _EmptyHistory()
+                  EmptyState(
+                    icon: Icons.receipt_long_outlined,
+                    title: 'No bookings yet',
+                    message:
+                        'When you book a service, it appears here with its QR '
+                        'code and e-Receipt.',
+                    actionLabel: 'Book a service',
+                    onAction: () => context.push(AppRoutes.book),
+                  )
                 else
                   for (final booking in items)
                     Padding(
@@ -69,46 +78,6 @@ class TransactionsScreen extends ConsumerWidget {
             );
           },
         ),
-      ),
-    );
-  }
-}
-
-class _EmptyHistory extends StatelessWidget {
-  const _EmptyHistory();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.s32),
-      child: Column(
-        children: [
-          Icon(
-            Icons.receipt_long_outlined,
-            size: 48,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-          const SizedBox(height: AppSpacing.s12),
-          Text(
-            'No bookings yet',
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.s8),
-          Text(
-            'When you book a service, it appears here with its QR code and '
-            'e-Receipt.',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium,
-          ),
-          const SizedBox(height: AppSpacing.s16),
-          AppButton(
-            onPressed: () => context.push(AppRoutes.book),
-            child: const Text('Book a service'),
-          ),
-        ],
       ),
     );
   }

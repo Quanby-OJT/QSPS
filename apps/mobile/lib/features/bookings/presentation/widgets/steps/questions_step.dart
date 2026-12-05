@@ -1,11 +1,10 @@
-import 'package:awesome_snackbar_content/awesome_snackbar_content.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile/core/theme/app_styles.dart';
 import 'package:mobile/features/bookings/presentation/providers/booking_wizard_controller.dart';
 import 'package:mobile/features/bookings/presentation/widgets/questions/questionnaire_fields.dart';
 import 'package:mobile/features/bookings/presentation/widgets/wizard_common.dart';
-import 'package:mobile/shared/utils/show_app_snack.dart';
+import 'package:mobile/shared/widgets/app_toast.dart';
 
 /// Step 5: the questionnaire of every Service that has one.
 class QuestionsStep extends ConsumerWidget {
@@ -110,11 +109,11 @@ class QuestionsStep extends ConsumerWidget {
               ? () async {
                   final moved = await controller.continueFromQuestions();
                   if (!moved && context.mounted) {
-                    showAppSnack(
+                    AppToast.show(
                       context,
                       title: 'Check your answers',
                       message: 'Some answers need fixing.',
-                      type: ContentType.warning,
+                      type: AppToastType.warning,
                     );
                   }
                 }

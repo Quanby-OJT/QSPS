@@ -11,6 +11,8 @@ import 'package:mobile/features/bookings/presentation/widgets/steps/review_step.
 import 'package:mobile/features/bookings/presentation/widgets/steps/service_step.dart';
 import 'package:mobile/features/bookings/presentation/widgets/steps/slot_step.dart';
 import 'package:mobile/features/bookings/presentation/widgets/wizard_common.dart';
+import 'package:mobile/core/theme/app_colors.dart';
+import 'package:mobile/shared/widgets/app_dialog.dart';
 
 /// Book an appointment (MOB-2): choose Services, a location and a date and
 /// time for each, answer the questions, review, and confirm once.
@@ -26,28 +28,18 @@ class BookingWizardScreen extends ConsumerWidget {
         (state.step == WizardStep.service || state.step == WizardStep.cart);
   }
 
-  Future<bool> _confirmLeave(BuildContext context) async {
-    final leave = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Leave this booking?'),
-        content: const Text(
+  Future<bool> _confirmLeave(BuildContext context) {
+    return AppDialog.confirm(
+      context,
+      title: 'Leave this booking?',
+      message:
           'Nothing has been booked yet. If you leave now, your choices are '
           'lost.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Keep booking'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Leave'),
-          ),
-        ],
-      ),
+      confirmLabel: 'Leave',
+      cancelLabel: 'Keep booking',
+      destructive: true,
+      icon: Icons.exit_to_app,
     );
-    return leave ?? false;
   }
 
   @override
@@ -79,10 +71,10 @@ class BookingWizardScreen extends ConsumerWidget {
                 ),
               ),
               if (state.submitting)
-                const Positioned.fill(
+                Positioned.fill(
                   child: ColoredBox(
-                    color: Color(0x66000000),
-                    child: LoadingView(label: 'Reserving your slots'),
+                    color: AppColors.of(context).scrim,
+                    child: const LoadingView(label: 'Reserving your slots'),
                   ),
                 ),
             ],

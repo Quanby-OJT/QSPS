@@ -4,6 +4,7 @@ import 'package:mobile/features/push/presentation/providers/push_providers.dart'
 import 'package:mobile/services/notifications/notification_service.dart';
 import 'package:mobile/shared/widgets/section_header.dart';
 import 'package:mobile/shared/widgets/settings_group.dart';
+import 'package:mobile/shared/widgets/app_toast.dart';
 
 /// The push notification switch on the Settings tab (MOB-5).
 ///
@@ -23,7 +24,6 @@ class _PushSettingsTileState extends ConsumerState<PushSettingsTile> {
 
   Future<void> _change(bool value) async {
     final registration = ref.read(pushRegistrationProvider);
-    final messenger = ScaffoldMessenger.of(context);
     setState(() {
       _saving = true;
       _on = value;
@@ -31,28 +31,22 @@ class _PushSettingsTileState extends ConsumerState<PushSettingsTile> {
     try {
       final allowed = await registration.setEnabled(value);
       if (value && !allowed) {
-        messenger.showSnackBar(
-          SnackBar(
-            content: const Text(
+        AppToast.show(
+          mounted ? context : null,
+          type: AppToastType.warning,
+          message:
               'Notifications are off for QSPS on this phone. '
               'Turn them on in your phone settings.',
-            ),
-            action: SnackBarAction(
-              label: 'Settings',
-              onPressed: NotificationService.instance.openSystemSettings,
-            ),
-          ),
+          actionLabel: 'Settings',
+          onAction: NotificationService.instance.openSystemSettings,
         );
       }
     } catch (_) {
       if (mounted) setState(() => _on = !value);
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Push notifications could not be changed. Check your internet '
-            'and try again.',
-          ),
-        ),
+      AppToast.error(
+        mounted ? context : null,
+        'Push notifications could not be changed. Check your internet '
+        'and try again.',
       );
     } finally {
       if (mounted) setState(() => _saving = false);

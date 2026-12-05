@@ -1,4 +1,3 @@
-import 'package:awesome_snackbar_content/awesome_snackbar_content.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,7 +8,7 @@ import 'package:mobile/features/bookings/presentation/providers/bookings_provide
 import 'package:mobile/features/bookings/presentation/providers/reschedule_controller.dart';
 import 'package:mobile/features/bookings/presentation/widgets/steps/slot_step.dart';
 import 'package:mobile/features/bookings/presentation/widgets/wizard_common.dart';
-import 'package:mobile/shared/utils/show_app_snack.dart';
+import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
 
 /// Reschedule one booked item to another open slot for the same Service and
@@ -36,11 +35,11 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
   Future<void> _confirm() async {
     final updated = await ref.read(rescheduleProvider.notifier).confirm();
     if (updated == null || !mounted) return;
-    showAppSnack(
+    AppToast.show(
       context,
       title: 'Rescheduled',
       message: '${widget.args.item.serviceName} has a new time.',
-      type: ContentType.success,
+      type: AppToastType.success,
     );
     context.pop(updated);
   }
@@ -176,7 +175,8 @@ class _Availability extends ConsumerWidget {
     final availability = ref.watch(slotAvailabilityProvider(query));
 
     return availability.when(
-      loading: () => const LoadingView(label: 'Loading available times'),
+      loading: () =>
+          const StepSkeleton(label: 'Loading available times', count: 4),
       error: (_, _) => LoadFailedView(
         message: 'The available times could not be loaded.',
         onRetry: () => ref.invalidate(slotAvailabilityProvider(query)),

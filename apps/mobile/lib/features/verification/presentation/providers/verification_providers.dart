@@ -50,10 +50,22 @@ final class ReceiptVerified extends VerificationOutcome {
 
 /// Not something that can be verified, with the reason to show.
 final class NotVerifiable extends VerificationOutcome {
-  const NotVerifiable(this.message);
+  const NotVerifiable(this.message, {this.title = kCannotVerifyTitle});
 
   final String message;
+
+  /// The headline above [message].
+  final String title;
 }
+
+const String kCannotVerifyTitle = 'Cannot verify this code';
+
+/// The headline when a scanned e-Receipt code is not one the server issued.
+const String kInvalidReceiptTitle = 'Invalid e-Receipt';
+
+const String kReceiptNotFoundMessage =
+    'This e-Receipt was not issued by the Bureau of Quarantine, or its code '
+    'was changed. Do not accept it as proof of payment.';
 
 const String kUnreadableCodeMessage =
     'This code could not be read as a document. Scan it again, or type the '
@@ -82,9 +94,18 @@ final verificationProvider = FutureProvider.autoDispose
               NotVerifiable(kUnreadableCodeMessage),
             );
           case ReceiptCode(:final token):
-            return Lookup<VerificationOutcome>.loaded(
-              ReceiptVerified(await repository.receiptByToken(token)),
-            );
+            try {
+              return Lookup<VerificationOutcome>.loaded(
+                ReceiptVerified(await repository.receiptByToken(token)),
+              );
+            } on VerificationNotFound {
+              return const Lookup<VerificationOutcome>.loaded(
+                NotVerifiable(
+                  kReceiptNotFoundMessage,
+                  title: kInvalidReceiptTitle,
+                ),
+              );
+            }
           case DocumentCode(:final token):
             return Lookup<VerificationOutcome>.loaded(
               Verified(await repository.byToken(token)),

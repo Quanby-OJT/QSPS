@@ -10,6 +10,7 @@ import 'package:mobile/features/verification/presentation/providers/verification
 import 'package:mobile/features/verification/presentation/screens/verification_screen.dart';
 import 'package:mobile/features/verification/presentation/widgets/scanner_types.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
+import 'package:mobile/core/theme/app_colors.dart';
 
 /// Scans the QR code on a Bureau of Quarantine document and shows whether the
 /// document is genuine.
@@ -90,7 +91,7 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> {
           ),
         ],
       ),
-      backgroundColor: Colors.black,
+      backgroundColor: AppColors.of(context).cameraBackground,
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -128,6 +129,7 @@ class _ScanFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = AppColors.of(context);
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -136,18 +138,18 @@ class _ScanFrame extends StatelessWidget {
           height: 240,
           decoration: BoxDecoration(
             borderRadius: AppRadii.mediumRadius,
-            border: Border.all(color: Colors.white, width: 3),
+            border: Border.all(color: colors.onCamera, width: 3),
           ),
         ),
         const SizedBox(height: AppSpacing.s16),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s24),
           child: Text(
-            'Point the camera at the QR code on the document.',
+            'Point the camera at the QR code on the document or e-Receipt.',
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium?.copyWith(
-              color: Colors.white,
-              shadows: const [Shadow(blurRadius: 4)],
+              color: colors.onCamera,
+              shadows: [Shadow(blurRadius: 4, color: colors.cameraBackground)],
             ),
           ),
         ),
