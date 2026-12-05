@@ -5,6 +5,7 @@ import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:mobile/shared/widgets/app_states.dart';
 import 'package:mobile/core/theme/app_styles.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// Help and contact (MOB-1): how to reach the Bureau, read from the public
 /// support endpoint the admins fill in (ADM-8). Open to signed-out visitors
@@ -51,7 +52,7 @@ class HelpScreen extends ConsumerWidget {
     );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Help and contact')),
+      appBar: AppBar(title: const AppText(AppString.helpAndContact)),
       body: lookup.when(
         loading: () => AppSkeletonList(
           semanticLabel: 'Loading the contact details',
@@ -82,9 +83,8 @@ class HelpScreen extends ConsumerWidget {
             onRefresh: refresh,
             padding: const EdgeInsets.all(AppSpacing.s16),
             children: [
-              Text(
-                'Need help with your QSPS account or an application? '
-                'Reach the Bureau of Quarantine here.',
+              AppText(
+                AppString.needHelpWithYourQspsAccount,
                 style: Theme.of(context).textTheme.bodyLarge,
               ),
               const SizedBox(height: AppSpacing.s16),

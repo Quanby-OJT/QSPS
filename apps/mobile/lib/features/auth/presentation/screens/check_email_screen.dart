@@ -9,6 +9,7 @@ import 'package:mobile/features/auth/data/auth_repository.dart';
 import 'package:mobile/features/auth/presentation/utils/auth_error_message.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/features/auth/presentation/widgets/auth_layout.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// Shown after sign-up when the account must verify its email first (MOB-1).
 ///
@@ -104,8 +105,8 @@ class _CheckEmailScreenState extends ConsumerState<CheckEmailScreen> {
               children: [
                 AuthHeroIcon(icon: Icons.mark_email_read_outlined),
                 const SizedBox(height: 32),
-                Text(
-                  'Check your email',
+                AppText(
+                  AppString.checkYourEmail,
                   style: AuthStyles.title(theme),
                   textAlign: TextAlign.center,
                 ),
@@ -135,7 +136,7 @@ class _CheckEmailScreenState extends ConsumerState<CheckEmailScreen> {
                 ],
                 AppButton(
                   onPressed: () => context.go(AppRoutes.login),
-                  child: const Text('Back to Sign In'),
+                  child: const AppText(AppString.backToSignIn),
                 ),
               ],
             ),

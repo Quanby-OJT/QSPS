@@ -15,6 +15,7 @@ import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
 import 'package:mobile/shared/widgets/app_states.dart';
 import 'package:mobile/shared/layout/app_layout.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// What the verification screen needs to open.
 class VerificationArgs {
@@ -42,7 +43,7 @@ class VerificationScreen extends ConsumerWidget {
     );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Verification')),
+      appBar: AppBar(title: const AppText(AppString.verification)),
       body: SafeArea(
         child: result.when(
           // Laid out like the answer: a status banner, then a detail card.
@@ -117,7 +118,7 @@ class _NotVerifiableView extends StatelessWidget {
         const SizedBox(height: AppSpacing.s24),
         AppButton(
           onPressed: () => context.pop(),
-          child: const Text('Try again'),
+          child: const AppText(AppString.tryAgain),
         ),
       ],
     );
@@ -177,8 +178,8 @@ class _VerifiedView extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.s8),
-        Text(
-          'The holder\'s name is partly hidden to protect their privacy.',
+        AppText(
+          AppString.theHolderSNameIsPartly,
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -186,7 +187,7 @@ class _VerifiedView extends StatelessWidget {
         const SizedBox(height: AppSpacing.s24),
         AppButton(
           onPressed: () => context.pop(),
-          child: const Text('Scan another document'),
+          child: const AppText(AppString.scanAnotherDocument),
         ),
       ],
     );
@@ -218,8 +219,8 @@ class _ReceiptView extends StatelessWidget {
           const SizedBox(height: AppSpacing.s12),
           const Align(alignment: Alignment.centerLeft, child: DemoMarker()),
           const SizedBox(height: AppSpacing.s4),
-          Text(
-            'This is a demo receipt. No real money was paid.',
+          AppText(
+            AppString.thisIsADemoReceiptNo,
             style: theme.textTheme.bodyMedium?.copyWith(
               fontWeight: FontWeight.w600,
             ),
@@ -243,8 +244,8 @@ class _ReceiptView extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.s8),
-        Text(
-          'An e-Receipt carries no personal details.',
+        AppText(
+          AppString.anEReceiptCarriesNoPersonal,
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -252,7 +253,7 @@ class _ReceiptView extends StatelessWidget {
         const SizedBox(height: AppSpacing.s24),
         AppButton(
           onPressed: () => context.pop(),
-          child: const Text('Scan another code'),
+          child: const AppText(AppString.scanAnotherCode),
         ),
       ],
     );

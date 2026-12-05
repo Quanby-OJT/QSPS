@@ -4,6 +4,7 @@ import 'package:mobile/core/theme/app_styles.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
 import 'package:mobile/shared/widgets/app_toast.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// The single-use recovery codes, two to a row, with a Copy all button.
 class RecoveryCodesView extends StatelessWidget {
@@ -56,7 +57,7 @@ class RecoveryCodesView extends StatelessWidget {
           onPressed: () => _copy(context),
           isSecondary: true,
           icon: Icons.copy_all_outlined,
-          child: const Text('Copy all codes'),
+          child: const AppText(AppString.copyAllCodes),
         ),
       ],
     );

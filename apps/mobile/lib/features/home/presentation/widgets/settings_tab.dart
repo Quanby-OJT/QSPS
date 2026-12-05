@@ -19,6 +19,7 @@ import 'package:mobile/shared/widgets/app_dialog.dart';
 import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:mobile/shared/widgets/section_header.dart';
 import 'package:mobile/shared/widgets/settings_group.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// Whether "Reset onboarding" is offered. A tool for testing the first-run
 /// screens, so it never appears in a release build.
@@ -40,7 +41,7 @@ class AccountTab extends ConsumerWidget {
     );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Account')),
+      appBar: AppBar(title: const AppText(AppString.account)),
       body: ListView(
         // The groups bring their own side margins; this only keeps them
         // from stretching across a tablet.
@@ -67,16 +68,16 @@ class AccountTab extends ConsumerWidget {
                 child: const Column(
                   children: [
                     RadioListTile<ThemeMode>(
-                      title: Text('System'),
-                      subtitle: Text('Follow device theme'),
+                      title: AppText(AppString.system),
+                      subtitle: AppText(AppString.followDeviceTheme),
                       value: ThemeMode.system,
                     ),
                     RadioListTile<ThemeMode>(
-                      title: Text('Light'),
+                      title: AppText(AppString.light),
                       value: ThemeMode.light,
                     ),
                     RadioListTile<ThemeMode>(
-                      title: Text('Dark'),
+                      title: AppText(AppString.dark),
                       value: ThemeMode.dark,
                     ),
                   ],
@@ -102,24 +103,24 @@ class AccountTab extends ConsumerWidget {
             children: [
               ListTile(
                 leading: const Icon(Icons.support_agent_outlined),
-                title: const Text('Help and contact'),
-                subtitle: const Text('Phone, email and service hours'),
+                title: const AppText(AppString.helpAndContact),
+                subtitle: const AppText(AppString.phoneEmailAndServiceHours),
                 trailing: chevron,
                 onTap: () => context.push(AppRoutes.help),
               ),
               if (kDebugMode)
                 ListTile(
                   leading: const Icon(Icons.palette_outlined),
-                  title: const Text('Design system'),
-                  subtitle: const Text('Debug builds only'),
+                  title: const AppText(AppString.designSystem),
+                  subtitle: const AppText(AppString.debugBuildsOnly),
                   trailing: chevron,
                   onTap: () => context.push(AppRoutes.designSystem),
                 ),
               if (showResetOnboarding)
                 ListTile(
                   leading: const Icon(Icons.replay_outlined),
-                  title: const Text('Reset onboarding'),
-                  subtitle: const Text('Test builds only'),
+                  title: const AppText(AppString.resetOnboarding),
+                  subtitle: const AppText(AppString.testBuildsOnly),
                   trailing: chevron,
                   onTap: () async {
                     await ref
@@ -145,18 +146,18 @@ class AccountTab extends ConsumerWidget {
                   Icons.person_remove_outlined,
                   color: theme.colorScheme.error,
                 ),
-                title: Text(
-                  'Delete account',
+                title: AppText(
+                  AppString.deleteAccount,
                   style: TextStyle(color: theme.colorScheme.error),
                 ),
-                subtitle: const Text('Remove your personal details'),
+                subtitle: const AppText(AppString.removeYourPersonalDetails),
                 trailing: chevron,
                 onTap: () => context.push(AppRoutes.deleteAccount),
               ),
               ListTile(
                 leading: Icon(Icons.logout, color: theme.colorScheme.error),
-                title: Text(
-                  'Sign out',
+                title: AppText(
+                  AppString.signOut,
                   style: TextStyle(color: theme.colorScheme.error),
                 ),
                 onTap: () async {
@@ -236,7 +237,9 @@ class _AccountHeader extends ConsumerWidget {
                 if (createdAt != null) ...[
                   const SizedBox(height: AppSpacing.s2),
                   Text(
-                    'Member since ${dateLabel(manilaDateKey(createdAt))}',
+                    context.l10n.memberSince(
+                      dateLabel(manilaDateKey(createdAt)),
+                    ),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),

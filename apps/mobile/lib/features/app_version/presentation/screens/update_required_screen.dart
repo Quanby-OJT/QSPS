@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:mobile/features/auth/presentation/widgets/auth_layout.dart';
 import 'package:mobile/core/theme/app_styles.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// Opens a store address outside the app. Overridden in tests.
 final storeLauncherProvider = Provider<Future<bool> Function(Uri)>(
@@ -54,15 +55,14 @@ class UpdateRequiredScreen extends ConsumerWidget {
               children: [
                 const AuthHeroIcon(icon: Icons.system_update_alt),
                 const SizedBox(height: AppSpacing.s24),
-                Text(
-                  'Update required',
+                AppText(
+                  AppString.updateRequired,
                   style: AuthStyles.title(theme),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: AppSpacing.s12),
-                Text(
-                  'This version of QSPS is no longer supported. '
-                  'Update the app to continue.',
+                AppText(
+                  AppString.thisVersionOfQspsIsNo,
                   style: AuthStyles.subtitle(theme),
                   textAlign: TextAlign.center,
                 ),
@@ -70,11 +70,11 @@ class UpdateRequiredScreen extends ConsumerWidget {
                 if (storeUrl != null)
                   AppButton(
                     onPressed: () => _openStore(context, ref, storeUrl),
-                    child: const Text('Update now'),
+                    child: const AppText(AppString.updateNow),
                   )
                 else
-                  Text(
-                    'Open the app store on your phone and update QSPS.',
+                  AppText(
+                    AppString.openTheAppStoreOnYour,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -84,7 +84,7 @@ class UpdateRequiredScreen extends ConsumerWidget {
                 AppTextButton(
                   onPressed: () =>
                       ref.read(versionGateProvider.notifier).recheck(),
-                  child: const Text('Check again'),
+                  child: const AppText(AppString.checkAgain),
                 ),
               ],
             ),

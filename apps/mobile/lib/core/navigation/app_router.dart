@@ -49,6 +49,7 @@ import 'package:mobile/features/onboarding/presentation/screens/onboarding_scree
 import 'package:mobile/services/analytics/analytics_screens.dart';
 import 'package:posthog_flutter/posthog_flutter.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 part 'app_router.g.dart';
 
@@ -402,7 +403,7 @@ GoRouter appRouter(Ref ref) {
           final args = state.extra;
           if (args is! RescheduleArgs) {
             return const Scaffold(
-              body: Center(child: Text('Nothing to reschedule')),
+              body: Center(child: AppText(AppString.nothingToReschedule)),
             );
           }
           return RescheduleScreen(args: args);
@@ -413,7 +414,9 @@ GoRouter appRouter(Ref ref) {
         pageBuilder: appPageBuilder((context, state) {
           final args = state.extra;
           if (args is! PayArgs) {
-            return const Scaffold(body: Center(child: Text('Nothing to pay')));
+            return const Scaffold(
+              body: Center(child: AppText(AppString.nothingToPay)),
+            );
           }
           return PaymentScreen(args: args);
         }),
@@ -423,7 +426,9 @@ GoRouter appRouter(Ref ref) {
         pageBuilder: appPageBuilder((context, state) {
           final args = state.extra;
           if (args is! CheckoutArgs) {
-            return const Scaffold(body: Center(child: Text('Nothing to pay')));
+            return const Scaffold(
+              body: Center(child: AppText(AppString.nothingToPay)),
+            );
           }
           return CheckoutBrowserScreen(args: args);
         }),
@@ -434,7 +439,7 @@ GoRouter appRouter(Ref ref) {
           final args = state.extra;
           if (args is! ReceiptArgs) {
             return const Scaffold(
-              body: Center(child: Text('No e-Receipt to show')),
+              body: Center(child: AppText(AppString.noEReceiptToShow)),
             );
           }
           return ReceiptScreen(args: args);
@@ -457,7 +462,7 @@ GoRouter appRouter(Ref ref) {
           final args = state.extra;
           if (args is! VerificationArgs) {
             return const Scaffold(
-              body: Center(child: Text('Nothing to verify')),
+              body: Center(child: AppText(AppString.nothingToVerify)),
             );
           }
           return VerificationScreen(args: args);
@@ -475,7 +480,7 @@ GoRouter appRouter(Ref ref) {
           final args = state.extra;
           if (args is! DocumentArgs) {
             return const Scaffold(
-              body: Center(child: Text('No document to show')),
+              body: Center(child: AppText(AppString.noDocumentToShow)),
             );
           }
           return DocumentScreen(args: args);
@@ -495,7 +500,7 @@ GoRouter appRouter(Ref ref) {
           );
           if (bookingId == null) {
             return const Scaffold(
-              body: Center(child: Text('Booking not found')),
+              body: Center(child: AppText(AppString.bookingNotFound)),
             );
           }
           return TransactionDetailScreen(bookingId: bookingId);

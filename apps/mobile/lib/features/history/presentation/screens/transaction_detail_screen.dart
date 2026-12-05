@@ -21,6 +21,7 @@ import 'package:mobile/features/payments/presentation/screens/receipt_screen.dar
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
 import 'package:mobile/shared/widgets/app_states.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// One booking: its QR code, Services, payment, e-Receipt and documents.
 class TransactionDetailScreen extends ConsumerStatefulWidget {
@@ -71,7 +72,7 @@ class _TransactionDetailScreenState
     );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Booking')),
+      appBar: AppBar(title: const AppText(AppString.booking)),
       body: SafeArea(
         child: detail.when(
           // Laid out like the loaded page: QR card, then detail cards.
@@ -131,16 +132,14 @@ class _TransactionDetailScreenState
       if (booking.status == 'pending_payment') ...[
         const SizedBox(height: AppSpacing.s12),
         if (booking.payOnsite)
-          Text(
-            'You chose to pay at the BOQ cashier. Arrive early: an unpaid '
-            'booking is cancelled shortly before its slot starts.',
+          AppText(
+            AppString.youChoseToPayAtThe,
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium,
           )
         else if (hold != null)
           Text(
-            'Pay by ${deadlineLabel(hold)} or the booking is cancelled and '
-            'the slot is released.',
+            context.l10n.payByOrTheBookingIs2(deadlineLabel(hold)),
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium,
           ),
@@ -148,7 +147,7 @@ class _TransactionDetailScreenState
           const SizedBox(height: AppSpacing.s12),
           AppButton(
             onPressed: () => _pay(booking),
-            child: const Text('Pay now'),
+            child: const AppText(AppString.payNow),
           ),
         ],
         // Only an unpaid booking can be cancelled from the app; a paid one
@@ -233,7 +232,7 @@ class _TransactionDetailScreenState
                     minimumSize: const Size.fromHeight(AppSizes.minTapTarget),
                   ),
                   icon: const Icon(Icons.edit_calendar_outlined),
-                  label: Text('Reschedule ${item.serviceName}'),
+                  label: Text(context.l10n.reschedule2(item.serviceName)),
                 ),
               ),
           ],
@@ -301,7 +300,7 @@ class _TransactionDetailScreenState
                   receiptNumber: receipt.receiptNumber,
                 ),
               ),
-              child: const Text('View e-Receipt'),
+              child: const AppText(AppString.viewEReceipt),
             ),
           ],
         ),
@@ -361,7 +360,7 @@ class _DocumentRow extends StatelessWidget {
                 ),
                 if (validUntil != null)
                   Text(
-                    'Valid until ${dateLabel(validUntil)}',
+                    context.l10n.validUntil(dateLabel(validUntil)),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),

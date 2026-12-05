@@ -9,6 +9,7 @@ import 'package:mobile/features/home/presentation/providers/home_providers.dart'
 import 'package:mobile/features/home/presentation/widgets/home_sections.dart';
 import 'package:mobile/shared/layout/app_layout.dart';
 import 'package:mobile/shared/widgets/app_states.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// The Home tab: the next visit with its QR code, the booking awaiting
 /// payment, shortcuts to the main tasks and the Bureau's announcement.
@@ -34,7 +35,7 @@ class DashboardTab extends ConsumerWidget {
     final firstName = user?.name.trim().split(RegExp(r'\s+')).first ?? '';
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Home')),
+      appBar: AppBar(title: const AppText(AppString.home)),
       body: AppRefreshList(
         onRefresh: () => _refresh(ref),
         padding: contentPadding(context),
@@ -49,8 +50,8 @@ class DashboardTab extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.s4),
-          Text(
-            'What would you like to do today?',
+          AppText(
+            AppString.whatWouldYouLikeToDo,
             style: theme.textTheme.bodyLarge?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),

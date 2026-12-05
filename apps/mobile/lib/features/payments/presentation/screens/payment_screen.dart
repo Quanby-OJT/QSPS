@@ -14,6 +14,7 @@ import 'package:mobile/features/payments/presentation/widgets/payment_brand.dart
 import 'package:mobile/shared/widgets/app_card.dart';
 import 'package:mobile/shared/widgets/app_states.dart';
 import 'package:mobile/shared/layout/app_layout.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// Pay a booking online: pick a channel, see the total with its convenience
 /// fee, and open the provider's checkout in the in-app browser.
@@ -65,7 +66,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     return PopScope(
       canPop: !state.submitting,
       child: Scaffold(
-        appBar: AppBar(title: const Text('Pay online')),
+        appBar: AppBar(title: const AppText(AppString.payOnline)),
         body: SafeArea(
           child: SingleChildScrollView(
             padding: contentPadding(context, vertical: AppSpacing.s24),
@@ -161,8 +162,8 @@ class _BookingCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Reference Number',
+          AppText(
+            AppString.referenceNumber,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -179,7 +180,7 @@ class _BookingCard extends StatelessWidget {
           if (deadline != null) ...[
             const SizedBox(height: AppSpacing.s8),
             Text(
-              'Pay by ${deadlineLabel(deadline)} to keep your slot.',
+              context.l10n.payByToKeepYourSlot(deadlineLabel(deadline)),
               style: theme.textTheme.bodyMedium,
             ),
           ],
@@ -208,16 +209,17 @@ class _ChannelPicker extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Choose how to pay',
+        AppText(
+          AppString.chooseHowToPay,
           style: theme.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.w700,
           ),
         ),
         const SizedBox(height: AppSpacing.s8),
         Text(
-          'Service fees ${formatPesos(checkout.subtotalCentavos)}. Each way '
-          'to pay shows its convenience fee and the total you pay.',
+          context.l10n.serviceFeesEachWayToPay(
+            formatPesos(checkout.subtotalCentavos),
+          ),
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -242,10 +244,9 @@ class _ChannelPicker extends StatelessWidget {
         ],
         const SizedBox(height: AppSpacing.s12),
         Text(
-          'You will pay on your payment provider\'s secure page. Your booking '
-          'is marked paid only after the provider confirms your payment.'
-          '${checkout.channels.any((c) => c.isSimulated) ? ' Ways to pay '
-                    'marked Demo use a test checkout: no real money is moved.' : ''}',
+          checkout.channels.any((c) => c.isSimulated)
+              ? context.l10n.payOnProviderPageDemo
+              : context.l10n.payOnProviderPage,
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),

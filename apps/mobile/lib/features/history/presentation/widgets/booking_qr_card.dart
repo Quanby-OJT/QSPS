@@ -6,6 +6,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:mobile/core/theme/app_colors.dart';
 import 'package:mobile/shared/widgets/app_motion.dart';
 import 'package:mobile/shared/layout/app_layout.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// The booking's Reference Number as a QR code, to show at the Bureau.
 ///
@@ -63,9 +64,8 @@ class BookingQrCard extends StatelessWidget {
                       width: 200,
                       height: 200,
                       child: Center(
-                        child: Text(
-                          'The QR code could not be drawn. Show the Reference '
-                          'Number instead.',
+                        child: AppText(
+                          AppString.theQrCodeCouldNotBe,
                           textAlign: TextAlign.center,
                         ),
                       ),
@@ -75,8 +75,8 @@ class BookingQrCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.s12),
-            Text(
-              'Show this QR code at the Bureau of Quarantine.',
+            AppText(
+              AppString.showThisQrCodeAtThe,
               textAlign: TextAlign.center,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
@@ -84,14 +84,15 @@ class BookingQrCard extends StatelessWidget {
             ),
           ] else
             Text(
-              'This booking is ${bookingStatusLabel(status).toLowerCase()}, '
-              'so its QR code is no longer used.',
+              context.l10n.thisBookingIsSoItsQr(
+                bookingStatusLabel(status).toLowerCase(),
+              ),
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium,
             ),
           const SizedBox(height: AppSpacing.s16),
-          Text(
-            'Reference Number',
+          AppText(
+            AppString.referenceNumber,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),

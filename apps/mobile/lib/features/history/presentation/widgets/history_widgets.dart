@@ -4,6 +4,7 @@ import 'package:mobile/features/bookings/data/booking_format.dart';
 import 'package:mobile/features/bookings/data/booking_models.dart';
 import 'package:mobile/shared/widgets/status_chip.dart';
 import 'package:mobile/shared/widgets/app_states.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 export 'package:mobile/shared/widgets/status_chip.dart';
 
@@ -77,8 +78,9 @@ class SavedCopyNotice extends StatelessWidget {
             const SizedBox(width: AppSpacing.s8),
             Expanded(
               child: Text(
-                'Could not reach the server. Showing your saved copy from '
-                '${deadlineLabel(savedAt)}. It may be out of date.',
+                context.l10n.couldNotReachTheServerShowing(
+                  deadlineLabel(savedAt),
+                ),
                 style: theme.textTheme.bodySmall,
               ),
             ),

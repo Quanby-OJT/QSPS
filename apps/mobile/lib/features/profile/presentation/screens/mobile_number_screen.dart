@@ -20,6 +20,7 @@ import 'package:mobile/shared/widgets/settings_group.dart';
 import 'package:mobile/shared/widgets/status_chip.dart';
 import 'package:mobile/shared/widgets/app_form.dart';
 import 'package:mobile/core/widgets/demo_mode_banner.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// Wrong codes the server accepts for one texted code before it needs a new
 /// one.
@@ -38,7 +39,7 @@ class MobileNumberScreen extends ConsumerWidget {
     final state = ref.watch(smsSettingsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Mobile number and SMS')),
+      appBar: AppBar(title: const AppText(AppString.mobileNumberAndSms)),
       body: SafeArea(
         child: switch (state) {
           AsyncData(:final value) => _MobileNumberForm(settings: value),
@@ -305,7 +306,7 @@ class _MobileNumberFormState extends ConsumerState<_MobileNumberForm> {
                     Icons.sms_outlined,
                     color: theme.colorScheme.primary,
                   ),
-                  title: const Text('SMS notifications'),
+                  title: const AppText(AppString.smsNotifications),
                   subtitle: Text(
                     verified
                         ? 'Booking and payment updates by text message.'
@@ -372,7 +373,7 @@ class _MobileNumberFormState extends ConsumerState<_MobileNumberForm> {
       if (sent) ...[
         const SizedBox(height: AppSpacing.s24),
         Text(
-          'Enter the code we texted to ${MobileNumber.display(_sentTo!)}.',
+          context.l10n.enterTheCodeWeTextedTo(MobileNumber.display(_sentTo!)),
           style: theme.textTheme.bodyMedium,
         ),
         const DemoSmsHint(),
@@ -427,7 +428,7 @@ class _MobileNumberFormState extends ConsumerState<_MobileNumberForm> {
         AppButton(
           onPressed: _verifying ? null : _verify,
           isLoading: _verifying,
-          child: const Text('Verify number'),
+          child: const AppText(AppString.verifyNumber),
         ),
       ],
     ];

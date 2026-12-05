@@ -10,6 +10,7 @@ import 'package:mobile/features/bookings/presentation/providers/bookings_provide
 import 'package:mobile/features/bookings/presentation/widgets/wizard_common.dart';
 import 'package:mobile/features/expedite/expedite_routes.dart';
 import 'package:mobile/shared/widgets/app_states.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// Step 3: which date and time.
 class SlotStep extends ConsumerWidget {
@@ -36,15 +37,15 @@ class SlotStep extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Choose a date and time',
+        AppText(
+          AppString.chooseADateAndTime,
           style: theme.textTheme.titleLarge?.copyWith(
             fontWeight: FontWeight.w700,
           ),
         ),
         const SizedBox(height: 4),
         Text(
-          'For ${service.name} at ${location.name}',
+          context.l10n.forAt(service.name, location.name),
           style: theme.textTheme.bodyMedium?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -56,8 +57,8 @@ class SlotStep extends ConsumerWidget {
           onNext: () => controller.shiftMonthBy(1),
         ),
         const SizedBox(height: 4),
-        Text(
-          'Times are Philippine time.',
+        AppText(
+          AppString.timesArePhilippineTime,
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -100,7 +101,7 @@ class SlotStep extends ConsumerWidget {
               minimumSize: const Size(0, AppSizes.minTapTarget),
             ),
             icon: const Icon(Icons.bolt_outlined, size: AppSizes.iconSmall),
-            label: const Text('No time that works? Request an expedite'),
+            label: const AppText(AppString.noTimeThatWorksRequestAn),
           ),
         ),
         WizardActions(
@@ -215,8 +216,8 @@ class SlotPicker extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          'Greyed-out times are full or closed and cannot be picked.',
+        AppText(
+          AppString.greyedOutTimesAreFullOr,
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -247,8 +248,8 @@ class SlotPicker extends StatelessWidget {
                         ),
                       ),
                       if (!entry.value.any((slot) => slot.isAvailable))
-                        Text(
-                          'Fully booked',
+                        AppText(
+                          AppString.fullyBooked,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),

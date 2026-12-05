@@ -1,0 +1,7 @@
+# RON-279: English only for now (no `fil` ARB until Ronnie asks for it).
+arb-dir: lib/l10n
+template-arb-file: app_en.arb
+output-dir: lib/l10n/gen
+output-localization-file: app_localizations.dart
+output-class: AppLocalizations
+nullable-getter: true

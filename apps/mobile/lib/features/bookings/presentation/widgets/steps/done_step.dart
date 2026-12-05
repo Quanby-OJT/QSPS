@@ -17,6 +17,7 @@ import 'package:mobile/shared/widgets/app_dialog.dart';
 import 'package:mobile/shared/widgets/app_motion.dart';
 import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:mobile/shared/widgets/status_chip.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// The confirmation: the Reference Number and its QR code, what was booked
 /// with the total, and what to do next (pay online, or pay at the cashier).
@@ -147,7 +148,7 @@ class _DoneStepState extends ConsumerState<DoneStep> {
                   minimumSize: const Size.fromHeight(AppSizes.minTapTarget),
                 ),
                 icon: const Icon(Icons.edit_calendar_outlined),
-                label: Text('Reschedule ${item.serviceName}'),
+                label: Text(context.l10n.reschedule2(item.serviceName)),
               ),
             ),
         const SizedBox(height: AppSpacing.s16),
@@ -155,7 +156,7 @@ class _DoneStepState extends ConsumerState<DoneStep> {
           AppButton(
             onPressed: () => openPayment(context, booking),
             icon: Icons.payments_outlined,
-            child: const Text('Pay now'),
+            child: const AppText(AppString.payNow),
           ),
           const SizedBox(height: AppSpacing.s12),
           AppButton(
@@ -163,14 +164,14 @@ class _DoneStepState extends ConsumerState<DoneStep> {
             isLoading: _choosingCashier,
             onPressed: () => _payAtCashier(booking),
             icon: Icons.storefront_outlined,
-            child: const Text('Pay at the BOQ cashier'),
+            child: const AppText(AppString.payAtTheBoqCashier),
           ),
           const SizedBox(height: AppSpacing.s12),
         ],
         AppButton(
           onPressed: () => context.pop(),
           isSecondary: needsPayment && !booking.payOnsite,
-          child: const Text('Done'),
+          child: const AppText(AppString.done),
         ),
       ],
     );
@@ -209,8 +210,8 @@ class _NextSteps extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Next steps',
+          AppText(
+            AppString.nextSteps,
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w700,
             ),

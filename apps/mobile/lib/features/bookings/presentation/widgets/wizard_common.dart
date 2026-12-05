@@ -4,6 +4,7 @@ import 'package:mobile/features/bookings/data/booking_format.dart';
 import 'package:mobile/features/bookings/presentation/providers/booking_wizard_controller.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_states.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// One line of a booking summary: a Service, where and when, and its fee.
 class FeeLine {
@@ -73,8 +74,8 @@ class BookingFeeLines extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: Text(
-                'Total',
+              child: AppText(
+                AppString.total,
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
@@ -121,7 +122,7 @@ class StepHeader extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Step $number of $total · $title',
+            context.l10n.stepOf(number, total, title),
             style: theme.textTheme.labelLarge?.copyWith(
               color: theme.colorScheme.primary,
               fontWeight: FontWeight.w600,

@@ -6,6 +6,7 @@ import 'package:mobile/features/bookings/presentation/widgets/questions/question
 import 'package:mobile/features/bookings/presentation/widgets/questions/questionnaire_fields.dart';
 import 'package:mobile/features/bookings/presentation/widgets/wizard_common.dart';
 import 'package:mobile/shared/widgets/app_toast.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// Step 5: the questionnaire of every Service that has one.
 class QuestionsStep extends ConsumerWidget {
@@ -26,7 +27,7 @@ class QuestionsStep extends ConsumerWidget {
     } else if (state.formsPhase != LoadPhase.ready) {
       body = const LoadingView(label: 'Loading questions');
     } else if (state.itemsWithForms.isEmpty) {
-      body = const Text('None of your services has questions to answer.');
+      body = const AppText(AppString.noneOfYourServicesHasQuestions);
     } else {
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -81,16 +82,15 @@ class QuestionsStep extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Answer the questions',
+        AppText(
+          AppString.answerTheQuestions,
           style: theme.textTheme.titleLarge?.copyWith(
             fontWeight: FontWeight.w700,
           ),
         ),
         const SizedBox(height: AppSpacing.s4),
-        Text(
-          'BOQ staff use your answers to prepare for your visit. Questions '
-          'marked * are required. You can change your answers until you pay.',
+        AppText(
+          AppString.boqStaffUseYourAnswersTo,
           style: theme.textTheme.bodyMedium?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),

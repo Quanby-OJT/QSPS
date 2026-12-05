@@ -12,6 +12,7 @@ import 'package:mobile/shared/widgets/app_text_field.dart';
 import 'package:mobile/features/auth/presentation/widgets/auth_layout.dart';
 import 'package:mobile/core/widgets/demo_mode_banner.dart';
 import 'package:mobile/shared/widgets/app_form.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// Text for a one-time code that could not be sent. The server sends it by
 /// email, or by SMS when the account chose text messages; an SMS refusal
@@ -184,8 +185,8 @@ class _TwoFactorScreenState extends ConsumerState<TwoFactorScreen> {
                 children: [
                   AuthHeroIcon(icon: Icons.shield_outlined),
                   const SizedBox(height: 32),
-                  Text(
-                    'Two-step verification',
+                  AppText(
+                    AppString.twoStepVerification,
                     style: AuthStyles.title(theme),
                     textAlign: TextAlign.center,
                   ),
@@ -218,18 +219,18 @@ class _TwoFactorScreenState extends ConsumerState<TwoFactorScreen> {
                   AppButton(
                     onPressed: isLoading ? null : _handleVerify,
                     isLoading: isLoading,
-                    child: const Text('Verify'),
+                    child: const AppText(AppString.verify),
                   ),
                   const SizedBox(height: 16),
                   if (_method != TwoFactorMethod.authenticator)
                     AppTextButton(
                       onPressed: () => _switchTo(TwoFactorMethod.authenticator),
-                      child: const Text('Use authenticator app'),
+                      child: const AppText(AppString.useAuthenticatorApp),
                     ),
                   if (_method != TwoFactorMethod.recoveryCode)
                     AppTextButton(
                       onPressed: () => _switchTo(TwoFactorMethod.recoveryCode),
-                      child: const Text('Use a recovery code'),
+                      child: const AppText(AppString.useARecoveryCode),
                     ),
                   AppTextButton(
                     onPressed: _sendingEmail ? () {} : _requestEmailCode,
@@ -241,7 +242,7 @@ class _TwoFactorScreenState extends ConsumerState<TwoFactorScreen> {
                   ),
                   AppTextButton(
                     onPressed: () => context.go(AppRoutes.login),
-                    child: const Text('Cancel'),
+                    child: const AppText(AppString.cancel),
                   ),
                 ],
               ),

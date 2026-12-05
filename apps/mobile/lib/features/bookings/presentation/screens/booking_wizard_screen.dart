@@ -15,6 +15,7 @@ import 'package:mobile/core/theme/app_colors.dart';
 import 'package:mobile/shared/widgets/app_dialog.dart';
 import 'package:mobile/shared/widgets/app_motion.dart';
 import 'package:mobile/shared/layout/app_layout.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// Book an appointment (MOB-2): choose Services, a location and a date and
 /// time for each, answer the questions, review, and confirm once.
@@ -58,7 +59,7 @@ class BookingWizardScreen extends ConsumerWidget {
         if (leave && context.mounted) context.pop();
       },
       child: Scaffold(
-        appBar: AppBar(title: const Text('Book an appointment')),
+        appBar: AppBar(title: const AppText(AppString.bookAnAppointment)),
         body: SafeArea(
           child: Stack(
             children: [

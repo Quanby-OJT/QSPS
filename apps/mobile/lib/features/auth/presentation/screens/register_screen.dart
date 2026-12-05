@@ -14,6 +14,7 @@ import 'package:mobile/shared/widgets/app_text_field.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_dialog.dart';
 import 'package:mobile/features/auth/presentation/widgets/auth_layout.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
@@ -126,7 +127,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Create Account')),
+      appBar: AppBar(title: const AppText(AppString.createAccount)),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -137,14 +138,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    'Join QSPS',
+                  AppText(
+                    AppString.joinQsps,
                     style: AuthStyles.title(theme),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 8),
-                  Text(
-                    'Create an account to get started',
+                  AppText(
+                    AppString.createAnAccountToGetStarted,
                     style: AuthStyles.subtitle(theme),
                     textAlign: TextAlign.center,
                   ),
@@ -204,8 +205,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
                           }),
                     controlAffinity: ListTileControlAffinity.leading,
                     contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      'I have read and accept the Privacy Notice',
+                    title: AppText(
+                      AppString.iHaveReadAndAcceptThe,
                       style: theme.textTheme.bodyMedium,
                     ),
                   ),
@@ -213,14 +214,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
                     alignment: Alignment.centerLeft,
                     child: AppTextButton(
                       onPressed: _showPrivacyNotice,
-                      child: const Text('Read the Privacy Notice'),
+                      child: const AppText(AppString.readThePrivacyNotice),
                     ),
                   ),
                   if (_showPrivacyError)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
-                      child: Text(
-                        'Please accept the Privacy Notice to create an account.',
+                      child: AppText(
+                        AppString.pleaseAcceptThePrivacyNoticeTo,
                         style: theme.textTheme.labelMedium?.copyWith(
                           color: theme.colorScheme.error,
                         ),
@@ -239,22 +240,22 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
                         ? null
                         : _handleSignUp,
                     isLoading: isLoading,
-                    child: const Text('Sign Up'),
+                    child: const AppText(AppString.signUp),
                   ),
                   const SizedBox(height: 24),
                   Wrap(
                     alignment: WrapAlignment.center,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Text(
-                        'Already have an account?',
+                      AppText(
+                        AppString.alreadyHaveAnAccount,
                         style: theme.textTheme.bodyLarge?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
                       AppTextButton(
                         onPressed: () => context.pop(),
-                        child: const Text('Sign In'),
+                        child: const AppText(AppString.signIn),
                       ),
                     ],
                   ),

@@ -10,6 +10,10 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  # RON-279: gen-l10n (strings in lib/l10n/app_en.arb) and PH formats.
+  flutter_localizations:
+    sdk: flutter
+  intl: any
 
   cupertino_icons: ^1.0.8
 
@@ -131,6 +135,9 @@ flutter_native_splash:
 
 flutter:
   uses-material-design: true
+  # RON-279: `flutter gen-l10n` (also run by `flutter pub get`) writes
+  # lib/l10n/gen from lib/l10n/app_en.arb; see l10n.yaml.
+  generate: true
 
   # The `.env` file is deliberately NOT bundled. A Flutter asset ships
   # inside the APK in cleartext and is readable by unzipping it, so config

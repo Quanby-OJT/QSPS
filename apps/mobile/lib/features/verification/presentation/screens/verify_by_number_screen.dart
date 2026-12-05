@@ -7,6 +7,7 @@ import 'package:mobile/features/verification/presentation/screens/verification_s
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_form.dart';
 import 'package:mobile/shared/layout/app_layout.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// Checks a document by the number printed on it and the 8-character code
 /// beside it, for when its QR code cannot be scanned.
@@ -62,7 +63,7 @@ class _VerifyByNumberScreenState extends State<VerifyByNumberScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Type the code')),
+      appBar: AppBar(title: const AppText(AppString.typeTheCode)),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: contentPadding(context, vertical: AppSpacing.s24),
@@ -71,9 +72,8 @@ class _VerifyByNumberScreenState extends State<VerifyByNumberScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  'Enter the document number and the verification code printed '
-                  'on the document.',
+                AppText(
+                  AppString.enterTheDocumentNumberAndThe,
                   style: theme.textTheme.bodyMedium,
                 ),
                 const SizedBox(height: AppSpacing.s16),
@@ -121,7 +121,7 @@ class _VerifyByNumberScreenState extends State<VerifyByNumberScreen> {
                 const SizedBox(height: AppSpacing.s16),
                 AppButton(
                   onPressed: _check,
-                  child: const Text('Check document'),
+                  child: const AppText(AppString.checkDocument),
                 ),
               ],
             ),

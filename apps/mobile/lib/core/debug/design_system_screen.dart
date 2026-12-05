@@ -10,6 +10,7 @@ import 'package:mobile/shared/widgets/app_text_field.dart';
 import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:mobile/shared/widgets/section_header.dart';
 import 'package:mobile/shared/widgets/status_chip.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// Debug-only gallery of every design-system component in light and dark.
 /// Registered at `/design-system` in debug builds only.
@@ -25,7 +26,7 @@ class DesignSystemScreen extends StatelessWidget {
       length: 2,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Design system'),
+          title: const AppText(AppString.designSystem),
           bottom: const TabBar(
             tabs: [
               Tab(text: 'Light'),
@@ -125,37 +126,41 @@ List<Widget> designSystemSections(BuildContext context) {
       ],
     ),
     const SectionHeader(title: 'Buttons'),
-    AppButton(onPressed: () {}, child: const Text('Primary')),
+    AppButton(onPressed: () {}, child: const AppText(AppString.primary)),
     const SizedBox(height: AppSpacing.s8),
     AppButton(
       onPressed: () {},
       icon: Icons.qr_code_2,
-      child: const Text('Primary with icon'),
+      child: const AppText(AppString.primaryWithIcon),
     ),
     const SizedBox(height: AppSpacing.s8),
     AppButton(
       onPressed: () {},
       isSecondary: true,
-      child: const Text('Secondary'),
+      child: const AppText(AppString.secondary),
     ),
     const SizedBox(height: AppSpacing.s8),
     AppButton(
       onPressed: () {},
       isDestructive: true,
-      child: const Text('Destructive'),
+      child: const AppText(AppString.destructive),
     ),
     const SizedBox(height: AppSpacing.s8),
-    const AppButton(onPressed: null, child: Text('Disabled')),
+    const AppButton(onPressed: null, child: AppText(AppString.disabled)),
     const SizedBox(height: AppSpacing.s8),
-    AppButton(onPressed: () {}, isLoading: true, child: const Text('Loading')),
-    AppTextButton(onPressed: () {}, child: const Text('Text button')),
+    AppButton(
+      onPressed: () {},
+      isLoading: true,
+      child: const AppText(AppString.loading),
+    ),
+    AppTextButton(onPressed: () {}, child: const AppText(AppString.textButton)),
     const SectionHeader(title: 'Card'),
     AppCard(
       padding: const EdgeInsets.all(AppSpacing.s16),
       onTap: () {},
       child: Row(
         children: [
-          const Expanded(child: Text('A tappable card')),
+          const Expanded(child: AppText(AppString.aTappableCard)),
           StatusChip(label: 'Paid', tone: StatusTone.good),
         ],
       ),
@@ -179,10 +184,10 @@ List<Widget> designSystemSections(BuildContext context) {
     AppDialogView(
       title: 'Sign out?',
       icon: Icons.logout,
-      content: const Text('AppDialog.confirm(context, ...)'),
+      content: const AppText(AppString.appdialogConfirmContext),
       actions: [
-        TextButton(onPressed: () {}, child: const Text('Cancel')),
-        FilledButton(onPressed: () {}, child: const Text('Sign out')),
+        TextButton(onPressed: () {}, child: const AppText(AppString.cancel)),
+        FilledButton(onPressed: () {}, child: const AppText(AppString.signOut)),
       ],
     ),
     const SectionHeader(title: 'Loading, empty and error'),

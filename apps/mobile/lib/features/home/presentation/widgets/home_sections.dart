@@ -19,6 +19,7 @@ import 'package:mobile/shared/widgets/app_card.dart';
 import 'package:mobile/shared/widgets/app_states.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:mobile/shared/widgets/app_motion.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// A heading for one part of the Home tab, announced as a heading.
 class HomeSectionTitle extends StatelessWidget {
@@ -95,15 +96,15 @@ class _NoUpcomingBooking extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'No upcoming visit',
+          AppText(
+            AppString.noUpcomingVisit,
             style: theme.textTheme.titleSmall?.copyWith(
               fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: AppSpacing.s4),
-          Text(
-            'Book a service and your next visit, with its QR code, shows here.',
+          AppText(
+            AppString.bookAServiceAndYourNext,
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -112,7 +113,7 @@ class _NoUpcomingBooking extends StatelessWidget {
           AppButton(
             onPressed: () => context.push(AppRoutes.book),
             icon: Icons.event_available_outlined,
-            child: const Text('Book a service'),
+            child: const AppText(AppString.bookAService),
           ),
         ],
       ),
@@ -161,8 +162,8 @@ class _NextVisitCard extends StatelessWidget {
           ),
         ],
         const SizedBox(height: AppSpacing.s8),
-        Text(
-          'Reference Number',
+        AppText(
+          AppString.referenceNumber,
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -218,8 +219,8 @@ class _NextVisitCard extends StatelessWidget {
               MediaQuery.textScalerOf(context).scale(1) <= 1.3;
           final hint = Padding(
             padding: const EdgeInsets.only(top: AppSpacing.s12),
-            child: Text(
-              'Show this QR code at the Bureau. Tap for details.',
+            child: AppText(
+              AppString.showThisQrCodeAtThe2,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -389,8 +390,8 @@ class AnnouncementsSection extends ConsumerWidget {
       ),
       data: (value) {
         if (value == null) {
-          return Text(
-            'No announcements right now.',
+          return AppText(
+            AppString.noAnnouncementsRightNow,
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),

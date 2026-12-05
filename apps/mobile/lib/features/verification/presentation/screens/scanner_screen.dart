@@ -12,6 +12,7 @@ import 'package:mobile/features/verification/presentation/widgets/scanner_types.
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/core/theme/app_colors.dart';
 import 'package:mobile/shared/layout/app_layout.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// Scans the QR code on a Bureau of Quarantine document and shows whether the
 /// document is genuine.
@@ -83,7 +84,7 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> {
     final buildScanner = ref.watch(scannerViewBuilderProvider);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Verify a document'),
+        title: const AppText(AppString.verifyADocument),
         actions: [
           IconButton(
             tooltip: 'Type the code instead',
@@ -145,8 +146,8 @@ class _ScanFrame extends StatelessWidget {
         const SizedBox(height: AppSpacing.s16),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s24),
-          child: Text(
-            'Point the camera at the QR code on the document or e-Receipt.',
+          child: AppText(
+            AppString.pointTheCameraAtTheQr,
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium?.copyWith(
               color: colors.onCamera,
@@ -220,13 +221,16 @@ class _ProblemView extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.s24),
               if (problem != ScannerProblem.unsupported) ...[
-                AppButton(onPressed: onRetry, child: const Text('Try again')),
+                AppButton(
+                  onPressed: onRetry,
+                  child: const AppText(AppString.tryAgain),
+                ),
                 const SizedBox(height: AppSpacing.s8),
               ],
               AppButton(
                 onPressed: onTypeInstead,
                 isSecondary: true,
-                child: const Text('Type the code instead'),
+                child: const AppText(AppString.typeTheCodeInstead),
               ),
             ],
           ),

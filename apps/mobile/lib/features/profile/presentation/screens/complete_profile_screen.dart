@@ -9,6 +9,7 @@ import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/core/theme/app_styles.dart';
 import 'package:mobile/shared/layout/app_layout.dart';
 import 'package:mobile/shared/widgets/app_form.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// The "Complete your profile" form (MOB-1), the same five fields as the web.
 ///
@@ -87,8 +88,8 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen>
                 children: [
                   Semantics(
                     header: true,
-                    child: Text(
-                      'Complete your profile',
+                    child: AppText(
+                      AppString.completeYourProfile,
                       style: theme.textTheme.headlineMedium?.copyWith(
                         fontWeight: FontWeight.w600,
                         color: theme.colorScheme.onSurface,
@@ -99,8 +100,8 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen>
                     ),
                   ),
                   const SizedBox(height: AppSpacing.s8),
-                  Text(
-                    'We need a few details before you can book BOQ services.',
+                  AppText(
+                    AppString.weNeedAFewDetailsBefore,
                     style: theme.textTheme.bodyLarge?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                       height: 1.47,
@@ -116,14 +117,14 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen>
                   AppButton(
                     onPressed: isSubmitting ? null : _handleSave,
                     isLoading: isSubmitting,
-                    child: const Text('Save and continue'),
+                    child: const AppText(AppString.saveAndContinue),
                   ),
                   const SizedBox(height: AppSpacing.s16),
                   AppTextButton(
                     onPressed: isSubmitting
                         ? null
                         : () => ref.read(authStateProvider.notifier).signOut(),
-                    child: const Text('Sign out'),
+                    child: const AppText(AppString.signOut),
                   ),
                 ],
               ),

@@ -10,6 +10,7 @@ import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_states.dart';
 import 'package:mobile/shared/layout/app_layout.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// What the receipt screen needs to open.
 class ReceiptArgs {
@@ -116,7 +117,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
     final file = receipt.value?.data;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('e-Receipt')),
+      appBar: AppBar(title: const AppText(AppString.eReceipt)),
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -216,7 +217,7 @@ class _ReceiptActionsBar extends StatelessWidget {
           onPressed: idle ? onDownload : null,
           isLoading: busy == _ReceiptBusy.saving,
           icon: Icons.download_outlined,
-          child: const Text('Download PDF'),
+          child: const AppText(AppString.downloadPdf),
         ),
         const SizedBox(height: AppSpacing.s12),
         Row(
@@ -230,7 +231,7 @@ class _ReceiptActionsBar extends StatelessWidget {
                       : null,
                   isLoading: busy == _ReceiptBusy.sharing,
                   icon: Icons.share_outlined,
-                  child: const Text('Share'),
+                  child: const AppText(AppString.share),
                 ),
               ),
             ),
@@ -241,7 +242,7 @@ class _ReceiptActionsBar extends StatelessWidget {
                 onPressed: idle ? onPrint : null,
                 isLoading: busy == _ReceiptBusy.printing,
                 icon: Icons.print_outlined,
-                child: const Text('Print'),
+                child: const AppText(AppString.print),
               ),
             ),
           ],
@@ -280,7 +281,7 @@ class _ReceiptHeading extends StatelessWidget {
         ),
         if (transaction != null)
           Text(
-            'Transaction number $transaction',
+            context.l10n.transactionNumber2(transaction),
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),

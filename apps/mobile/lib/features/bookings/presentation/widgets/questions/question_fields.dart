@@ -9,6 +9,7 @@ import 'package:mobile/features/bookings/presentation/providers/bookings_provide
 import 'package:mobile/features/bookings/presentation/widgets/questions/question_field_data.dart';
 import 'package:mobile/features/bookings/presentation/widgets/questions/question_scaffold.dart';
 import 'package:mobile/shared/widgets/app_text_field.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 String _textOf(Object? value) =>
     value is String || value is num ? value.toString() : '';
@@ -181,8 +182,8 @@ class YesNoQuestion extends StatelessWidget {
         emptySelectionAllowed: true,
         showSelectedIcon: false,
         segments: const [
-          ButtonSegment(value: true, label: Text('Yes')),
-          ButtonSegment(value: false, label: Text('No')),
+          ButtonSegment(value: true, label: AppText(AppString.yes)),
+          ButtonSegment(value: false, label: AppText(AppString.no)),
         ],
         selected: value is bool ? {value} : <bool>{},
         onSelectionChanged: (selection) =>
@@ -349,8 +350,8 @@ class _FileQuestionState extends ConsumerState<FileQuestion> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'PDF, JPG or PNG, up to 5 MB.',
+          AppText(
+            AppString.pdfJpgOrPngUpTo,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -365,7 +366,7 @@ class _FileQuestionState extends ConsumerState<FileQuestion> {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 ),
                 SizedBox(width: AppSpacing.s8),
-                Text('Uploading'),
+                AppText(AppString.uploading),
               ],
             )
           else if (attached)
@@ -381,7 +382,7 @@ class _FileQuestionState extends ConsumerState<FileQuestion> {
                 ),
                 TextButton(
                   onPressed: () => data.onChanged(null),
-                  child: const Text('Remove'),
+                  child: const AppText(AppString.remove),
                 ),
               ],
             )
@@ -389,7 +390,7 @@ class _FileQuestionState extends ConsumerState<FileQuestion> {
             OutlinedButton.icon(
               onPressed: _choose,
               icon: const Icon(Icons.upload_file),
-              label: const Text('Choose a file'),
+              label: const AppText(AppString.chooseAFile),
             ),
           if (_problem != null) ...[
             const SizedBox(height: AppSpacing.s4),

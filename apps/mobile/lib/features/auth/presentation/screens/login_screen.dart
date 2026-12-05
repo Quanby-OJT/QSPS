@@ -14,6 +14,7 @@ import 'package:mobile/shared/widgets/app_text_field.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/brand_logo.dart';
 import 'package:mobile/features/auth/presentation/widgets/auth_layout.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -115,14 +116,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SubmitGuard {
                 children: [
                   const BrandLogo(size: 88),
                   const SizedBox(height: 32),
-                  Text(
-                    'Welcome Back',
+                  AppText(
+                    AppString.welcomeBack,
                     style: AuthStyles.title(theme),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 8),
-                  Text(
-                    'Sign in to continue',
+                  AppText(
+                    AppString.signInToContinue,
                     style: AuthStyles.subtitle(theme),
                     textAlign: TextAlign.center,
                   ),
@@ -151,7 +152,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SubmitGuard {
                     alignment: Alignment.centerRight,
                     child: AppTextButton(
                       onPressed: () => context.push(AppRoutes.forgotPassword),
-                      child: const Text('Forgot password?'),
+                      child: const AppText(AppString.forgotPassword),
                     ),
                   ),
                   if (CaptchaConstants.isEnabled) ...[
@@ -167,29 +168,29 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SubmitGuard {
                         ? null
                         : _handleSignIn,
                     isLoading: isLoading,
-                    child: const Text('Sign In'),
+                    child: const AppText(AppString.signIn),
                   ),
                   const SizedBox(height: 24),
                   Wrap(
                     alignment: WrapAlignment.center,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Text(
-                        "Don't have an account?",
+                      AppText(
+                        AppString.donTHaveAnAccount,
                         style: theme.textTheme.bodyLarge?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
                       AppTextButton(
                         onPressed: () => context.push(AppRoutes.register),
-                        child: const Text('Sign Up'),
+                        child: const AppText(AppString.signUp),
                       ),
                     ],
                   ),
                   Center(
                     child: AppTextButton(
                       onPressed: () => context.push(AppRoutes.help),
-                      child: const Text('Need help?'),
+                      child: const AppText(AppString.needHelp),
                     ),
                   ),
                 ],

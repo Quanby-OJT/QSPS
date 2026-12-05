@@ -4,6 +4,7 @@ import 'package:mobile/features/auth/presentation/providers/app_lock_provider.da
 import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:mobile/shared/widgets/section_header.dart';
 import 'package:mobile/shared/widgets/settings_group.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// The Settings switch for fingerprint / face unlock (MOB-1).
 ///
@@ -28,11 +29,8 @@ class BiometricUnlockTile extends ConsumerWidget {
           children: [
             SwitchListTile(
               secondary: const Icon(Icons.fingerprint),
-              title: const Text('Unlock with fingerprint or face'),
-              subtitle: const Text(
-                'Ask for it when you open the app. Your screen lock works '
-                'too.',
-              ),
+              title: const AppText(AppString.unlockWithFingerprintOrFace),
+              subtitle: const AppText(AppString.askForItWhenYouOpen),
               value: enabled,
               onChanged: enabledState.isLoading
                   ? null
