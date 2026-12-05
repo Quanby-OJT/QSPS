@@ -13,6 +13,7 @@ import {
 	MyCollectionsController,
 } from "./collection-reports.controller"
 import { CollectionReportService } from "./collection-reports.service"
+import { DemoChannelsSyncService } from "./demo-channels-sync.service"
 import { KioskController, KioskDevicesController } from "./kiosks.controller"
 import { KioskService } from "./kiosks.service"
 import { PaymentExceptionsController } from "./payment-exceptions.controller"
@@ -53,6 +54,7 @@ import { RefundRequestService } from "./refund-requests.service"
 		RefundRequestService,
 		KioskService,
 		CollectionReportService,
+		DemoChannelsSyncService,
 		PaymentProviderRegistry,
 		{ provide: PAYMENT_PROVIDERS, useFactory: buildPaymentProviders },
 	],

@@ -424,3 +424,5 @@ Optional: `DEMO_BANNER_TEXT` (banner wording) and `DEMO_GATEWAY_SECRET` (signs d
 ### Demo gateways and mock checkout (RON-285)
 
 With `DEMO_MODE` on, `demo-gcash`, `demo-maya`, `demo-card` and `demo-linkbiz` are registered (`src/modules/v1/payments/providers/demo/`). Their checkout URL is the web page `/demo-checkout/<provider>/<transaction number>`, signed with `DEMO_GATEWAY_SECRET`. The page reads `GET /api/v1/demo/checkout/{providerCode}/{transactionNumber}` and posts the chosen outcome (success, failure, cancel, timeout) to `.../complete`; the API turns it into a signed notification and runs it through `PaymentService.handleNotification`, the same path as `POST /api/v1/payments/notifications/{code}`. Both routes answer 404 with demo mode off. Details and the outcome table: `docs/demo/DEMO-MODE.md`.
+
+At startup, `DemoChannelsSyncService` (RON-286) links the seeded `gcash`, `maya`, `card` and `linkbiz` channels to their demo gateways and enables them while `DEMO_MODE` is on (only when they have no provider or a `demo-*` one), and disables channels pointing at `demo-*` gateways while it is off. Each change is audited as a System action.

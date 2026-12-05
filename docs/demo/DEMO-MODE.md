@@ -82,6 +82,24 @@ automatically at startup). Paying through it:
   payment are listed on the Payment exceptions screen.
 - Refunds of demo payments use the normal refund request flow.
 
+## Channel sync at startup (RON-286)
+
+The seeded channels `gcash`, `maya`, `card` and `linkbiz` (Landbank Link.Biz)
+follow the switch each time the API starts (`DemoChannelsSyncService`):
+
+- `DEMO_MODE` on: a channel with no provider, or a `demo-*` one, is pointed
+  at its demo gateway (`linkbiz` -> `demo-linkbiz`, and so on) and enabled. A
+  channel an administrator already pointed at a real gateway or at `fake` is
+  left alone.
+- `DEMO_MODE` off: every enabled channel still pointing at a `demo-*` gateway
+  is disabled. The provider code is kept, so turning demo mode back on
+  restores it. It is not offered at checkout in either case, because the
+  demo gateway is not registered.
+- Each change is audited as a System action (domain
+  `payments.demo-channel-sync`, actions `payment_channel.demo_link` and
+  `payment_channel.demo_disable`). It does not go through change approval
+  (ADM-10): it follows the deployment's switch, not a person's request.
+
 ## Flagged data
 
 - `payments.is_simulated` (boolean, not null, default false). Set from the
