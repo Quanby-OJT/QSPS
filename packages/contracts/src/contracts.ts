@@ -985,6 +985,23 @@ export {
 	type SetChangeApprovalSetting,
 } from "./modules/v1/change-requests/change-requests.schema.js"
 
+// RON-290: demo mode (WT-A block)
+export { DemoModeStatusSchema, type DemoModeStatus } from "./modules/v1/mobile/mobile.schema.js"
+export {
+	SIMULATED_FILTERS,
+	SimulatedFilterSchema,
+	type SimulatedFilter,
+} from "./modules/v1/reports/sales-report.schema.js"
+export { demoCheckoutContract } from "./modules/v1/payments/demo-checkout.contract.js"
+export * from "./modules/v1/payments/demo-checkout.schema.js"
+export {
+	PAYMENT_TIMEOUT_DAYS,
+	PaymentTimeoutSchema,
+	type PaymentTimeout,
+} from "./modules/v1/payments/payment-exceptions.schema.js"
+export { settlementContract } from "./modules/v1/payments/settlement.contract.js"
+export * from "./modules/v1/payments/settlement.schema.js"
+
 // RON-244: archived notification and payment event retrieval.
 export { archiveContract } from "./modules/v1/archive/archive.contract.js"
 export {

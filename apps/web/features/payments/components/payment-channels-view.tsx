@@ -28,6 +28,7 @@ import {
 } from "@/core/components/ui/table"
 import { ApiError } from "@/core/lib/api-error"
 import { pendingApprovalMessage } from "@/features/change-approvals/lib/change-values"
+import { DemoMarker } from "@/features/demo/components/demo-banner"
 import {
 	usePaymentChannelSettingsQuery,
 	useUpdatePaymentChannelMutation,
@@ -81,6 +82,7 @@ export function PaymentChannelsView() {
 	const [saveKey, setSaveKey] = useState(() => crypto.randomUUID())
 
 	const providerCodes = settings.data?.providerCodes ?? []
+	const simulatedCodes = settings.data?.simulatedProviderCodes ?? []
 
 	function startEdit(channel: PaymentChannel) {
 		setEditing(channel)
@@ -175,7 +177,10 @@ export function PaymentChannelsView() {
 						<TableBody>
 							{settings.data.channels.map(channel => (
 								<TableRow key={channel.code}>
-									<TableCell className="font-medium">{channel.name}</TableCell>
+									<TableCell className="font-medium">
+										{channel.name}
+										{channel.isSimulated ? <DemoMarker className="ml-2" /> : null}
+									</TableCell>
 									<TableCell className="font-mono text-xs">{channel.code}</TableCell>
 									<TableCell className="font-mono text-xs">{channel.providerCode ?? "—"}</TableCell>
 									<TableCell>{describeFee(channel)}</TableCell>
@@ -234,7 +239,7 @@ export function PaymentChannelsView() {
 										<option value="">No provider</option>
 										{providerCodes.map(code => (
 											<option key={code} value={code}>
-												{code}
+												{simulatedCodes.includes(code) ? `${code} (demo simulator)` : code}
 											</option>
 										))}
 									</select>

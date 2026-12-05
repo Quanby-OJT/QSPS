@@ -1,6 +1,20 @@
 import { Injectable } from "@nestjs/common"
 import { ORPCError } from "@orpc/server"
-import { and, asc, desc, eq, exists, gte, ilike, inArray, lt, or, sql, type SQL } from "drizzle-orm"
+import {
+	and,
+	asc,
+	desc,
+	eq,
+	exists,
+	gte,
+	ilike,
+	inArray,
+	lt,
+	not,
+	or,
+	sql,
+	type SQL,
+} from "drizzle-orm"
 import { alias } from "drizzle-orm/pg-core"
 
 import {
@@ -24,6 +38,7 @@ import { inScope, scopeCondition, type ResolvedScope } from "@/common/scope/scop
 import { ScopeService } from "@/common/scope/scope.service"
 import { displayEmail, NO_EMAIL_LABEL } from "@/common/users/placeholder-email"
 
+import { transactionNumberOf } from "../payments/transaction-number"
 import { aggregateReport } from "./report-aggregation"
 import { reportPeriodBounds, type ReportPeriod } from "./report-period"
 
@@ -36,6 +51,8 @@ type TransactionFilters = {
 	status?: string
 	channel?: string
 	actor?: string
+	/** RON-290: leave out or show only bookings with a simulated (demo) payment. */
+	simulated?: "include" | "exclude" | "only"
 }
 
 type TransactionExportFilters = TransactionFilters & {
@@ -169,6 +186,9 @@ export class ReportsService {
 				channel: payments.channelCode,
 				createdAt: payments.createdAt,
 				receiptNumber: receipts.receiptNumber,
+				providerCode: payments.providerCode,
+				providerReference: payments.providerReference,
+				isSimulated: payments.isSimulated,
 			})
 			.from(payments)
 			.leftJoin(receipts, eq(receipts.paymentId, payments.id))
@@ -182,6 +202,8 @@ export class ReportsService {
 				channel: string
 				createdAt: Date
 				receiptNumber: string | null
+				transactionNumber: string | null
+				isSimulated: boolean
 			}
 		>()
 		for (const row of paymentRows) {
@@ -191,6 +213,8 @@ export class ReportsService {
 					channel: row.channel,
 					createdAt: row.createdAt,
 					receiptNumber: row.receiptNumber,
+					transactionNumber: transactionNumberOf(row),
+					isSimulated: row.isSimulated,
 				})
 			}
 		}
@@ -225,6 +249,8 @@ export class ReportsService {
 					latestPaymentStatus: payment?.status ?? null,
 					latestChannel: payment?.channel ?? null,
 					latestReceiptNumber: payment?.receiptNumber ?? null,
+					latestTransactionNumber: payment?.transactionNumber ?? null,
+					latestIsSimulated: payment?.isSimulated ?? false,
 					lastActivityAt: (payment?.createdAt ?? row.updatedAt).toISOString(),
 					lastActor: creatorNames.get(row.createdBy) ?? null,
 				}
@@ -307,6 +333,7 @@ export class ReportsService {
 				amountCentavos: payments.amountCentavos,
 				convenienceFeeCentavos: payments.convenienceFeeCentavos,
 				needsReview: payments.needsReview,
+				isSimulated: payments.isSimulated,
 				collectedByName: collector.name,
 				tenderType: payments.tenderType,
 				createdAt: payments.createdAt,
@@ -424,6 +451,7 @@ export class ReportsService {
 				amountCentavos: row.amountCentavos,
 				convenienceFeeCentavos: row.convenienceFeeCentavos,
 				needsReview: row.needsReview,
+				isSimulated: row.isSimulated,
 				collectedBy: row.collectedByName,
 				tenderType: row.tenderType,
 				createdAt: row.createdAt.toISOString(),
@@ -535,11 +563,21 @@ export class ReportsService {
 					.innerJoin(payments, eq(payments.id, receipts.paymentId))
 					.where(and(eq(payments.bookingId, bookings.id), ilike(receipts.receiptNumber, pattern)))
 			)
+			// RON-285: a gateway transaction number finds its booking too.
+			const transactionMatch = exists(
+				db
+					.select({ id: payments.id })
+					.from(payments)
+					.where(
+						and(eq(payments.bookingId, bookings.id), ilike(payments.providerReference, pattern))
+					)
+			)
 			const match = or(
 				ilike(bookings.referenceNumber, pattern),
 				ilike(users.name, pattern),
 				ilike(users.email, pattern),
-				receiptMatch
+				receiptMatch,
+				transactionMatch
 			)
 			if (match) conditions.push(match)
 		}
@@ -582,6 +620,16 @@ export class ReportsService {
 						)
 				)
 			)
+		}
+
+		if (filters.simulated === "exclude" || filters.simulated === "only") {
+			const simulatedPayment = exists(
+				db
+					.select({ id: payments.id })
+					.from(payments)
+					.where(and(eq(payments.bookingId, bookings.id), eq(payments.isSimulated, true)))
+			)
+			conditions.push(filters.simulated === "only" ? simulatedPayment : not(simulatedPayment))
 		}
 
 		if (filters.actor) {

@@ -152,6 +152,13 @@ export const navItems: readonly DashboardNavItem[] = [
 		requiredPermission: "payments.deposits:verify",
 	},
 	{
+		// RON-287 (PAY-8): provider settlement files against QSPS payments. Auditors read only.
+		label: "Settlement reconciliation",
+		href: "/settlement-reconciliation",
+		icon: CheckmarkCircle02Icon,
+		requiredPermission: ["payments.reconciliation:read", "payments.deposits:verify"],
+	},
+	{
 		label: "User Management",
 		href: "/user-management",
 		icon: UserMultipleIcon,

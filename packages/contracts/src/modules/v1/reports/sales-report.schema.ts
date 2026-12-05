@@ -4,6 +4,15 @@ const date = z.iso.date().refine(value => value >= "1900-01-01" && value <= "999
 	message: "Enter a date from 1900 to 9998.",
 })
 
+/**
+ * RON-290: which payments a report counts by their demo flag. `include`
+ * (the default) counts everything, `exclude` leaves simulated payments out,
+ * `only` shows just them.
+ */
+export const SIMULATED_FILTERS = ["include", "exclude", "only"] as const
+export const SimulatedFilterSchema = z.enum(SIMULATED_FILTERS)
+export type SimulatedFilter = z.infer<typeof SimulatedFilterSchema>
+
 const range = {
 	dateFrom: date,
 	dateTo: date,
@@ -11,6 +20,7 @@ const range = {
 	serviceCategoryId: z.coerce.number().int().positive().optional(),
 	channel: z.string().trim().min(1).max(80).optional(),
 	cashier: z.string().trim().min(1).max(200).optional(),
+	simulated: SimulatedFilterSchema.optional(),
 }
 
 function validRange(input: { dateFrom: string; dateTo: string }) {
@@ -54,6 +64,10 @@ const row = z.object({
 	client: z.string(),
 	services: z.array(z.string()),
 	channel: z.string(),
+	/** RON-285: the gateway transaction number; null for onsite and legacy payments. */
+	transactionNumber: z.string().nullable().default(null),
+	/** RON-290: a simulated (demo) payment. */
+	isSimulated: z.boolean().default(false),
 	cashier: z.string().nullable(),
 	section: z.enum(["collection", "refund", "forfeiture"]),
 })

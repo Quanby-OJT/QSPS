@@ -22,3 +22,16 @@ export const MobileMinVersionSchema = z.object({
 
 export type PlatformMinVersion = z.infer<typeof PlatformMinVersionSchema>
 export type MobileMinVersion = z.infer<typeof MobileMinVersionSchema>
+
+/**
+ * RON-290: whether this deployment runs in demo mode, for the banner every
+ * client (web, kiosk, mobile) shows while it is on. Public: it holds no
+ * secret, and a signed-out screen must show the banner too.
+ */
+export const DemoModeStatusSchema = z.object({
+	demoMode: z.boolean(),
+	/** The banner text; null when demo mode is off. */
+	demoBannerText: z.string().nullable(),
+})
+
+export type DemoModeStatus = z.infer<typeof DemoModeStatusSchema>
