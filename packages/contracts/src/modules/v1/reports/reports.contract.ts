@@ -11,7 +11,11 @@ import {
 	CustomReportSaveSchema,
 	CustomReportSummarySchema,
 } from "./custom-reports.schema.js"
-import { SalesReportQuerySchema, SalesReportSchema } from "./sales-report.schema.js"
+import {
+	SalesReportQuerySchema,
+	SalesReportSchema,
+	SimulatedFilterSchema,
+} from "./sales-report.schema.js"
 
 const ReportPeriodSchema = z.enum(["day", "week", "month", "year"])
 
@@ -87,6 +91,8 @@ const TransactionFiltersSchema = z.object({
 		.optional(),
 	channel: z.string().trim().min(1).max(80).optional(),
 	actor: z.string().trim().min(1).max(255).optional(),
+	/** RON-290: leave out (or show only) bookings with a simulated (demo) payment. */
+	simulated: SimulatedFilterSchema.optional(),
 })
 const ListTransactionsInputSchema = TransactionFiltersSchema.extend({
 	page: z.coerce.number().int().min(1).default(1),
@@ -107,6 +113,10 @@ const TransactionListRowSchema = z.object({
 	latestPaymentStatus: z.string().nullable(),
 	latestChannel: z.string().nullable(),
 	latestReceiptNumber: z.string().nullable(),
+	/** RON-285: the latest payment's gateway transaction number. */
+	latestTransactionNumber: z.string().nullable().default(null),
+	/** RON-290: the latest payment is simulated (demo). */
+	latestIsSimulated: z.boolean().default(false),
 	lastActivityAt: z.string().nullable(),
 	lastActor: z.string().nullable(),
 })
@@ -157,6 +167,8 @@ const TransactionDetailResponseSchema = z.object({
 			amountCentavos: z.number().int().nonnegative(),
 			convenienceFeeCentavos: z.number().int().nonnegative(),
 			needsReview: z.boolean(),
+			/** RON-290: a simulated (demo) payment. */
+			isSimulated: z.boolean().default(false),
 			collectedBy: z.string().nullable(),
 			tenderType: z.string().nullable(),
 			createdAt: z.string(),

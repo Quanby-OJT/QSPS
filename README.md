@@ -352,6 +352,8 @@ ON CONFLICT DO NOTHING;
 
 From then on, the Super Admin grants every other role from User Management.
 
+**Assign a second Super Admin straight away (R209, RON-254).** Major configuration changes (fees, policy values, roles, payment channels, and switching approval off) wait in Change approvals until someone _other than the requester_ approves them. With only one approver nothing held can ever be approved. Repeat step 2 for a second person, or give another account `settings.changes:approve`. Until then the admin dashboard shows a warning. Requests made while there was one approver can be approved once the second exists. See `apps/backend/README.md`, "Change approvals (ADM-10)".
+
 ## Web e2e (Playwright)
 
 Authenticated projects stay off until `E2E_AUTH_API_URL` is set. Leave

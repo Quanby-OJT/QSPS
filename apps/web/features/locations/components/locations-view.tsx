@@ -8,6 +8,16 @@ import { toast } from "sonner"
 import { MAX_CARD_OFFSET_MM, type CreateLocationInput, type Location } from "@repo/contracts"
 
 import { PageHeader } from "@/core/components/page-header"
+import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+} from "@/core/components/ui/alert-dialog"
 import { Badge } from "@/core/components/ui/badge"
 import { Button } from "@/core/components/ui/button"
 import {
@@ -33,6 +43,7 @@ import { useHydrated } from "@/core/hooks/use-hydrated"
 import { useIsQueryLoading } from "@/services/tanstack-query/use-query-loading"
 import {
 	useCreateLocationMutation,
+	useDeleteLocationMutation,
 	useLocationsQuery,
 	useSetLocationActiveMutation,
 	useUpdateLocationMutation,
@@ -74,6 +85,8 @@ export function LocationsView() {
 	const createLocation = useCreateLocationMutation()
 	const updateLocation = useUpdateLocationMutation()
 	const setActive = useSetLocationActiveMutation()
+	const deleteLocation = useDeleteLocationMutation()
+	const [locationToDelete, setLocationToDelete] = useState<Location | null>(null)
 	const isQueryLoading = useIsQueryLoading()
 	const hydrated = useHydrated()
 	const [dialogOpen, setDialogOpen] = useState(false)
@@ -148,6 +161,25 @@ export function LocationsView() {
 		}
 	}
 
+	/**
+	 * RON-251: the server checks every reference. A refused delete keeps the
+	 * dialog's reason in a toast that tells the admin to disable instead.
+	 */
+	async function confirmDelete() {
+		const location = locationToDelete
+		if (!location) return
+		try {
+			await deleteLocation.mutateAsync(location.code)
+			toast.success(`Location ${location.code} deleted`)
+		} catch (error) {
+			toast.error(error instanceof Error ? error.message : "Could not delete location", {
+				duration: 10_000,
+			})
+		} finally {
+			setLocationToDelete(null)
+		}
+	}
+
 	return (
 		<section className="flex w-full flex-col gap-6">
 			<PageHeader
@@ -203,7 +235,7 @@ export function LocationsView() {
 									<TableCell>{location.name}</TableCell>
 									<TableCell className="max-w-72 whitespace-normal">{location.address}</TableCell>
 									<TableCell>{location.region}</TableCell>
-									<TableCell className="text-muted-foreground text-sm whitespace-nowrap">
+									<TableCell className="text-muted-foreground whitespace-nowrap text-sm">
 										X {formatOffset(location.cardOffsetXMm)} · Y{" "}
 										{formatOffset(location.cardOffsetYMm)}
 									</TableCell>
@@ -225,6 +257,14 @@ export function LocationsView() {
 											>
 												{location.isActive ? "Disable" : "Enable"}
 											</Button>
+											<Button
+												variant="destructive"
+												size="sm"
+												disabled={deleteLocation.isPending}
+												onClick={() => setLocationToDelete(location)}
+											>
+												Delete
+											</Button>
 										</div>
 									</TableCell>
 								</TableRow>
@@ -233,6 +273,32 @@ export function LocationsView() {
 					</Table>
 				</div>
 			)}
+
+			<AlertDialog
+				open={Boolean(locationToDelete)}
+				onOpenChange={open => !open && setLocationToDelete(null)}
+			>
+				<AlertDialogContent>
+					<AlertDialogHeader>
+						<AlertDialogTitle>Delete location</AlertDialogTitle>
+						<AlertDialogDescription>
+							{locationToDelete
+								? `Delete ${locationToDelete.code} (${locationToDelete.name})? This cannot be undone. A location that has bookings, schedule slots, staff scopes, kiosks or documents cannot be deleted; disable it instead.`
+								: ""}
+						</AlertDialogDescription>
+					</AlertDialogHeader>
+					<AlertDialogFooter>
+						<AlertDialogCancel>Cancel</AlertDialogCancel>
+						<AlertDialogAction
+							variant="destructive"
+							onClick={() => void confirmDelete()}
+							disabled={deleteLocation.isPending}
+						>
+							{deleteLocation.isPending ? "Deleting…" : "Delete location"}
+						</AlertDialogAction>
+					</AlertDialogFooter>
+				</AlertDialogContent>
+			</AlertDialog>
 
 			<Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
 				<DialogContent className="sm:max-w-lg">

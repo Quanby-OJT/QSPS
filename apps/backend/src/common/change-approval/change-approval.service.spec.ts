@@ -103,7 +103,12 @@ function fakeDatabase(selects: unknown[][], approvers: string[] = []) {
 
 describe("ChangeApprovalService", () => {
 	let audit: { record: jest.Mock }
-	let policy: { changeApprovalRequired: jest.Mock; setChangeApprovalRequired: jest.Mock }
+	let policy: {
+		changeApprovalRequired: jest.Mock
+		setChangeApprovalRequired: jest.Mock
+		writeChangeApprovalRequired: jest.Mock
+		invalidate: jest.Mock
+	}
 	let service: ChangeApprovalService
 	const enqueue = jest.mocked(NotificationService.enqueueForStaff)
 
@@ -118,6 +123,8 @@ describe("ChangeApprovalService", () => {
 				payment_channel: true,
 			}),
 			setChangeApprovalRequired: jest.fn().mockResolvedValue(undefined),
+			writeChangeApprovalRequired: jest.fn().mockResolvedValue(undefined),
+			invalidate: jest.fn().mockResolvedValue(undefined),
 		}
 		service = new ChangeApprovalService(
 			audit as unknown as AuditService,
@@ -336,27 +343,238 @@ describe("ChangeApprovalService", () => {
 	})
 
 	describe("settings", () => {
-		it("lists every type with its label and whether it needs approval", async () => {
+		it("lists every type with its label, whether it needs approval, and any waiting switch-off", async () => {
+			fakeDatabase([[{ id: 9, targetId: "policy_value" }]])
+
 			await expect(service.settings()).resolves.toEqual([
-				{ type: "service_fee", label: "Service fees", required: true },
-				{ type: "policy_value", label: "Policy values", required: true },
-				{ type: "role_permissions", label: "Roles and permissions", required: true },
+				{
+					type: "service_fee",
+					label: "Service fees",
+					required: true,
+					pendingChangeRequestId: null,
+				},
+				{
+					type: "policy_value",
+					label: "Policy values",
+					required: true,
+					pendingChangeRequestId: 9,
+				},
+				{
+					type: "role_permissions",
+					label: "Roles and permissions",
+					required: true,
+					pendingChangeRequestId: null,
+				},
 				{
 					type: "payment_channel",
 					label: "Payment channels and convenience fees",
 					required: true,
+					pendingChangeRequestId: null,
 				},
 			])
 		})
+	})
 
-		it("switches a type through PolicyService, which audits it", async () => {
+	// RON-253 (TOR R209, R047): switching approval off is itself held.
+	describe("setSetting", () => {
+		it("holds switching approval off as a pending change request instead of applying it", async () => {
+			const database = fakeDatabase([[], []], ["super-1", "super-2"])
+
 			await service.setSetting("policy_value", false, "super-1")
 
-			expect(policy.setChangeApprovalRequired).toHaveBeenCalledWith(
+			expect(policy.setChangeApprovalRequired).not.toHaveBeenCalled()
+			expect(policy.writeChangeApprovalRequired).not.toHaveBeenCalled()
+			expect(database.inserts[0]).toMatchObject({
+				type: "approval_setting",
+				targetId: "policy_value",
+				targetLabel: "Policy values",
+				payload: { type: "policy_value", required: false },
+				oldValue: { required: true },
+				newValue: { required: false },
+				requestedBy: "super-1",
+			})
+			expect(audit.record).toHaveBeenCalledWith(
+				expect.objectContaining({ action: "change_request.submit", actorId: "super-1" }),
+				database.handle
+			)
+			expect(enqueue).toHaveBeenCalledWith(database.handle, "super-2", "change_request_pending", 5)
+		})
+
+		it("holds the switch-off even when nothing else can be approved (it is never switchable)", async () => {
+			const database = fakeDatabase([[], []])
+
+			await expect(
+				service.submit(
+					"approval_setting",
+					{
+						targetId: "service_fee",
+						targetLabel: "Service fees",
+						payload: { type: "service_fee", required: false },
+						oldValue: { required: true },
+						newValue: { required: false },
+					},
+					"super-1"
+				)
+			).resolves.toBe(5)
+			expect(database.inserts).toHaveLength(1)
+		})
+
+		it("refuses a second switch-off request for the same type while one waits", async () => {
+			const database = fakeDatabase([[{ id: 3 }]])
+
+			await expect(service.setSetting("policy_value", false, "super-1")).rejects.toMatchObject({
+				code: "CONFLICT",
+			})
+			expect(database.inserts).toHaveLength(0)
+		})
+
+		it("does nothing when approval is already off for the type", async () => {
+			policy.changeApprovalRequired.mockResolvedValue({
+				service_fee: true,
+				policy_value: false,
+				role_permissions: true,
+				payment_channel: true,
+			})
+			const database = fakeDatabase([[]])
+
+			await service.setSetting("policy_value", false, "super-1")
+
+			expect(database.inserts).toHaveLength(0)
+			expect(policy.setChangeApprovalRequired).not.toHaveBeenCalled()
+		})
+
+		it("re-enables approval at once: the safer direction needs no second approver", async () => {
+			const database = fakeDatabase([[]])
+
+			await service.setSetting("policy_value", true, "super-1")
+
+			expect(policy.setChangeApprovalRequired).toHaveBeenCalledWith("policy_value", true, "super-1")
+			expect(database.inserts).toHaveLength(0)
+		})
+
+		it("applies the switch-off only when another approver approves it, in the same transaction", async () => {
+			const switchOff = requestRow({
+				type: "approval_setting",
+				targetId: "policy_value",
+				targetLabel: "Policy values",
+				payload: { type: "policy_value", required: false },
+				oldValue: { required: true },
+				newValue: { required: false },
+				requestedBy: "super-1",
+			})
+			const database = fakeDatabase([
+				[switchOff],
+				[
+					{
+						request: { ...switchOff, status: "approved", decidedBy: "super-2", decidedAt: NOW },
+						requestedByEmail: "admin@qsps.local",
+						decidedByEmail: "admin2@qsps.local",
+					},
+				],
+			])
+
+			await expect(service.approve(5, "super-2")).resolves.toMatchObject({
+				type: "approval_setting",
+				status: "approved",
+			})
+
+			expect(policy.writeChangeApprovalRequired).toHaveBeenCalledWith(
 				"policy_value",
 				false,
-				"super-1"
+				"super-2",
+				database.handle
 			)
+			expect(policy.invalidate).toHaveBeenCalled()
+		})
+
+		it("refuses the requester approving their own switch-off, and leaves approval on", async () => {
+			fakeDatabase([
+				[
+					requestRow({
+						type: "approval_setting",
+						targetId: "policy_value",
+						payload: { type: "policy_value", required: false },
+						requestedBy: "super-1",
+					}),
+				],
+			])
+
+			await expect(service.approve(5, "super-1")).rejects.toMatchObject({ code: "FORBIDDEN" })
+			expect(policy.writeChangeApprovalRequired).not.toHaveBeenCalled()
+			expect(audit.record).toHaveBeenCalledWith(
+				expect.objectContaining({ outcome: "denied", reason: "own_request" })
+			)
+		})
+
+		it("refuses a malformed switch-off payload without applying it", async () => {
+			fakeDatabase([
+				[
+					requestRow({
+						type: "approval_setting",
+						payload: { type: "not_a_type", required: false },
+						requestedBy: "super-1",
+					}),
+				],
+			])
+
+			await expect(service.approve(5, "super-2")).rejects.toMatchObject({
+				code: "INTERNAL_SERVER_ERROR",
+			})
+			expect(policy.writeChangeApprovalRequired).not.toHaveBeenCalled()
+		})
+	})
+
+	// RON-254 (R209): one Super Admin cannot approve their own requests.
+	describe("approvers", () => {
+		it("warns while fewer than two active approvers exist", async () => {
+			fakeDatabase([], ["super-1"])
+
+			await expect(service.approvers()).resolves.toEqual({
+				approverCount: 1,
+				minimum: 2,
+				belowMinimum: true,
+			})
+		})
+
+		it("clears the warning once a second approver exists", async () => {
+			fakeDatabase([], ["super-1", "super-2"])
+
+			await expect(service.approvers()).resolves.toMatchObject({
+				approverCount: 2,
+				belowMinimum: false,
+			})
+		})
+
+		it("lets a second approver, added later, approve a request made while only one existed", async () => {
+			service.register("service_fee", jest.fn().mockResolvedValue(undefined))
+			// Made by the only approver: nobody else was told about it.
+			const made = fakeDatabase([[]], ["super-1"])
+			await service.submit("service_fee", change, "super-1")
+			expect(made.inserts).toHaveLength(1)
+			expect(enqueue).not.toHaveBeenCalled()
+
+			// admin2 is added later and approves it.
+			const later = fakeDatabase(
+				[
+					[requestRow({ requestedBy: "super-1" })],
+					[
+						{
+							request: requestRow({
+								requestedBy: "super-1",
+								status: "approved",
+								decidedBy: "super-2",
+								decidedAt: NOW,
+							}),
+							requestedByEmail: "admin@qsps.local",
+							decidedByEmail: "admin2@qsps.local",
+						},
+					],
+				],
+				["super-1", "super-2"]
+			)
+
+			await expect(service.approve(5, "super-2")).resolves.toMatchObject({ status: "approved" })
+			expect(later.updates[0]).toMatchObject({ status: "approved", decidedBy: "super-2" })
 		})
 	})
 })

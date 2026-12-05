@@ -906,6 +906,11 @@ export const payments = createTable(
 			.$type<"initiated" | "pending" | "succeeded" | "failed" | "expired" | "refunded">(),
 		/** Set when money arrived for a Booking that can no longer be paid (late payment, D7). */
 		needsReview: t.boolean("needs_review").notNull().default(false),
+		/**
+		 * RON-290: taken through a simulator (the fake or a `demo-*` gateway, or
+		 * dummy data). Shown as Demo everywhere and excludable from reports.
+		 */
+		isSimulated: t.boolean("is_simulated").notNull().default(false),
 		/** MIG-3: the payment's id in the legacy system; set only by the legacy import. */
 		legacyId: t.text("legacy_id").unique(),
 		/** The cashier who took an onsite payment; null for online payments. */
@@ -1730,6 +1735,8 @@ export type ChangeRequestType =
 	| "policy_value"
 	| "role_permissions"
 	| "payment_channel"
+	/** RON-253: switching approval off for one of the types above; always held. */
+	| "approval_setting"
 
 /**
  * A major configuration change held until a holder of `settings.changes:approve`
@@ -1782,6 +1789,114 @@ export const changeRequests = createTable(
 			sql`${t.status} <> 'rejected' or ${t.rejectionReason} is not null`
 		),
 	]
+)
+
+/**
+ * RON-287 (PAY-8, TOR R014): one imported settlement file from a payment
+ * provider, for one provider and one settlement day. The lines are matched
+ * against QSPS payments at import; the result is stored so the
+ * reconciliation report reads it back without re-parsing. A day may be
+ * imported again (a corrected file); the newest batch for a provider and day
+ * is the one the report uses.
+ */
+export const settlementBatches = createTable(
+	"settlement_batches",
+	t => ({
+		id: t.serial("id").primaryKey(),
+		/** The provider the file came from, e.g. "demo-gcash". */
+		providerCode: t.text("provider_code").notNull(),
+		/** The parser that read it, e.g. "demo-csv". */
+		parserCode: t.text("parser_code").notNull(),
+		/** The day the provider settled (YYYY-MM-DD, Asia/Manila). */
+		settlementDate: t.date("settlement_date").notNull(),
+		fileName: t.text("file_name").notNull(),
+		/** SHA-256 of the file as uploaded; the same file is not imported twice. */
+		fileSha256: t.text("file_sha256").notNull(),
+		lineCount: t.integer("line_count").notNull(),
+		/** What the file says was settled. */
+		settledTotalCentavos: t.integer("settled_total_centavos").notNull(),
+		/** What QSPS recorded as received from this provider that day. */
+		expectedTotalCentavos: t.integer("expected_total_centavos").notNull(),
+		matchedCount: t.integer("matched_count").notNull(),
+		mismatchCount: t.integer("mismatch_count").notNull(),
+		/** RON-290: a demo file (demo parser or simulated provider). Shown as Demo. */
+		isSimulated: t.boolean("is_simulated").notNull().default(false),
+		importedBy: t
+			.text("imported_by")
+			.notNull()
+			.references(() => users.id, { onDelete: "restrict" }),
+		importedAt: t.timestamp("imported_at").notNull().defaultNow(),
+	}),
+	t => [
+		index("settlement_batches_provider_date_idx").on(t.providerCode, t.settlementDate),
+		uniqueIndex("settlement_batches_file_uq").on(t.providerCode, t.settlementDate, t.fileSha256),
+	]
+)
+
+/**
+ * RON-287: one line of a settlement file, or one QSPS payment the file left
+ * out (`missing_in_file`, no file line). Mismatches stay open until someone
+ * with `payments.deposits:verify` resolves them; that is audited.
+ */
+export const settlementLines = createTable(
+	"settlement_lines",
+	t => ({
+		id: t.serial("id").primaryKey(),
+		batchId: t
+			.integer("batch_id")
+			.notNull()
+			.references(() => settlementBatches.id, { onDelete: "restrict" }),
+		/** Position in the file, from 1; null for a payment the file left out. */
+		lineNumber: t.integer("line_number"),
+		/** The provider's transaction number (our `payments.provider_reference`). */
+		providerReference: t.text("provider_reference").notNull(),
+		/** What the file says was settled; null for a payment the file left out. */
+		settledAmountCentavos: t.integer("settled_amount_centavos"),
+		/** What QSPS recorded; null when no QSPS payment matches. */
+		expectedAmountCentavos: t.integer("expected_amount_centavos"),
+		/** The QSPS payment this line is about, when one was found. */
+		paymentId: t.integer("payment_id").references(() => payments.id, { onDelete: "restrict" }),
+		/** The payment's channel, for the per-channel report; null when no payment matches. */
+		channelCode: t.text("channel_code"),
+		status: t
+			.text("status")
+			.notNull()
+			.$type<
+				"matched" | "amount_mismatch" | "unknown_reference" | "missing_in_file" | "duplicate"
+			>(),
+		resolution: t.text("resolution").$type<"accepted" | "provider_corrected" | "written_off">(),
+		resolutionNote: t.text("resolution_note"),
+		resolvedBy: t.text("resolved_by").references(() => users.id, { onDelete: "restrict" }),
+		resolvedAt: t.timestamp("resolved_at"),
+		isSimulated: t.boolean("is_simulated").notNull().default(false),
+	}),
+	t => [
+		index("settlement_lines_batch_idx").on(t.batchId),
+		index("settlement_lines_payment_idx").on(t.paymentId),
+		pgCheck(
+			"settlement_lines_resolution_chk",
+			sql`(${t.resolution} is null and ${t.resolvedBy} is null and ${t.resolvedAt} is null) or (${t.resolution} is not null and ${t.resolvedBy} is not null and ${t.resolvedAt} is not null and ${t.status} <> 'matched')`
+		),
+	]
+)
+
+/**
+ * RON-289 (TOR R066, demo only): text messages the demo SMS adapter recorded
+ * instead of sending. Written only while DEMO_MODE is on; read by the Demo SMS
+ * inbox. Nothing here ever leaves the system.
+ */
+export const demoSmsMessages = createTable(
+	"demo_sms_messages",
+	t => ({
+		id: t.serial("id").primaryKey(),
+		/** E.164 destination, as the real adapter would have sent it. */
+		recipient: t.text("recipient").notNull(),
+		/** The `SMS_SENDER_NAME` mask the message shows as coming from. */
+		sender: t.text("sender").notNull(),
+		body: t.text("body").notNull(),
+		createdAt: t.timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+	}),
+	t => [index("demo_sms_messages_created_idx").on(t.createdAt)]
 )
 
 // ============================================================================

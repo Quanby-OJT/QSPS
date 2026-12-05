@@ -3,6 +3,7 @@ import { z } from "zod"
 
 import {
 	ChangeApprovalSettingSchema,
+	ChangeApproversSchema,
 	ChangeRequestIdParamSchema,
 	ChangeRequestSchema,
 	ListChangeRequestsRequestSchema,
@@ -66,4 +67,15 @@ export const changeRequestsContract = {
 		})
 		.input(SetChangeApprovalSettingSchema)
 		.output(z.array(ChangeApprovalSettingSchema)),
+
+	approvers: oc
+		.route({
+			method: "GET",
+			path: "/settings/change-approval/approvers",
+			summary: "Count the active change approvers",
+			description:
+				"RON-254: a held change needs an approver other than the requester, so fewer than two active approvers means held changes cannot be approved.",
+			tags: ["Settings"],
+		})
+		.output(ChangeApproversSchema),
 }

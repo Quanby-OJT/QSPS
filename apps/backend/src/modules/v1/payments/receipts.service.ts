@@ -11,6 +11,7 @@ import { PdfService } from "@/common/pdf/pdf.service"
 import { env } from "@/config/env.config"
 
 import { drawPassbookReceipt, drawReceipt, PASSBOOK_PAGE } from "./receipt-pdf"
+import { transactionNumberOf } from "./transaction-number"
 
 const AUDIT_DOMAIN_PAYMENTS = "payments"
 
@@ -32,6 +33,9 @@ interface ReceiptRow {
 	amountCentavos: number
 	convenienceFeeCentavos: number
 	paymentStatus: string
+	providerCode?: string | null
+	providerReference?: string | null
+	isSimulated?: boolean | null
 	referenceNumber: string
 	clientId: string
 }
@@ -120,6 +124,9 @@ export class ReceiptService {
 				amountCentavos: payments.amountCentavos,
 				convenienceFeeCentavos: payments.convenienceFeeCentavos,
 				paymentStatus: payments.status,
+				providerCode: payments.providerCode,
+				providerReference: payments.providerReference,
+				isSimulated: payments.isSimulated,
 				referenceNumber: bookings.referenceNumber,
 				clientId: bookings.clientId,
 			})
@@ -147,6 +154,8 @@ export class ReceiptService {
 			convenienceFeeCentavos: row.convenienceFeeCentavos,
 			totalCentavos: row.amountCentavos,
 			status: statusOf(row.paymentStatus),
+			transactionNumber: transactionNumberOf(row),
+			isSimulated: row.isSimulated === true,
 			verifyUrl,
 			qrPng,
 		}
@@ -181,6 +190,7 @@ export class ReceiptService {
 				issuedAt: receipts.issuedAt,
 				amountCentavos: payments.amountCentavos,
 				paymentStatus: payments.status,
+				isSimulated: payments.isSimulated,
 			})
 			.from(receipts)
 			.innerJoin(payments, eq(payments.id, receipts.paymentId))
@@ -196,6 +206,7 @@ export class ReceiptService {
 			amountCentavos: row.amountCentavos,
 			issuedAt: row.issuedAt,
 			status: statusOf(row.paymentStatus),
+			isSimulated: row.isSimulated === true,
 		}
 	}
 }
