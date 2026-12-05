@@ -1,6 +1,7 @@
 import 'package:awesome_notifications/awesome_notifications.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:mobile/core/theme/app_colors.dart';
 
 /// Singleton service wrapping [AwesomeNotifications] for local push
 /// notification management.
@@ -26,8 +27,9 @@ class NotificationService {
           channelKey: 'basic_channel',
           channelName: 'Basic notifications',
           channelDescription: 'Default notification channel',
-          defaultColor: const Color(0xFF9D50DD),
-          ledColor: Colors.white,
+          // RON-268: BOQ blue, not the template's purple.
+          defaultColor: BoqPalette.blue,
+          ledColor: BoqPalette.white,
           importance: NotificationImportance.High,
         ),
       ],

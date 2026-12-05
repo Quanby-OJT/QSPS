@@ -5,6 +5,7 @@ import 'package:mobile/features/announcements/data/active_announcement.dart';
 import 'package:mobile/features/announcements/presentation/providers/announcement_flow_provider.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:video_player/video_player.dart';
+import 'package:mobile/core/theme/app_colors.dart';
 
 /// The Gender and Development announcement, shown before sign-in (MOB-1,
 /// AUTH-4) when the app is opened signed out and an announcement is active.
@@ -96,10 +97,10 @@ class _AnnouncementScreenState extends ConsumerState<AnnouncementScreen> {
                 child: VideoPlayer(video),
               ),
               if (!value.isPlaying)
-                const Icon(
+                Icon(
                   Icons.play_circle_outline,
                   size: 72,
-                  color: Colors.white,
+                  color: AppColors.of(context).onCamera,
                 ),
             ],
           );

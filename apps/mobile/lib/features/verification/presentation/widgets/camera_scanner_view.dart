@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:mobile/features/verification/presentation/widgets/scanner_types.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:mobile/core/theme/app_colors.dart';
 
 /// The default [ScannerViewBuilder]: the phone's camera.
 Widget buildCameraScannerView({
@@ -41,7 +42,9 @@ class CameraScannerView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (paused) return const ColoredBox(color: Colors.black);
+    if (paused) {
+      return ColoredBox(color: AppColors.of(context).cameraBackground);
+    }
     return _LiveCamera(onCode: onCode, problemBuilder: problemBuilder);
   }
 }

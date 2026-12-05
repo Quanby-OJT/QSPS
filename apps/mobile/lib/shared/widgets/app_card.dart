@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_styles.dart';
 
+/// A rounded surface for grouping content (RON-268). Pass [onTap] to make
+/// the whole card a button; it then dims its shadow while pressed.
 class AppCard extends StatefulWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -46,6 +48,10 @@ class _AppCardState extends State<AppCard> {
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerLow,
         borderRadius: AppRadii.mediumRadius,
+        border: Border.all(
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+          width: 0.5,
+        ),
         boxShadow: _isPressed
             ? []
             : [AppShadows.subtle(theme.colorScheme)], // Diffused shadow
@@ -57,12 +63,15 @@ class _AppCardState extends State<AppCard> {
     );
 
     if (isTappable) {
-      return GestureDetector(
-        onTapDown: _handleTapDown,
-        onTapUp: _handleTapUp,
-        onTapCancel: _handleTapCancel,
-        onTap: widget.onTap,
-        child: content,
+      return Semantics(
+        button: true,
+        child: GestureDetector(
+          onTapDown: _handleTapDown,
+          onTapUp: _handleTapUp,
+          onTapCancel: _handleTapCancel,
+          onTap: widget.onTap,
+          child: content,
+        ),
       );
     }
 

@@ -114,3 +114,14 @@ flutter:
   # arrives via --dart-define instead (see ApiConstants).
   assets:
     - assets/brand/
+
+  # RON-268: the brand font is bundled (no runtime download). Noto Sans,
+  # SIL Open Font License 1.1 (assets/fonts/OFL.txt).
+  fonts:
+    - family: NotoSans
+      fonts:
+        - asset: assets/fonts/NotoSans-Regular.ttf
+        - asset: assets/fonts/NotoSans-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/NotoSans-Bold.ttf
+          weight: 700

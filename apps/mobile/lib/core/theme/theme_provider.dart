@@ -6,36 +6,31 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'theme_provider.g.dart';
 
 /// State class holding the current theme configuration.
+///
+/// Only the mode is a choice (System, Light, Dark). The BOQ palette is fixed
+/// (RON-268 removed the template's colour picker).
 class ThemeState {
-  const ThemeState({required this.themeMode, required this.colorScheme});
+  const ThemeState({required this.themeMode});
 
   final ThemeMode themeMode;
-  final AppColorScheme colorScheme;
 
   /// Creates a default theme state.
-  factory ThemeState.defaults() => const ThemeState(
-    themeMode: FlexThemeConfig.defaultThemeMode,
-    colorScheme: FlexThemeConfig.defaultColorScheme,
-  );
+  factory ThemeState.defaults() =>
+      const ThemeState(themeMode: FlexThemeConfig.defaultThemeMode);
 
   /// Creates a copy with the given fields replaced.
-  ThemeState copyWith({ThemeMode? themeMode, AppColorScheme? colorScheme}) {
-    return ThemeState(
-      themeMode: themeMode ?? this.themeMode,
-      colorScheme: colorScheme ?? this.colorScheme,
-    );
+  ThemeState copyWith({ThemeMode? themeMode}) {
+    return ThemeState(themeMode: themeMode ?? this.themeMode);
   }
 
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is ThemeState &&
-        other.themeMode == themeMode &&
-        other.colorScheme == colorScheme;
+    return other is ThemeState && other.themeMode == themeMode;
   }
 
   @override
-  int get hashCode => Object.hash(themeMode, colorScheme);
+  int get hashCode => themeMode.hashCode;
 }
 
 /// Provider for the theme state with persistence.
@@ -47,13 +42,9 @@ class ThemeController extends _$ThemeController {
   ThemeState build() {
     _storageService = ref.watch(themeStorageServiceProvider);
 
-    // Load persisted preferences
-    final savedThemeMode = _storageService.getThemeMode();
-    final savedColorScheme = _storageService.getColorScheme();
-
     return ThemeState(
-      themeMode: savedThemeMode ?? FlexThemeConfig.defaultThemeMode,
-      colorScheme: savedColorScheme ?? FlexThemeConfig.defaultColorScheme,
+      themeMode:
+          _storageService.getThemeMode() ?? FlexThemeConfig.defaultThemeMode,
     );
   }
 
@@ -61,12 +52,6 @@ class ThemeController extends _$ThemeController {
   Future<void> setThemeMode(ThemeMode mode) async {
     await _storageService.setThemeMode(mode);
     state = state.copyWith(themeMode: mode);
-  }
-
-  /// Sets the color scheme and persists the preference.
-  Future<void> setColorScheme(AppColorScheme scheme) async {
-    await _storageService.setColorScheme(scheme);
-    state = state.copyWith(colorScheme: scheme);
   }
 
   /// Resets all theme preferences to defaults.
@@ -82,25 +67,13 @@ ThemeMode themeMode(Ref ref) {
   return ref.watch(themeControllerProvider).themeMode;
 }
 
-/// Provider for the current color scheme.
-@riverpod
-AppColorScheme appColorScheme(Ref ref) {
-  return ref.watch(themeControllerProvider).colorScheme;
-}
+/// The light BOQ theme.
+@Riverpod(keepAlive: true)
+ThemeData lightTheme(Ref ref) => FlexThemeConfig.light();
 
-/// Provider for the light theme based on the current color scheme.
-@riverpod
-ThemeData lightTheme(Ref ref) {
-  final colorScheme = ref.watch(appColorSchemeProvider);
-  return FlexThemeConfig.light(colorScheme);
-}
-
-/// Provider for the dark theme based on the current color scheme.
-@riverpod
-ThemeData darkTheme(Ref ref) {
-  final colorScheme = ref.watch(appColorSchemeProvider);
-  return FlexThemeConfig.dark(colorScheme);
-}
+/// The dark BOQ theme.
+@Riverpod(keepAlive: true)
+ThemeData darkTheme(Ref ref) => FlexThemeConfig.dark();
 
 /// Provider that returns a display name for the current theme mode.
 @riverpod

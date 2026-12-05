@@ -70,10 +70,10 @@ class OnboardingScreen extends ConsumerWidget {
           color: colorScheme.primary,
           borderRadius: BorderRadius.circular(20),
         ),
-        child: const Text(
+        child: Text(
           'Start',
           style: TextStyle(
-            color: Colors.white,
+            color: colorScheme.onPrimary,
             fontWeight: FontWeight.w600,
             letterSpacing: 0.5,
           ),

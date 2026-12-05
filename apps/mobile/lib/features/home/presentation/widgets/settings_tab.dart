@@ -1,4 +1,5 @@
 import 'package:awesome_snackbar_content/awesome_snackbar_content.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile/core/navigation/app_router.dart';
@@ -157,6 +158,17 @@ class SettingsTab extends ConsumerWidget {
                 ),
                 onTap: () => context.push(AppRoutes.help),
               ),
+              if (kDebugMode)
+                ListTile(
+                  leading: const Icon(Icons.palette_outlined),
+                  title: const Text('Design system'),
+                  subtitle: const Text('Debug builds only'),
+                  trailing: Icon(
+                    Icons.chevron_right,
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.3),
+                  ),
+                  onTap: () => context.push(AppRoutes.designSystem),
+                ),
             ],
           ),
 

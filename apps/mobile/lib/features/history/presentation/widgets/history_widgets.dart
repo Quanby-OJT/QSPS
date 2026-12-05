@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:mobile/core/theme/app_styles.dart';
 import 'package:mobile/features/bookings/data/booking_format.dart';
 import 'package:mobile/features/bookings/data/booking_models.dart';
+import 'package:mobile/shared/widgets/status_chip.dart';
 
-/// How a status chip is coloured: green, amber, red or grey.
-enum StatusTone { good, waiting, bad, neutral }
+export 'package:mobile/shared/widgets/status_chip.dart';
 
 /// The tone of a booking's exact status.
 StatusTone bookingTone(String status) {
@@ -44,51 +44,6 @@ String servicesSummary(List<BookingItem> items) {
   final first = items.first.serviceName;
   final others = items.length - 1;
   return others == 0 ? first : '$first + $others more';
-}
-
-/// A short coloured label such as "Paid" or "Waiting for payment".
-class StatusChip extends StatelessWidget {
-  const StatusChip({super.key, required this.label, required this.tone});
-
-  final String label;
-  final StatusTone tone;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final (Color background, Color foreground) = switch (tone) {
-      StatusTone.good => (
-        Colors.green.withValues(alpha: 0.14),
-        Colors.green.shade800,
-      ),
-      StatusTone.waiting => (
-        Colors.amber.withValues(alpha: 0.22),
-        Colors.amber.shade900,
-      ),
-      StatusTone.bad => (
-        scheme.errorContainer.withValues(alpha: 0.6),
-        scheme.error,
-      ),
-      StatusTone.neutral => (
-        scheme.surfaceContainerHigh,
-        scheme.onSurfaceVariant,
-      ),
-    };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: AppRadii.pillRadius,
-      ),
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-          color: foreground,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
-  }
 }
 
 /// Said above a screen that shows the phone's saved copy because the server

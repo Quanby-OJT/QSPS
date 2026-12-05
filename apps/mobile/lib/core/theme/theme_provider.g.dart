@@ -44,7 +44,7 @@ final class ThemeControllerProvider
   }
 }
 
-String _$themeControllerHash() => r'ff0a04376147d806175952d2fb6da5c1e31ae90d';
+String _$themeControllerHash() => r'85c10d075172290328b08818b56214de7904ac99';
 
 /// Provider for the theme state with persistence.
 
@@ -113,70 +113,24 @@ final class ThemeModeProvider
 
 String _$themeModeHash() => r'6571dfbff64abe33db03bbd0c932480da33bd481';
 
-/// Provider for the current color scheme.
-
-@ProviderFor(appColorScheme)
-const appColorSchemeProvider = AppColorSchemeProvider._();
-
-/// Provider for the current color scheme.
-
-final class AppColorSchemeProvider
-    extends $FunctionalProvider<AppColorScheme, AppColorScheme, AppColorScheme>
-    with $Provider<AppColorScheme> {
-  /// Provider for the current color scheme.
-  const AppColorSchemeProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'appColorSchemeProvider',
-        isAutoDispose: true,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
-
-  @override
-  String debugGetCreateSourceHash() => _$appColorSchemeHash();
-
-  @$internal
-  @override
-  $ProviderElement<AppColorScheme> $createElement($ProviderPointer pointer) =>
-      $ProviderElement(pointer);
-
-  @override
-  AppColorScheme create(Ref ref) {
-    return appColorScheme(ref);
-  }
-
-  /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(AppColorScheme value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<AppColorScheme>(value),
-    );
-  }
-}
-
-String _$appColorSchemeHash() => r'716c3d7b85f87bf830a072c0a6d7ad946c16fa2c';
-
-/// Provider for the light theme based on the current color scheme.
+/// The light BOQ theme.
 
 @ProviderFor(lightTheme)
 const lightThemeProvider = LightThemeProvider._();
 
-/// Provider for the light theme based on the current color scheme.
+/// The light BOQ theme.
 
 final class LightThemeProvider
     extends $FunctionalProvider<ThemeData, ThemeData, ThemeData>
     with $Provider<ThemeData> {
-  /// Provider for the light theme based on the current color scheme.
+  /// The light BOQ theme.
   const LightThemeProvider._()
     : super(
         from: null,
         argument: null,
         retry: null,
         name: r'lightThemeProvider',
-        isAutoDispose: true,
+        isAutoDispose: false,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
@@ -203,26 +157,26 @@ final class LightThemeProvider
   }
 }
 
-String _$lightThemeHash() => r'8e201569fa01678786775dee0dd8c6f491b451ac';
+String _$lightThemeHash() => r'9ba3c59693e8ed8faa2e46548909dcf0dd06bebe';
 
-/// Provider for the dark theme based on the current color scheme.
+/// The dark BOQ theme.
 
 @ProviderFor(darkTheme)
 const darkThemeProvider = DarkThemeProvider._();
 
-/// Provider for the dark theme based on the current color scheme.
+/// The dark BOQ theme.
 
 final class DarkThemeProvider
     extends $FunctionalProvider<ThemeData, ThemeData, ThemeData>
     with $Provider<ThemeData> {
-  /// Provider for the dark theme based on the current color scheme.
+  /// The dark BOQ theme.
   const DarkThemeProvider._()
     : super(
         from: null,
         argument: null,
         retry: null,
         name: r'darkThemeProvider',
-        isAutoDispose: true,
+        isAutoDispose: false,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
@@ -249,7 +203,7 @@ final class DarkThemeProvider
   }
 }
 
-String _$darkThemeHash() => r'38745035d555ae7192c5a129612f8d08a1ff2be3';
+String _$darkThemeHash() => r'737fc5ee9e3b4982604f5a24d576e1ac617eaec8';
 
 /// Provider that returns a display name for the current theme mode.
 
@@ -296,4 +250,4 @@ final class ThemeModeDisplayNameProvider
 }
 
 String _$themeModeDisplayNameHash() =>
-    r'f18b6f607fec9af6106ae8296f392fb573d045fd';
+    r'976df7fbf8b6faa823555976419b3fd55189dd5d';

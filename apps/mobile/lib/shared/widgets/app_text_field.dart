@@ -118,7 +118,7 @@ class _AppTextFieldState extends State<AppTextField> {
             labelStyle: theme.textTheme.bodyLarge?.copyWith(
               color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
             ),
-            errorStyle: const TextStyle(height: 0, fontSize: 0),
+            errorStyle: AppTypography.hiddenErrorStyle,
           ),
           validator: (value) {
             String? error;

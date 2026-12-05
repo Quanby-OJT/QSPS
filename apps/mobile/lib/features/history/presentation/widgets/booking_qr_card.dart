@@ -3,6 +3,7 @@ import 'package:mobile/core/theme/app_styles.dart';
 import 'package:mobile/features/history/data/history_labels.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:mobile/core/theme/app_colors.dart';
 
 /// The booking's Reference Number as a QR code, to show at the Bureau.
 ///
@@ -45,7 +46,7 @@ class BookingQrCard extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.all(AppSpacing.s12),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.of(context).qrBackground,
                   borderRadius: AppRadii.mediumRadius,
                 ),
                 child: QrImageView(
@@ -53,7 +54,7 @@ class BookingQrCard extends StatelessWidget {
                   data: referenceNumber,
                   version: QrVersions.auto,
                   size: 200,
-                  backgroundColor: Colors.white,
+                  backgroundColor: AppColors.of(context).qrBackground,
                   errorStateBuilder: (context, error) => const SizedBox(
                     width: 200,
                     height: 200,
