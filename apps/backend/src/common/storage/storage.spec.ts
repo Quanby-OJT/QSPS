@@ -1,6 +1,7 @@
-import { mkdtemp, rm, utimes } from "node:fs/promises"
+import { mkdtemp, rm, utimes, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { Readable } from "node:stream"
 import {
 	CopyObjectCommand,
 	DeleteObjectCommand,
@@ -117,6 +118,21 @@ describe("LocalFileStorage", () => {
 		const storage = new LocalFileStorage(root)
 		expect(await storage.list("form-uploads/pending/")).toEqual([])
 	})
+
+	it("stores a local file and streams it back (RON-245)", async () => {
+		const storage = new LocalFileStorage(root)
+		const source = join(root, "work.bin")
+		await writeFile(source, PDF)
+
+		await storage.putFile("turnover/1-x.qsps-turnover", source)
+
+		const stream = await storage.openRead("turnover/1-x.qsps-turnover")
+		const chunks: Buffer[] = []
+		for await (const chunk of stream!) chunks.push(chunk as Buffer)
+		expect(new Uint8Array(Buffer.concat(chunks))).toEqual(PDF)
+		expect(await storage.openRead("turnover/missing")).toBeNull()
+		await expect(storage.openRead("../outside")).rejects.toThrow("Invalid storage key")
+	})
 })
 
 describe("S3FileStorage", () => {
@@ -212,5 +228,46 @@ describe("S3FileStorage", () => {
 			ContinuationToken: undefined,
 		})
 		expect((send.mock.calls[1]?.[0] as ListObjectsV2Command).input.ContinuationToken).toBe("page-2")
+	})
+
+	it("uploads a local file as a stream with its length (RON-245)", async () => {
+		const dir = await mkdtemp(join(tmpdir(), "qsps-s3-"))
+		try {
+			const source = join(dir, "work.bin")
+			await writeFile(source, PDF)
+			const send = jest.fn().mockResolvedValue({})
+			await new S3FileStorage("qsps-private", { send } as never).putFile(
+				"turnover/1-x.qsps-turnover",
+				source,
+				"application/octet-stream"
+			)
+			const command = send.mock.calls[0]?.[0] as PutObjectCommand
+			expect(command).toBeInstanceOf(PutObjectCommand)
+			expect(command.input).toMatchObject({
+				Bucket: "qsps-private",
+				Key: "turnover/1-x.qsps-turnover",
+				ContentLength: PDF.length,
+				ContentType: "application/octet-stream",
+			})
+			expect(command.input.Body).toBeInstanceOf(Readable)
+			;(command.input.Body as Readable).destroy()
+		} finally {
+			await rm(dir, { recursive: true, force: true })
+		}
+	})
+
+	it("streams an object back, and answers null when it is missing (RON-245)", async () => {
+		const missing = Object.assign(new Error("not found"), { name: "NoSuchKey" })
+		const send = jest
+			.fn()
+			.mockResolvedValueOnce({ Body: Readable.from([Buffer.from(PDF)]) })
+			.mockRejectedValueOnce(missing)
+		const storage = new S3FileStorage("qsps-private", { send } as never)
+
+		const stream = await storage.openRead("turnover/1-x.qsps-turnover")
+		const chunks: Buffer[] = []
+		for await (const chunk of stream!) chunks.push(chunk as Buffer)
+		expect(new Uint8Array(Buffer.concat(chunks))).toEqual(PDF)
+		expect(await storage.openRead("turnover/missing")).toBeNull()
 	})
 })

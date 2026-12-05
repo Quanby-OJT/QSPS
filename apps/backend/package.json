@@ -7,6 +7,7 @@
 	"license": "UNLICENSED",
 	"scripts": {
 		"turnover:decrypt": "tsx src/scripts/turnover-decrypt.ts",
+		"turnover:dry-run": "tsx src/scripts/turnover-dry-run.ts",
 		"build": "nest build",
 		"dev": "nest start --watch",
 		"format": "prettier --check \"src/**/*.ts\"",

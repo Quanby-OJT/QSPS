@@ -1,3 +1,6 @@
+import { createReadStream } from "node:fs"
+import { stat } from "node:fs/promises"
+import { Readable } from "node:stream"
 import {
 	CopyObjectCommand,
 	DeleteObjectCommand,
@@ -14,6 +17,9 @@ import {
 	type FileStorage,
 	type StoredFile,
 } from "./file-storage"
+
+/** The largest object one PutObject may write (5 GiB). */
+export const S3_SINGLE_PUT_MAX_BYTES = 5 * 1024 * 1024 * 1024
 
 export interface S3StorageOptions {
 	bucket: string
@@ -62,6 +68,41 @@ export class S3FileStorage implements FileStorage {
 		await this.client.send(
 			new PutObjectCommand({ Bucket: this.bucket, Key: key, Body: body, ContentType: contentType })
 		)
+	}
+
+	/** Streams the local file in one PutObject, so it is never held in memory; up to 5 GiB. */
+	async putFile(key: string, path: string, contentType: string): Promise<void> {
+		assertStorageKey(key)
+		const { size } = await stat(path)
+		if (size > S3_SINGLE_PUT_MAX_BYTES) {
+			throw new Error(
+				`${key} is ${size} bytes; one S3 upload takes at most 5 GiB. Copy the file to the bucket by hand.`
+			)
+		}
+		await this.client.send(
+			new PutObjectCommand({
+				Bucket: this.bucket,
+				Key: key,
+				Body: createReadStream(path),
+				ContentLength: size,
+				ContentType: contentType,
+			})
+		)
+	}
+
+	async openRead(key: string): Promise<Readable | null> {
+		assertStorageKey(key)
+		try {
+			const object = await this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }))
+			if (!object.Body) return null
+			// In Node the SDK body is a Readable; anything else is wrapped.
+			return object.Body instanceof Readable
+				? object.Body
+				: Readable.from(await object.Body.transformToByteArray())
+		} catch (error) {
+			if (isMissing(error)) return null
+			throw error
+		}
 	}
 
 	async exists(key: string): Promise<boolean> {

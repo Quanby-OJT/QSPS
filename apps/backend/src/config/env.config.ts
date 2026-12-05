@@ -173,6 +173,13 @@ export const env = createEnv({
 				"TURNOVER_EXPORT_KEY must be 32 random bytes in base64 (openssl rand -base64 32)"
 			)
 			.optional(),
+		// RON-245: the release folder made by scripts/turnover/build-source-bundle.sh
+		// (git bundle, source snapshot, docs/, env templates), mounted read-only on
+		// the server. Unset or missing: the archive says the source is not included.
+		TURNOVER_SOURCE_DIR: z.string().optional(),
+		// Where the archive is built before it is stored; needs free space about the
+		// size of the database, stored files and source together. Default: the OS temp folder.
+		TURNOVER_WORK_DIR: z.string().optional(),
 		DATABASE_URL: z.string(),
 
 		// Redis. Shared state for the throttler and the RBAC permission

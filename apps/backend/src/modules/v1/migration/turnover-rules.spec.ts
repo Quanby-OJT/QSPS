@@ -4,16 +4,25 @@ import { buildZip } from "@/common/export/zip"
 
 import { classifyRecords, parseStagingFile } from "./import-rules"
 import {
+	apiManifest,
 	buildManifest,
+	componentOf,
 	copyBlock,
 	copyValue,
 	csvDocument,
 	decryptArchive,
 	encryptArchive,
+	isExportedStoredKey,
+	isSecretEnvFileName,
+	isSourceArchive,
 	locationsStagingCsv,
 	parseTurnoverKey,
 	redactedConfig,
+	redactEnvTemplate,
 	servicesStagingCsv,
+	sha256Hex,
+	sourceDirArchivePath,
+	storedFileArchivePath,
 	turnoverStorageKey,
 } from "./turnover-rules"
 
@@ -137,19 +146,84 @@ describe("turnover rules (MIG-6)", () => {
 	})
 
 	it("lists every file with its sha256 in the manifest", () => {
+		const file = (path: string, text: string) => ({
+			path,
+			sizeBytes: text.length,
+			sha256: sha256Hex(text),
+		})
 		const manifest = buildManifest(
-			[
-				{ path: "b.txt", data: Buffer.from("b") },
-				{ path: "a.txt", data: Buffer.from("a") },
-			],
+			[file("b.txt", "b"), file("a.txt", "a"), file("files/archive/x.gz", "x")],
 			[{ name: "users", rows: 2 }],
+			[componentOf("storedFiles", [file("files/archive/x.gz", "x")], "included", null)],
 			new Date("2026-11-30T00:00:00Z")
 		)
-		expect(manifest.files.map(file => file.path)).toEqual(["a.txt", "b.txt"])
+		expect(manifest.formatVersion).toBe(2)
+		expect(manifest.files.map(entry => entry.path)).toEqual([
+			"a.txt",
+			"b.txt",
+			"files/archive/x.gz",
+		])
 		expect(manifest.files[0]!.sha256).toBe(
 			"ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb"
 		)
 		expect(manifest.tables).toEqual([{ name: "users", rows: 2 }])
+		expect(manifest.components).toEqual([
+			{ name: "storedFiles", status: "included", fileCount: 1, sizeBytes: 1, note: null },
+		])
+		// The API keeps only the count of stored files; manifest.json lists them all.
+		expect(apiManifest(manifest).files.map(entry => entry.path)).toEqual(["a.txt", "b.txt"])
+	})
+
+	it("exports stored files except pending uploads and earlier turnovers", () => {
+		expect(isExportedStoredKey("form-uploads/u1/a.pdf")).toBe(true)
+		expect(isExportedStoredKey("announcements/x.png")).toBe(true)
+		expect(isExportedStoredKey("deposit-slips/c1/s.jpg")).toBe(true)
+		expect(isExportedStoredKey("archive/audit_log/1-2.jsonl.gz")).toBe(true)
+		expect(isExportedStoredKey("form-uploads/pending/u1/a.pdf")).toBe(false)
+		expect(isExportedStoredKey("turnover/1-20261130T000000Z.qsps-turnover")).toBe(false)
+		expect(storedFileArchivePath("archive/a.gz")).toBe("files/archive/a.gz")
+	})
+
+	it("maps the release folder and never takes a real .env file", () => {
+		expect(sourceDirArchivePath("qsps-v1.bundle")).toEqual({
+			path: "source/qsps-v1.bundle",
+			component: "source",
+		})
+		expect(sourceDirArchivePath("docs\\turnover\\README.md")).toEqual({
+			path: "docs/turnover/README.md",
+			component: "docs",
+		})
+		expect(sourceDirArchivePath("config/apps/backend/.env.example")).toEqual({
+			path: "config/templates/apps/backend/.env.example",
+			component: "config",
+		})
+		expect(sourceDirArchivePath("config/apps/backend/.env")).toBeNull()
+		expect(sourceDirArchivePath("config/.env.production")).toBeNull()
+		expect(sourceDirArchivePath("../etc/passwd")).toBeNull()
+		expect(isSecretEnvFileName(".env.local")).toBe(true)
+		expect(isSecretEnvFileName(".env.example")).toBe(false)
+		expect(isSourceArchive("source/qsps-v1.bundle")).toBe(true)
+		expect(isSourceArchive("source/qsps-v1.tar.gz")).toBe(true)
+		expect(isSourceArchive("source/SOURCE.json")).toBe(false)
+	})
+
+	it("redacts secret-looking values in env templates and keeps the rest", () => {
+		const template = [
+			"# comment",
+			"PORT=3000",
+			"BETTER_AUTH_SECRET=change-me",
+			'DATABASE_URL="postgres://qsps:qsps@localhost:5432/qsps"',
+			"S3_SECRET_ACCESS_KEY=",
+			"export SMS_API_TOKEN='abc'",
+		].join("\n")
+		expect(redactEnvTemplate(template).split("\n")).toEqual([
+			"# comment",
+			"PORT=3000",
+			"BETTER_AUTH_SECRET=<redacted>",
+			"DATABASE_URL=<redacted>",
+			"S3_SECRET_ACCESS_KEY=",
+			"export SMS_API_TOKEN=<redacted>",
+		])
 	})
 
 	it("names the stored file by id and time", () => {

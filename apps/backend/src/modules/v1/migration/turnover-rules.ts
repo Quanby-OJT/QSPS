@@ -1,10 +1,20 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto"
 
-import type { TurnoverManifest } from "@repo/contracts"
+import type {
+	TurnoverComponent,
+	TurnoverComponentName,
+	TurnoverManifest,
+	TurnoverManifestFile,
+} from "@repo/contracts"
 
-/** Bumped when the archive layout changes; recorded in manifest.json. */
-export const TURNOVER_FORMAT_VERSION = 1
-/** First bytes of every encrypted turnover file. */
+/**
+ * Bumped when the archive layout changes; recorded in manifest.json.
+ * 1: database, OpenAPI and config in a QSPSTRN1 file.
+ * 2 (RON-245): adds stored files, the source bundle, system docs and env
+ * templates, with a per-part status, in a streamed QSPSTRN2 file.
+ */
+export const TURNOVER_FORMAT_VERSION = 2
+/** First bytes of a format 1 encrypted turnover file (format 2: turnover-crypto.ts). */
 const MAGIC = Buffer.from("QSPSTRN1", "ascii")
 const IV_BYTES = 12
 const TAG_BYTES = 16
@@ -216,27 +226,130 @@ export function redactedConfig(values: Record<string, string | undefined>): stri
 	return `${lines.join("\n")}\n`
 }
 
-export interface ArchiveFile {
-	path: string
-	data: Buffer
+/**
+ * Storage folders whose files go into the turnover under files/<key>: form
+ * and questionnaire uploads (FRM-2), announcement media (ANN), deposit slips
+ * (PAY) and OPS-4 archive files. A new kind of stored file adds its folder here.
+ */
+export const STORED_FILE_PREFIXES = [
+	"form-uploads/",
+	"announcements/",
+	"deposit-slips/",
+	"archive/",
+] as const
+
+/** Never exported: uploads no record points to yet (cleaned up daily), and earlier turnovers. */
+export const EXCLUDED_STORED_PREFIXES = ["form-uploads/pending/", "turnover/"] as const
+
+export function isExportedStoredKey(key: string): boolean {
+	return (
+		STORED_FILE_PREFIXES.some(prefix => key.startsWith(prefix)) &&
+		!EXCLUDED_STORED_PREFIXES.some(prefix => key.startsWith(prefix))
+	)
 }
 
-/** manifest.json: each file's size and sha256, and the rows exported per table. */
+/** Where a stored file sits in the archive. */
+export function storedFileArchivePath(key: string): string {
+	return `files/${key}`
+}
+
+/**
+ * True for a file name that may hold real secrets: .env, .env.local,
+ * .env.production and the like. Templates (.env.example) are allowed.
+ */
+export function isSecretEnvFileName(name: string): boolean {
+	return /^\.env(\..+)?$/i.test(name) && !/\.example$/i.test(name)
+}
+
+/**
+ * An env template with anything secret-looking blanked: a KEY=value line whose
+ * name or value looks secret keeps its name and gets <redacted>.
+ */
+export function redactEnvTemplate(text: string): string {
+	return text
+		.split(/\r?\n/)
+		.map(line => {
+			const match = /^(\s*(?:export\s+)?)([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(line)
+			if (!match) return line
+			const [, lead, name, raw] = match as unknown as [string, string, string, string]
+			const value = raw.trim().replace(/^(["'])(.*)\1$/, "$2")
+			if (value === "" || !isSecretSetting(name, value)) return line
+			return `${lead}${name}=<redacted>`
+		})
+		.join("\n")
+}
+
+/** Where a file of the release folder (TURNOVER_SOURCE_DIR) goes in the archive, and which part it is. */
+export function sourceDirArchivePath(
+	relative: string
+): { path: string; component: "source" | "docs" | "config" } | null {
+	const posix = relative.split("\\").join("/")
+	const segments = posix.split("/")
+	if (segments.some(segment => segment === "" || segment === "." || segment === "..")) return null
+	if (segments.some(isSecretEnvFileName)) return null
+	if (segments[0] === "docs" && segments.length > 1) {
+		return { path: posix, component: "docs" }
+	}
+	if (segments[0] === "config" && segments.length > 1) {
+		return { path: `config/templates/${segments.slice(1).join("/")}`, component: "config" }
+	}
+	return { path: `source/${posix}`, component: "source" }
+}
+
+/** True for the files that make the source part complete: a git bundle or a source snapshot. */
+export function isSourceArchive(path: string): boolean {
+	return /^source\/[^/]+\.(bundle|tar\.gz|tgz|zip)$/i.test(path)
+}
+
+/** What to do when the release folder cannot be used; follows the reason. */
+export const SOURCE_MISSING_HELP =
+	"Build the release folder with scripts/turnover/build-source-bundle.sh, mount it on the server, set TURNOVER_SOURCE_DIR to it and build a new archive; or hand over the repository separately (docs/turnover/README.md)."
+
+/** The text placed in source/ or docs/ when that part is missing, so the gap is visible in the archive itself. */
+export function missingPartText(part: "source" | "docs", reason: string): string {
+	return [
+		`QSPS turnover: the ${part === "source" ? "source code" : "system documentation"} is NOT in this archive.`,
+		"",
+		reason,
+		"",
+		'See docs/turnover/README.md, section "Source code and system docs".',
+		"",
+	].join("\n")
+}
+
+/** One part's totals and status. */
+export function componentOf(
+	name: TurnoverComponentName,
+	files: Pick<TurnoverManifestFile, "sizeBytes">[],
+	status: TurnoverComponent["status"],
+	note: string | null
+): TurnoverComponent {
+	return {
+		name,
+		status,
+		fileCount: files.length,
+		sizeBytes: files.reduce((sum, file) => sum + file.sizeBytes, 0),
+		note,
+	}
+}
+
+/** manifest.json: each file's size and sha256, the rows per table, and each part's status. */
 export function buildManifest(
-	files: ArchiveFile[],
+	files: TurnoverManifestFile[],
 	tables: { name: string; rows: number }[],
+	components: TurnoverComponent[],
 	createdAt: Date
 ): TurnoverManifest {
 	return {
 		formatVersion: TURNOVER_FORMAT_VERSION,
 		createdAt: createdAt.toISOString(),
-		files: [...files]
-			.sort((a, b) => a.path.localeCompare(b.path))
-			.map(file => ({
-				path: file.path,
-				sizeBytes: file.data.length,
-				sha256: sha256Hex(file.data),
-			})),
+		files: [...files].sort((a, b) => a.path.localeCompare(b.path)),
 		tables: [...tables].sort((a, b) => a.name.localeCompare(b.name)),
+		components,
 	}
+}
+
+/** The manifest kept with the export row and shown in the app: stored files are only counted. */
+export function apiManifest(manifest: TurnoverManifest): TurnoverManifest {
+	return { ...manifest, files: manifest.files.filter(file => !file.path.startsWith("files/")) }
 }
