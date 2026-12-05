@@ -95,6 +95,15 @@ describe.skipIf(!enabled)("db:seed:demo against a throwaway database", () => {
 		600_000
 	)
 
+	// Integration item 7: demo mode does not switch staff MFA off (AUTH-2).
+	it("keeps MFA on for every staff account, the seeded admins included", async () => {
+		if (!lastOutput) runSeedDemo()
+		const withoutMfa = await pool.query<{ id: string }>(
+			`select id from users where account_type = 'staff' and not two_factor_enabled`
+		)
+		expect(withoutMfa.rows).toEqual([])
+	}, 600_000)
+
 	// Integration item 5 (RON-254 R209): the dashboard's "fewer than two approvers"
 	// warning must not show, and a pending fee change by one Super Admin can be
 	// approved by the other. Same approver rule as ChangeApprovalService.approverIds.
