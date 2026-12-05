@@ -1,9 +1,9 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "e9ac9f68-1af2-43a3-a157-7d066e4dd9d2",
+  "id": "12b23134-25d6-43e3-8e63-53d4eca925eb",
   "prevIds": [
-    "644881d7-98e2-49dc-8b37-51014299a1e6"
+    "f746b26b-5d27-4b7c-b1b8-e722090f1a9f"
   ],
   "ddl": [
     {
@@ -69,6 +69,12 @@
     {
       "isRlsEnabled": false,
       "name": "dashboard_layouts",
+      "entityType": "tables",
+      "schema": "public"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "demo_sms_messages",
       "entityType": "tables",
       "schema": "public"
     },
@@ -1940,6 +1946,71 @@
       "entityType": "columns",
       "schema": "public",
       "table": "dashboard_layouts"
+    },
+    {
+      "type": "serial",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "demo_sms_messages"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "recipient",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "demo_sms_messages"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "sender",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "demo_sms_messages"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "body",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "demo_sms_messages"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "created_at",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "demo_sms_messages"
     },
     {
       "type": "serial",
@@ -7847,6 +7918,27 @@
       "nameExplicit": true,
       "columns": [
         {
+          "value": "created_at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "demo_sms_messages_created_idx",
+      "entityType": "indexes",
+      "schema": "public",
+      "table": "demo_sms_messages"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
           "value": "collection_report_id",
           "isExpression": false,
           "asc": true,
@@ -10959,6 +11051,16 @@
       "name": "dashboard_layouts_pkey",
       "schema": "public",
       "table": "dashboard_layouts",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "name": "demo_sms_messages_pkey",
+      "schema": "public",
+      "table": "demo_sms_messages",
       "entityType": "pks"
     },
     {

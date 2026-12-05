@@ -139,7 +139,7 @@ export const ONSITE_PROVIDER_CODE = "onsite"
  * RON-290: provider codes that only ever belong to simulators: the original
  * fake gateway and the demo brands (`demo-gcash`, `demo-maya`, ...). Used to
  * flag stored payments whose provider is not registered right now, and by
- * the backfill in the demo_simulated_flags migration (same rule).
+ * the backfill in the demo_payments_schema migration (same rule).
  */
 export function isSimulatedProviderCode(code: string): boolean {
 	return code === "fake" || code.startsWith("demo-")

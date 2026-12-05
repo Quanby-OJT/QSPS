@@ -152,7 +152,7 @@ provider's format (RON-242) is a new `SettlementParser` in
 ## Flagged data
 
 - `payments.is_simulated` (boolean, not null, default false). Set from the
-  provider when a payment is created; the migration `demo_simulated_flags`
+  provider when a payment is created; the migration `demo_payments_schema`
   backfills `true` for every existing payment whose `provider_code` is `fake`
   or starts with `demo-`.
 - Settlement batches and lines carry their own `is_simulated` (RON-287).
