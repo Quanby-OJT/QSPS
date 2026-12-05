@@ -267,3 +267,149 @@ add it to `appErrorMessage`, rather than formatting errors in a screen.
    `lib/core/debug/design_system_screen.dart` so it shows in both themes.
 3. A new colour role goes in `AppColors` (light and dark) with a contrast
    test, never inline.
+
+## App shell and navigation
+
+`lib/features/home/presentation/screens/home_screen.dart`
+
+- Bottom bar (Material `NavigationBar`): **Home, Bookings, Scan, Documents,
+  Account**. Positions are in `HomeTabs`; the selected tab is
+  `navigationControllerProvider`, so any widget can switch tabs
+  (`ref.read(navigationControllerProvider.notifier).setTab(HomeTabs.bookings)`).
+- Scan is an action, not a tab: it pushes `/scan` over the shell, and back
+  returns to the tab the user was on.
+- Tabs keep their state and are built the first time they are opened.
+- Android back on any tab other than Home returns to Home; on Home it leaves
+  the app. Screens pushed above the shell use go_router's normal back and the
+  iOS edge swipe.
+- The Bookings tab has a "Book" button (extended FAB) for one-tap booking.
+- Routes the shell adds live in `lib/features/home/home_routes.dart`
+  (`/profile`), spread into the router with one line.
+- Home shows, in order: the booking awaiting payment (if any), the next
+  visit with its QR code, quick actions, and the current announcement.
+- "Reset onboarding" is shown only when `!kReleaseMode`
+  (`showResetOnboarding`). The template feature tour is gone; `TourItem` is a
+  pass-through kept only until the last screens stop using it.
+
+## Demo mode banner
+
+`lib/core/widgets/demo_mode_banner.dart`, data in
+`lib/features/home/data/demo_mode.dart`.
+
+- Reads the public `GET /api/v1/mobile/demo-mode` (`{demoMode,
+  demoBannerText}`). Both fields are optional: a missing endpoint, an error
+  or `demoMode != true` hides the banner.
+- `DemoModeFrame` is the `MaterialApp.router` `builder`, so the banner sits
+  above every screen (sign-in included) and takes the status-bar inset.
+- Text: the server's `demoBannerText`, else
+  "DEMO MODE: simulated payments and messages". Colours:
+  `AppColors.warningContainer` / `onWarningContainer`.
+
+## Page transitions
+
+`lib/core/navigation/app_page.dart`
+
+```dart
+GoRoute(
+  path: AppRoutes.help,
+  pageBuilder: (context, state) => appPage(state, const HelpScreen()),
+)
+```
+
+- Every route uses `appPage(...)` (`AppPage` + `AppPageTransitionsBuilder`):
+  Android and others fade and rise slightly (`AppMotion.durationStandard`,
+  `enterCurve`); iOS keeps the native slide so the edge swipe goes back.
+- Reduced motion (`MediaQuery.disableAnimations`): no animation on Android, a
+  plain fade on iOS.
+- Pages are named after the route path, like go_router's own pages, so
+  analytics and breadcrumbs do not change.
+- Press feedback: `AppCard(onTap:)` ripples, sinks to 98 % while pressed
+  (not with reduced motion), can take keyboard focus and gives a selection
+  haptic; `AppButton` gives a light haptic.
+
+## Forms
+
+`lib/shared/widgets/app_form.dart` and `app_text_field.dart`
+
+```dart
+class _State extends ConsumerState<MyScreen> with SubmitGuard {
+  final _formKey = GlobalKey<FormState>();
+
+  Future<void> _submit() => guardSubmit(() async {
+    if (!AppForm.validateAndReveal(_formKey)) return;
+    await save();
+    AppForm.finishAutofill(); // after a successful sign-in / sign-up
+  });
+
+  @override
+  Widget build(BuildContext context) => AppForm(
+    formKey: _formKey,
+    child: Column(children: [
+      AppTextField(
+        labelText: 'Password',
+        isPassword: true,                 // Show / Hide password button
+        helperText: AuthValidation.passwordRules,
+        autofillHints: const [AutofillHints.newPassword],
+        textInputAction: TextInputAction.done,
+        validator: AuthValidation.password,
+        onFieldSubmitted: (_) => _submit(),
+      ),
+      AppButton(onPressed: isSubmitting ? null : _submit, isLoading: isSubmitting, child: const Text('Save')),
+    ]),
+  );
+}
+```
+
+- `AppForm` = `Form` + `AutofillGroup`.
+- `AppForm.validateAndReveal` checks every field, scrolls the top-most wrong
+  field into view and puts the cursor in it.
+- `SubmitGuard.guardSubmit` runs one submit at a time (button and keyboard
+  Done together send one request); `isSubmitting` drives the button.
+- `AppTextField`: error under the field in `labelMedium` error colour,
+  announced (live region); re-checks as the user types once the form has
+  been checked; `helperText` for rules; tapping outside closes the keyboard;
+  `scrollPadding` keeps room under the focused field for the next field or
+  the submit button; `isPassword`, `focusNode`, `onChanged`, `enabled`,
+  `textCapitalization`.
+- Shared rules: `AuthValidation.email`, `.password`, `.confirmPassword`,
+  `.name` (`lib/features/auth/presentation/utils/auth_validation.dart`).
+- Scrolling forms use
+  `keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag`.
+
+## Layout and orientation
+
+`lib/shared/layout/app_layout.dart`
+
+| API | Use |
+| --- | --- |
+| `AppBreakpoints.of(context)` / `.forWidth(w)` | `compact` < 600, `medium` < 840, `expanded` |
+| `AppBreakpoints.columnsFor(width)` | 2 / 3 / 4 columns for tile grids |
+| `MaxWidthBox(child)` | Centres a child at most `AppSizes.maxContentWidth` (560) wide |
+| `contentPadding(context)` | List padding: 24 on a phone, wider on a tablet so content stays 560 wide and still scrolls edge to edge |
+| `centeredPadding(context)` | Same, with no side padding on a phone, for rows that bring their own margins (settings groups) |
+
+- Decide layout from the space available (`LayoutBuilder`), never from the
+  device type. Cards that put two things side by side stack them when narrow
+  or when text is scaled above 130 %.
+- Safe areas: app bars and `NavigationBar` handle the status bar, notch and
+  gesture bar; the demo banner takes the top inset itself. Do not add a
+  second `SafeArea` inside a `Scaffold` that has an app bar.
+- **Orientation decision:** phones are portrait only
+  (`android:screenOrientation="portrait"`, iPhone
+  `UISupportedInterfaceOrientations` = portrait). Tablets may rotate: iPad
+  keeps all four orientations (needed for multitasking), and Android 16+
+  ignores the portrait request on large screens. Every layout must therefore
+  work in tablet landscape, which the layout tests check (1280 x 800).
+  Reason: phone landscape gives a 360 dp tall window, too short for the
+  booking forms and the scanner, while tablets have room.
+
+## Accessibility checks
+
+- Tests use `meetsGuideline` with `androidTapTargetGuideline`,
+  `iOSTapTargetGuideline`, `labeledTapTargetGuideline` and
+  `textContrastGuideline`, in light and dark, plus no-overflow runs at
+  360 x 640, 800 x 1280, 1280 x 800 and at 200 % text
+  (`test/features/home/layout_a11y_test.dart`). Add new key screens there.
+- A tappable card that holds several texts can pass `semanticLabel` to be
+  read as one short button label.
+- Headings on a page use `Semantics(header: true)`.
