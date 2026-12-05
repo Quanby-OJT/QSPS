@@ -330,10 +330,10 @@ describe("NotificationWorker", () => {
 				expect(sendToUser).toHaveBeenCalledTimes(1)
 				expect(sendToUser).toHaveBeenCalledWith("client-1", {
 					title: "Payment received",
-					body: "We received your payment. Your e-Receipt is ready. Reference: QSPS-261123-ABC123",
+					body: `We received your payment. Your e-Receipt is ready. Reference: ${push.payload.referenceNumber}`,
 					data: {
 						template: "payment_received",
-						referenceNumber: "QSPS-261123-ABC123",
+						referenceNumber: push.payload.referenceNumber,
 						bookingId: "41",
 						paymentId: "20",
 					},

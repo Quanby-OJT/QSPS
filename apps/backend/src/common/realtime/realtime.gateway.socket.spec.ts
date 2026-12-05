@@ -41,7 +41,7 @@ describe("RealtimeGateway over Socket.IO", () => {
 		// A cookie names the user; anything else has no session.
 		gateway.lookup = async headers => {
 			const match = /session=(\w+)/.exec(String(headers.cookie ?? ""))
-			return match ? { userId: match[1] } : null
+			return match?.[1] ? { userId: match[1] } : null
 		}
 	})
 

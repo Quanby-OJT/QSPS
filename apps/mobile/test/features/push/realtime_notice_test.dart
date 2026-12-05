@@ -11,10 +11,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   const notice = PushNotice(
     title: 'Payment received',
-    body: 'We received your payment. Reference: QSPS-1',
+    body: 'We received your payment. Reference: REF-ABC',
     data: {
       'template': 'payment_received',
-      'referenceNumber': 'QSPS-1',
+      'referenceNumber': 'REF-ABC',
       'paymentId': '20',
     },
   );
@@ -72,7 +72,7 @@ void main() {
     expect(shown, [
       {
         'template': 'payment_received',
-        'referenceNumber': 'QSPS-1',
+        'referenceNumber': 'REF-ABC',
         'paymentId': '20',
       },
     ]);

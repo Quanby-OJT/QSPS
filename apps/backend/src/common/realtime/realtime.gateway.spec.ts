@@ -157,12 +157,12 @@ describe("sessionForHandshake", () => {
 			user: { id: "client-1" },
 			session: { expiresAt: "2026-12-31T00:00:00.000Z" },
 		})
-		await expect(
-			sessionForHandshake({ cookie: "better-auth.session_token=abc" })
-		).resolves.toEqual({
-			userId: "client-1",
-			expiresAt: Date.parse("2026-12-31T00:00:00.000Z"),
-		})
+		await expect(sessionForHandshake({ cookie: "better-auth.session_token=abc" })).resolves.toEqual(
+			{
+				userId: "client-1",
+				expiresAt: Date.parse("2026-12-31T00:00:00.000Z"),
+			}
+		)
 		const headers = getSession.mock.calls[0][0].headers as Headers
 		expect(headers.get("cookie")).toBe("better-auth.session_token=abc")
 	})

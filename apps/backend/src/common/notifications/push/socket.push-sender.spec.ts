@@ -10,8 +10,8 @@ describe("SocketPushSender", () => {
 	const sender = new SocketPushSender({ emitToUser } as unknown as RealtimeGateway)
 	const message = {
 		title: "Payment received",
-		body: "Reference: QSPS-1",
-		data: { template: "payment_received", referenceNumber: "QSPS-1", paymentId: "20" },
+		body: "Reference: REF-ABC",
+		data: { template: "payment_received", referenceNumber: "REF-ABC", paymentId: "20" },
 	}
 
 	beforeEach(() => emitToUser.mockReset())
@@ -21,7 +21,7 @@ describe("SocketPushSender", () => {
 		await expect(sender.sendToUser("client-1", message)).resolves.toBe("sent")
 		expect(emitToUser).toHaveBeenCalledWith("client-1", "notification", {
 			title: "Payment received",
-			body: "Reference: QSPS-1",
+			body: "Reference: REF-ABC",
 			template: "payment_received",
 			data: message.data,
 		})

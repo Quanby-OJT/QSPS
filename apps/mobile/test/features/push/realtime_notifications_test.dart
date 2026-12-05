@@ -190,20 +190,20 @@ void main() {
       await realtime.signedIn();
       sockets.single.emit('notification', {
         'title': 'Payment received',
-        'body': 'Reference: QSPS-1',
+        'body': 'Reference: REF-ABC',
         'template': 'payment_received',
         'data': {
           'template': 'payment_received',
-          'referenceNumber': 'QSPS-1',
+          'referenceNumber': 'REF-ABC',
           'paymentId': '20',
         },
       });
       expect(notices, hasLength(1));
       expect(notices.single.title, 'Payment received');
-      expect(notices.single.body, 'Reference: QSPS-1');
+      expect(notices.single.body, 'Reference: REF-ABC');
       expect(notices.single.data, {
         'template': 'payment_received',
-        'referenceNumber': 'QSPS-1',
+        'referenceNumber': 'REF-ABC',
         'paymentId': '20',
       });
     },
@@ -226,7 +226,7 @@ void main() {
   test('parseNotice keeps the template even when data lacks it', () {
     final notice = RealtimeNotifications.parseNotice({
       'title': 'Booking confirmed',
-      'body': 'Reference: QSPS-2',
+      'body': 'Reference: REF-DEF',
       'template': 'booking_confirmed',
       'data': {'bookingId': 41},
     });
