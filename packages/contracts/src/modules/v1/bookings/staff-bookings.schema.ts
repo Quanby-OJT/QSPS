@@ -6,7 +6,7 @@ import {
 	BookingItemStatusSchema,
 	BookingKindSchema,
 	BookingStatusSchema,
-	isReferenceNumber,
+	isBookingReference,
 } from "./bookings.schema.js"
 
 /**
@@ -33,7 +33,7 @@ export const StaffBookingLookupSchema = z.object({
 		.string()
 		.trim()
 		.toUpperCase()
-		.refine(isReferenceNumber, "Enter a Reference Number like QSPS-261202-AB12CD"),
+		.refine(isBookingReference, "Enter a Reference Number like QSPS-261202-AB12CD"),
 })
 
 export const StaffBookingItemSchema = z.object({

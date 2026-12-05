@@ -84,7 +84,7 @@ export const LEGACY_REFERENCE_NUMBER_PATTERN =
 	/^(?!QSPS-)(?=[^A-Z]*[A-Z])[A-Z0-9](?:[A-Z0-9._/-]{0,38}[A-Z0-9])?$/i
 
 /** A new QSPS reference or an imported legacy one. */
-export function isReferenceNumber(value: string): boolean {
+export function isBookingReference(value: string): boolean {
 	return REFERENCE_NUMBER_PATTERN.test(value) || LEGACY_REFERENCE_NUMBER_PATTERN.test(value)
 }
 
@@ -95,7 +95,7 @@ export function isReferenceNumber(value: string): boolean {
  */
 export const ReferenceNumberSchema = z
 	.string()
-	.refine(isReferenceNumber, "Reference numbers look like QSPS-261117-AB12CD")
+	.refine(isBookingReference, "Reference numbers look like QSPS-261117-AB12CD")
 
 export const BookingItemSchema = z.object({
 	id: z.number().int().positive(),

@@ -5,7 +5,7 @@ import type { ImportEntity } from "@repo/contracts"
 import type { db } from "@/common/database/database.client"
 
 /**
- * The Reference Number rule of `isReferenceNumber` in @repo/contracts
+ * The Reference Number rule of `isBookingReference` in @repo/contracts
  * (bookings.schema.ts): a new QSPS reference, or a legacy one. Copied, like
  * cashier.service.ts does, because Jest cannot load @repo/contracts' entry
  * (ESM-only oRPC); import-legacy.spec.ts checks the copies stay identical.

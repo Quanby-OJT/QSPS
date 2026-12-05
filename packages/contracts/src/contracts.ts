@@ -34,7 +34,7 @@ export {
 	MAX_BOOKING_ITEMS,
 	REFERENCE_NUMBER_PATTERN,
 	LEGACY_REFERENCE_NUMBER_PATTERN,
-	isReferenceNumber,
+	isBookingReference,
 	BookingStatusSchema,
 	ClientBookingStatusSchema,
 	BookingKindSchema,
