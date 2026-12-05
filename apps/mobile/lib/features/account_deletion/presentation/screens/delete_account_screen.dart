@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile/features/account_deletion/data/account_deletion_repository.dart';
 import 'package:mobile/features/auth/presentation/providers/auth_provider.dart';
-import 'package:toastification/toastification.dart';
+import 'package:mobile/shared/widgets/app_toast.dart';
 
 /// AUTH-5: a client deletes their own account. Sign-in is disabled and
 /// personal details are removed; bookings, payments, receipts and documents
@@ -64,12 +64,9 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
     // The server already ended every session; this clears the phone and the
     // router goes to the sign-in screen.
     await ref.read(authStateProvider.notifier).signOut();
-    toastification.show(
-      title: const Text('Your account was deleted'),
-      type: ToastificationType.success,
-      autoCloseDuration: const Duration(seconds: 3),
-      style: ToastificationStyle.flat,
-    );
+    // This screen is gone by now, so the toast goes through the app-wide
+    // messenger.
+    AppToast.success(null, 'Your account was deleted.');
   }
 
   @override

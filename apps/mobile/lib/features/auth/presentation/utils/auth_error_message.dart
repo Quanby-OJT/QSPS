@@ -1,36 +1,38 @@
 import 'package:dio/dio.dart';
+import 'package:mobile/shared/utils/app_error_message.dart';
 
 /// Maps an auth failure to a fixed, user-facing string.
 ///
 /// Errors used to be rendered with `error.toString()`, and the Dio branch fell
 /// back to `error.message`, which embeds the host and port it tried to reach.
-/// That put internal infrastructure on a user's screen â€” and into any
+/// That put internal infrastructure on a user's screen, and into any
 /// screenshot they send to support.
 ///
 /// Every branch below returns a fixed string. Nothing derived from the
 /// exception is interpolated, so there is no path by which a URL, a stack
 /// frame or a server's raw text can reach the UI.
+///
+/// Connection problems use the app-wide text from [networkErrorMessage]
+/// (RON-269); only answers the server gave are mapped here, because sign-in
+/// has its own rules (one message for every credential failure).
 String authErrorMessage(Object? error) {
   if (error is DioException) {
     switch (error.type) {
-      case DioExceptionType.connectionTimeout:
-      case DioExceptionType.sendTimeout:
-      case DioExceptionType.receiveTimeout:
-        return 'The server took too long to respond. Please try again.';
-      case DioExceptionType.connectionError:
-        return 'Could not reach the server. Check your connection and try again.';
-      case DioExceptionType.badCertificate:
-        return 'Could not establish a secure connection.';
-      case DioExceptionType.cancel:
-        return 'The request was cancelled.';
       case DioExceptionType.badResponse:
       case DioExceptionType.unknown:
         return _fromCode(error.response?.data) ??
             _fromStatus(error.response?.statusCode);
+      case DioExceptionType.connectionTimeout:
+      case DioExceptionType.sendTimeout:
+      case DioExceptionType.receiveTimeout:
+      case DioExceptionType.connectionError:
+      case DioExceptionType.badCertificate:
+      case DioExceptionType.cancel:
+        return networkErrorMessage(error);
     }
   }
 
-  return 'Something went wrong. Please try again.';
+  return appErrorMessage(error);
 }
 
 /// AUTH-3 refusals the user can act on, matched by the server's error code.

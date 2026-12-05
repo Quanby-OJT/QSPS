@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:toastification/toastification.dart';
 import 'package:mobile/core/navigation/app_router.dart';
 import 'package:mobile/core/theme/theme_provider.dart';
 import 'package:mobile/features/push/presentation/providers/push_providers.dart';
+import 'package:mobile/shared/widgets/app_toast.dart';
 
 /// Root widget for the application.
 ///
-/// Wrapped with [ToastificationWrapper] so toasts can show globally.
+/// [AppToast.messengerKey] is the app-wide messenger, so a toast can show
+/// even after the screen that asked for it has gone (RON-269).
 /// Uses [GoRouter] for declarative routing with redirect logic based on
 /// onboarding completion and authentication state.
 class App extends ConsumerWidget {
@@ -22,15 +23,14 @@ class App extends ConsumerWidget {
     // MOB-5: push registration, foreground display and tap navigation.
     ref.watch(pushBootstrapProvider);
 
-    return ToastificationWrapper(
-      child: MaterialApp.router(
-        title: 'QSPS',
-        debugShowCheckedModeBanner: false,
-        themeMode: mode,
-        theme: light,
-        darkTheme: dark,
-        routerConfig: router,
-      ),
+    return MaterialApp.router(
+      title: 'QSPS',
+      debugShowCheckedModeBanner: false,
+      scaffoldMessengerKey: AppToast.messengerKey,
+      themeMode: mode,
+      theme: light,
+      darkTheme: dark,
+      routerConfig: router,
     );
   }
 }

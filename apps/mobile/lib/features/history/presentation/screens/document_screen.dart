@@ -1,11 +1,10 @@
-import 'package:awesome_snackbar_content/awesome_snackbar_content.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile/core/theme/app_styles.dart';
 import 'package:mobile/features/bookings/presentation/widgets/wizard_common.dart';
 import 'package:mobile/features/history/presentation/providers/history_providers.dart';
 import 'package:mobile/features/payments/data/payment_models.dart';
-import 'package:mobile/shared/utils/show_app_snack.dart';
+import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
 
 /// What the document screen needs to open.
@@ -41,20 +40,20 @@ class _DocumentScreenState extends ConsumerState<DocumentScreen> {
       if (!mounted) return;
       // Nothing to say when the client closed the dialog.
       if (savedTo != null) {
-        showAppSnack(
+        AppToast.show(
           context,
           title: 'Saved',
           message: 'Your document was saved.',
-          type: ContentType.success,
+          type: AppToastType.success,
         );
       }
     } catch (_) {
       if (!mounted) return;
-      showAppSnack(
+      AppToast.show(
         context,
         title: 'Could not save',
         message: 'The document could not be saved. Please try again.',
-        type: ContentType.failure,
+        type: AppToastType.error,
       );
     } finally {
       if (mounted) setState(() => _saving = false);

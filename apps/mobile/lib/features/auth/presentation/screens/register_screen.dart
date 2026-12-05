@@ -1,4 +1,4 @@
-import 'package:awesome_snackbar_content/awesome_snackbar_content.dart';
+import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:mobile/features/auth/presentation/utils/auth_error_message.dart';
 import 'package:mobile/features/auth/presentation/utils/auth_validation.dart';
@@ -11,6 +11,7 @@ import 'package:mobile/core/constants/privacy_notice_constants.dart';
 import 'package:mobile/core/navigation/app_router.dart';
 import 'package:mobile/shared/widgets/app_text_field.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
+import 'package:mobile/shared/widgets/app_dialog.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
@@ -80,20 +81,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     final authState = ref.read(authStateProvider);
     if (authState.hasError) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            elevation: 0,
-            behavior: SnackBarBehavior.floating,
-            backgroundColor: Colors.transparent,
-            content: AwesomeSnackbarContent(
-              title: 'Sign Up Failed',
-              message: authErrorMessage(authState.error),
-              contentType: ContentType.failure,
-            ),
-          ),
-        );
+      AppToast.error(
+        context,
+        authErrorMessage(authState.error),
+        title: 'Sign up failed',
+      );
     } else if (authState.hasValue && authState.value == null) {
       // No session and no error: the account must verify its email first.
       // The address travels as route data, not in the route's address, so
@@ -101,40 +93,22 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       if (!context.mounted) return;
       context.push(AppRoutes.checkEmail, extra: _emailController.text.trim());
     } else if (authState.hasValue && authState.value != null) {
-      // Sign up succeeded â€“ go_router redirect will handle navigation.
+      // Sign up succeeded: go_router redirect will handle navigation.
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            elevation: 0,
-            behavior: SnackBarBehavior.floating,
-            backgroundColor: Colors.transparent,
-            content: AwesomeSnackbarContent(
-              title: 'Account Created!',
-              message: 'Welcome aboard â€” your account is ready.',
-              contentType: ContentType.success,
-            ),
-          ),
-        );
+      AppToast.success(
+        context,
+        'Welcome aboard. Your account is ready.',
+        title: 'Account created',
+      );
     }
   }
 
   void _showPrivacyNotice() {
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Privacy Notice'),
-        content: const SingleChildScrollView(
-          child: Text(PrivacyNoticeConstants.text),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Close'),
-          ),
-        ],
-      ),
+    AppDialog.info(
+      context,
+      title: 'Privacy Notice',
+      message: PrivacyNoticeConstants.text,
+      icon: Icons.privacy_tip_outlined,
     );
   }
 

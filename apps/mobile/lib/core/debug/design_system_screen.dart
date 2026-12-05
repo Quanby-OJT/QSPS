@@ -4,7 +4,9 @@ import 'package:mobile/core/theme/app_styles.dart';
 import 'package:mobile/core/theme/flex_theme_config.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
+import 'package:mobile/shared/widgets/app_dialog.dart';
 import 'package:mobile/shared/widgets/app_text_field.dart';
+import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:mobile/shared/widgets/section_header.dart';
 import 'package:mobile/shared/widgets/status_chip.dart';
 
@@ -156,6 +158,31 @@ List<Widget> designSystemSections(BuildContext context) {
           StatusChip(label: 'Paid', tone: StatusTone.good),
         ],
       ),
+    ),
+    const SectionHeader(title: 'Toasts'),
+    for (final type in AppToastType.values)
+      Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.s8),
+        child: AppToastContent(
+          type: type,
+          title: switch (type) {
+            AppToastType.success => 'Saved',
+            AppToastType.error => 'Could not save',
+            AppToastType.warning => 'Check your answers',
+            AppToastType.info => 'Heads up',
+          },
+          message: 'AppToast.${type.name}(context, message)',
+        ),
+      ),
+    const SectionHeader(title: 'Dialog'),
+    AppDialogView(
+      title: 'Sign out?',
+      icon: Icons.logout,
+      content: const Text('AppDialog.confirm(context, ...)'),
+      actions: [
+        TextButton(onPressed: () {}, child: const Text('Cancel')),
+        FilledButton(onPressed: () {}, child: const Text('Sign out')),
+      ],
     ),
     const SectionHeader(title: 'Text field'),
     const AppTextField(

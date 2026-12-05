@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile/features/app_version/presentation/providers/version_gate_provider.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:mobile/shared/widgets/app_toast.dart';
 
 /// Opens a store address outside the app. Overridden in tests.
 final storeLauncherProvider = Provider<Future<bool> Function(Uri)>(
@@ -21,7 +22,6 @@ class UpdateRequiredScreen extends ConsumerWidget {
     WidgetRef ref,
     String url,
   ) async {
-    final messenger = ScaffoldMessenger.of(context);
     var opened = false;
     try {
       opened = await ref.read(storeLauncherProvider)(Uri.parse(url));
@@ -29,9 +29,9 @@ class UpdateRequiredScreen extends ConsumerWidget {
       opened = false;
     }
     if (!opened) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Could not open the store.')),
-      );
+      // The screen stays (it cannot be left), so the context is still here.
+      if (!context.mounted) return;
+      AppToast.error(context, 'Could not open the store.');
     }
   }
 

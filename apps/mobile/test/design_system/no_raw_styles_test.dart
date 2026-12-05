@@ -56,6 +56,29 @@ void main() {
     expect(hits, isEmpty, reason: hits.join('\n'));
   });
 
+  test('only one toast API: no toast packages, no direct snack bars', () {
+    final hits = offenders(
+      RegExp(
+        r'toastification|awesome_snackbar_content|AwesomeSnackbarContent|'
+        r'showSnackBar\(|fluttertoast',
+      ),
+      skip: (f) => f.path.endsWith('app_toast.dart'),
+    );
+    expect(hits, isEmpty, reason: hits.join('\n'));
+
+    final pubspec = File('pubspec.yaml').readAsStringSync();
+    expect(pubspec, isNot(contains('toastification')));
+    expect(pubspec, isNot(contains('awesome_snackbar_content')));
+  });
+
+  test('confirm and info dialogs all go through AppDialog', () {
+    final hits = offenders(
+      RegExp(r'AlertDialog\(|showDialog<|showDialog\('),
+      skip: (f) => f.path.endsWith('app_dialog.dart'),
+    );
+    expect(hits, isEmpty, reason: hits.join('\n'));
+  });
+
   test('no one-off font sizes outside the theme files', () {
     final hits = offenders(RegExp(r'fontSize\s*:'), skip: inThemeFiles);
     expect(hits, isEmpty, reason: hits.join('\n'));

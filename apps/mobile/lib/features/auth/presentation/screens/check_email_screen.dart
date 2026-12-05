@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:awesome_snackbar_content/awesome_snackbar_content.dart';
+import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -56,23 +56,8 @@ class _CheckEmailScreenState extends ConsumerState<CheckEmailScreen> {
   void _showSnack({
     required String title,
     required String message,
-    required ContentType type,
-  }) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          elevation: 0,
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: Colors.transparent,
-          content: AwesomeSnackbarContent(
-            title: title,
-            message: message,
-            contentType: type,
-          ),
-        ),
-      );
-  }
+    required AppToastType type,
+  }) => AppToast.show(context, title: title, message: message, type: type);
 
   Future<void> _resend() async {
     final email = widget.email;
@@ -88,14 +73,14 @@ class _CheckEmailScreenState extends ConsumerState<CheckEmailScreen> {
       _showSnack(
         title: 'Email sent',
         message: 'Check your inbox for the new link.',
-        type: ContentType.success,
+        type: AppToastType.success,
       );
     } catch (error) {
       if (!mounted) return;
       _showSnack(
         title: 'Could not send',
         message: authErrorMessage(error),
-        type: ContentType.failure,
+        type: AppToastType.error,
       );
     } finally {
       if (mounted) setState(() => _sending = false);

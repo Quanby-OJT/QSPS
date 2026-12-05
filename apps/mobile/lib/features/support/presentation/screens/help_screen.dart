@@ -1,8 +1,7 @@
-import 'package:awesome_snackbar_content/awesome_snackbar_content.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile/features/support/presentation/providers/support_contacts_provider.dart';
-import 'package:mobile/shared/utils/show_app_snack.dart';
+import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Help and contact (MOB-1): how to reach the Bureau, read from the public
@@ -19,11 +18,11 @@ class HelpScreen extends ConsumerWidget {
       opened = false;
     }
     if (!opened && context.mounted) {
-      showAppSnack(
+      AppToast.show(
         context,
         title: 'Could not open',
         message: 'This device has no app that can open it.',
-        type: ContentType.warning,
+        type: AppToastType.warning,
       );
     }
   }

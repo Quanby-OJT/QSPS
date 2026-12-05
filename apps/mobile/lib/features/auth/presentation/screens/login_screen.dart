@@ -1,4 +1,4 @@
-import 'package:awesome_snackbar_content/awesome_snackbar_content.dart';
+import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:mobile/features/auth/presentation/utils/auth_error_message.dart';
 import 'package:mobile/features/auth/presentation/utils/auth_validation.dart';
@@ -74,39 +74,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       if (!context.mounted) return;
 
       // Show a fixed, mapped string. Never `toString()`, and never
-      // the server's own text â€” `error.message` embeds the host and port it
+      // the server's own text: `error.message` embeds the host and port it
       // tried to reach, which then lands in a user's screenshot.
       final message = authErrorMessage(authState.error);
 
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            elevation: 0,
-            behavior: SnackBarBehavior.floating,
-            backgroundColor: Colors.transparent,
-            content: AwesomeSnackbarContent(
-              title: 'Sign In Failed',
-              message: message,
-              contentType: ContentType.failure,
-            ),
-          ),
-        );
+      AppToast.error(context, message, title: 'Sign in failed');
     } else if (authState.hasValue && authState.value != null) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            elevation: 0,
-            behavior: SnackBarBehavior.floating,
-            backgroundColor: Colors.transparent,
-            content: AwesomeSnackbarContent(
-              title: 'Welcome back!',
-              message: 'You have signed in successfully.',
-              contentType: ContentType.success,
-            ),
-          ),
-        );
+      AppToast.success(
+        context,
+        'You have signed in successfully.',
+        title: 'Welcome back',
+      );
     }
   }
 

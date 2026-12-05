@@ -59,11 +59,8 @@ dependencies:
   # Onboarding
   introduction_screen: ^4.0.0
 
-  # Snackbar notifications
-  awesome_snackbar_content: ^0.1.8
-
-  # Toast notifications
-  toastification: ^3.0.3
+  # Toasts and dialogs: no package. One in-house API (RON-269), see
+  # lib/shared/widgets/app_toast.dart and app_dialog.dart.
 
   # Feature tour / showcase
   showcaseview: ^5.0.1

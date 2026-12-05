@@ -1,4 +1,4 @@
-import 'package:awesome_snackbar_content/awesome_snackbar_content.dart';
+import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -80,23 +80,8 @@ class _TwoFactorScreenState extends ConsumerState<TwoFactorScreen> {
   void _showSnack({
     required String title,
     required String message,
-    required ContentType type,
-  }) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          elevation: 0,
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: Colors.transparent,
-          content: AwesomeSnackbarContent(
-            title: title,
-            message: message,
-            contentType: type,
-          ),
-        ),
-      );
-  }
+    required AppToastType type,
+  }) => AppToast.show(context, title: title, message: message, type: type);
 
   Future<void> _requestEmailCode() async {
     if (_sendingEmail) return;
@@ -109,14 +94,14 @@ class _TwoFactorScreenState extends ConsumerState<TwoFactorScreen> {
       _showSnack(
         title: 'Code sent',
         message: 'Check your email for the sign-in code.',
-        type: ContentType.success,
+        type: AppToastType.success,
       );
     } catch (error) {
       if (!mounted) return;
       _showSnack(
         title: 'Could not send',
         message: authErrorMessage(error),
-        type: ContentType.failure,
+        type: AppToastType.error,
       );
     } finally {
       if (mounted) setState(() => _sendingEmail = false);
@@ -143,7 +128,7 @@ class _TwoFactorScreenState extends ConsumerState<TwoFactorScreen> {
       _showSnack(
         title: 'Verification failed',
         message: authErrorMessage(authState.error),
-        type: ContentType.failure,
+        type: AppToastType.error,
       );
     }
   }
