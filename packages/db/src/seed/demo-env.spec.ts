@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest"
 
-import { DEMO_PRODUCTION_WARNING, SeedRefusedError } from "../seed-guard.js"
-import { prepareDemoSeed, SeedPasswordMissingError } from "./demo-env.js"
+import {
+	DEFAULT_SEED_PASSWORD,
+	DEFAULT_SEED_PASSWORD_NOTICE,
+	DEMO_PRODUCTION_WARNING,
+	DEMO_PUBLIC_PASSWORD_WARNING,
+	SeedRefusedError,
+} from "../seed-guard.js"
+import { prepareDemoSeed } from "./demo-env.js"
 
 // RON-280 AC3: the demo seed refuses production before touching the database.
 // prepareDemoSeed runs before any Pool is created (demo-seed.ts, reset-demo.ts,
@@ -30,31 +36,46 @@ describe("prepareDemoSeed", () => {
 	it("warns and continues in production when DEMO_MODE=true", () => {
 		const plan = prepareDemoSeed({ ...base, NODE_ENV: "production", DEMO_MODE: "TRUE" }, [])
 		expect(plan.warnings).toEqual([DEMO_PRODUCTION_WARNING])
+		expect(plan.notices).toEqual([])
 		expect(plan.demoMode).toBe(true)
 		expect(plan.fakeGateway).toBe(true)
 	})
 
-	it("refuses without SEED_DEFAULT_PASSWORD and never invents one", () => {
-		expect(() => prepareDemoSeed({ DATABASE_URL: LOCAL_URL }, [])).toThrow(SeedPasswordMissingError)
-		expect(() =>
-			prepareDemoSeed({ DATABASE_URL: LOCAL_URL, SEED_DEFAULT_PASSWORD: "  " }, [])
-		).toThrow(SeedPasswordMissingError)
+	it("uses SEED_DEFAULT_PASSWORD when set, and never names it", () => {
+		const plan = prepareDemoSeed(base, [])
+		expect(plan.password).toBe("unit-test-only-password")
+		expect(plan.passwordIsDefault).toBe(false)
+		expect(plan.notices).toEqual([])
+		expect(plan.warnings).toEqual([])
 	})
 
-	it("falls back to SEED_ADMIN_PASSWORD when SEED_DEFAULT_PASSWORD is unset", () => {
-		expect(
-			prepareDemoSeed({ DATABASE_URL: LOCAL_URL, SEED_ADMIN_PASSWORD: "admin-only" }, []).password
-		).toBe("admin-only")
-		expect(
-			prepareDemoSeed(
-				{
-					DATABASE_URL: LOCAL_URL,
-					SEED_ADMIN_PASSWORD: "admin-only",
-					SEED_DEFAULT_PASSWORD: "demo",
-				},
-				[]
-			).password
-		).toBe("demo")
+	it("falls back to password123 when SEED_DEFAULT_PASSWORD is unset or blank, and says so", () => {
+		for (const env of [
+			{ DATABASE_URL: LOCAL_URL },
+			{ DATABASE_URL: LOCAL_URL, SEED_DEFAULT_PASSWORD: "  " },
+		]) {
+			const plan = prepareDemoSeed(env, [])
+			expect(plan.password).toBe(DEFAULT_SEED_PASSWORD)
+			expect(plan.password).toBe("password123")
+			expect(plan.passwordIsDefault).toBe(true)
+			expect(plan.notices).toEqual([DEFAULT_SEED_PASSWORD_NOTICE])
+			expect(plan.warnings).toEqual([])
+		}
+	})
+
+	it("does not use SEED_ADMIN_PASSWORD for the demo accounts (that one is the admin's only)", () => {
+		const plan = prepareDemoSeed({ DATABASE_URL: LOCAL_URL, SEED_ADMIN_PASSWORD: "admin-only" }, [])
+		expect(plan.password).toBe(DEFAULT_SEED_PASSWORD)
+	})
+
+	it("warns loudly when a production-mode demo uses the public default password", () => {
+		const plan = prepareDemoSeed(
+			{ DATABASE_URL: LOCAL_URL, NODE_ENV: "production", DEMO_MODE: "true" },
+			[]
+		)
+		expect(plan.password).toBe(DEFAULT_SEED_PASSWORD)
+		expect(plan.warnings).toEqual([DEMO_PRODUCTION_WARNING, DEMO_PUBLIC_PASSWORD_WARNING])
+		expect(plan.notices).toEqual([DEFAULT_SEED_PASSWORD_NOTICE])
 	})
 
 	it("refuses a non-local database without the remote opt-in", () => {

@@ -3,12 +3,16 @@ import { describe, expect, it } from "vitest"
 import {
 	ALLOW_REMOTE_SEED_ENV,
 	assertSeedAllowed,
+	DEFAULT_SEED_PASSWORD,
+	DEFAULT_SEED_PASSWORD_NOTICE,
 	DEMO_PRODUCTION_WARNING,
+	DEMO_PUBLIC_PASSWORD_WARNING,
 	FORCE_PASSWORD_FLAG,
 	hasForcePasswordFlag,
 	isDemoMode,
 	isLocalDatabaseUrl,
 	resolveSeedPassword,
+	seedPasswordNotices,
 	SeedRefusedError,
 	shouldWritePassword,
 } from "./seed-guard.js"
@@ -125,28 +129,55 @@ describe("isLocalDatabaseUrl", () => {
 })
 
 describe("resolveSeedPassword", () => {
-	it("uses SEED_ADMIN_PASSWORD when supplied and flags it as not generated", () => {
+	it("uses the first supplied password and flags it as not the default", () => {
 		expect(resolveSeedPassword("operator-chosen-password")).toEqual({
 			password: "operator-chosen-password",
-			generated: false,
+			usedDefault: false,
 		})
 	})
 
-	it("ignores a blank SEED_ADMIN_PASSWORD and generates instead", () => {
-		const result = resolveSeedPassword("   ")
-
-		expect(result.generated).toBe(true)
-		expect(result.password.length).toBeGreaterThanOrEqual(32)
+	it("keeps the admin precedence: SEED_ADMIN_PASSWORD, then SEED_DEFAULT_PASSWORD", () => {
+		expect(resolveSeedPassword("admin-pw", "default-pw").password).toBe("admin-pw")
+		expect(resolveSeedPassword(undefined, "default-pw").password).toBe("default-pw")
+		expect(resolveSeedPassword("   ", "default-pw").password).toBe("default-pw")
 	})
 
-	it("generates a distinct random password when none is supplied", () => {
-		const first = resolveSeedPassword(undefined)
-		const second = resolveSeedPassword(undefined)
+	it("falls back to the documented default password123 when nothing is set", () => {
+		expect(resolveSeedPassword(undefined)).toEqual({ password: "password123", usedDefault: true })
+		expect(resolveSeedPassword("  ", undefined)).toEqual({
+			password: DEFAULT_SEED_PASSWORD,
+			usedDefault: true,
+		})
+		expect(resolveSeedPassword()).toEqual({ password: DEFAULT_SEED_PASSWORD, usedDefault: true })
+	})
+})
 
-		expect(first.generated).toBe(true)
-		expect(first.password).not.toBe(second.password)
-		// The old fixed credential must be gone for good.
-		expect(first.password).not.toBe("password123")
+describe("seedPasswordNotices", () => {
+	it("says nothing when a password variable was set", () => {
+		expect(
+			seedPasswordNotices({ usedDefault: false, nodeEnv: "production", demoMode: true })
+		).toEqual({ info: [], warnings: [] })
+	})
+
+	it("names the default password when it is used", () => {
+		expect(
+			seedPasswordNotices({ usedDefault: true, nodeEnv: "development", demoMode: false })
+		).toEqual({
+			info: [DEFAULT_SEED_PASSWORD_NOTICE],
+			warnings: [],
+		})
+		expect(DEFAULT_SEED_PASSWORD_NOTICE).toBe(
+			'Seed accounts use the default password "password123" (set SEED_DEFAULT_PASSWORD to change it).'
+		)
+	})
+
+	it("warns loudly in a production-mode demo using the default", () => {
+		expect(
+			seedPasswordNotices({ usedDefault: true, nodeEnv: "production", demoMode: true })
+		).toEqual({
+			info: [DEFAULT_SEED_PASSWORD_NOTICE],
+			warnings: [DEMO_PUBLIC_PASSWORD_WARNING],
+		})
 	})
 })
 

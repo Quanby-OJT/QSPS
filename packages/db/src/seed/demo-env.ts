@@ -4,6 +4,8 @@ import {
 	DEMO_MODE_ENV,
 	hasForcePasswordFlag,
 	isDemoMode,
+	resolveSeedPassword,
+	seedPasswordNotices,
 } from "../seed-guard.js"
 
 /**
@@ -12,23 +14,11 @@ import {
  * the refusal paths are unit-tested (seed/demo-env.spec.ts).
  */
 
-/** Password given to every seeded account. Never printed, never defaulted. */
+/** Password of every demo account; unset, they get DEFAULT_SEED_PASSWORD ("password123"). Never printed when set. */
 export const SEED_DEFAULT_PASSWORD_ENV = "SEED_DEFAULT_PASSWORD"
-
-/** Fallback when SEED_DEFAULT_PASSWORD is unset: the base seed's admin password. */
-export const SEED_ADMIN_PASSWORD_ENV = "SEED_ADMIN_PASSWORD"
 
 /** The legacy switch for the fake gateway (apps/backend env.config.ts). */
 export const PAYMENT_FAKE_ENABLED_ENV = "PAYMENT_FAKE_ENABLED"
-
-export class SeedPasswordMissingError extends Error {
-	constructor() {
-		super(
-			`Refusing to seed demo data: neither ${SEED_DEFAULT_PASSWORD_ENV} nor ${SEED_ADMIN_PASSWORD_ENV} is set. There is no default password, and nothing was written.`
-		)
-		this.name = "SeedPasswordMissingError"
-	}
-}
 
 export interface DemoSeedPlan {
 	databaseUrl: string
@@ -37,16 +27,19 @@ export interface DemoSeedPlan {
 	/** DEMO_MODE=true or the legacy PAYMENT_FAKE_ENABLED=true: gateway channels use the fake provider. */
 	fakeGateway: boolean
 	password: string
+	/** True when no variable was set and the documented default is used. */
+	passwordIsDefault: boolean
 	forcePassword: boolean
 	/** Printed by the caller (stderr) before anything else happens. */
 	warnings: string[]
+	/** Printed by the caller (stdout): the default-password notice, when it applies. */
+	notices: string[]
 }
 
 /**
  * Resolve and check the demo seed's settings.
  *
  * @throws {SeedRefusedError} NODE_ENV=production without DEMO_MODE, or a non-local database
- * @throws {SeedPasswordMissingError} SEED_DEFAULT_PASSWORD (and SEED_ADMIN_PASSWORD) unset or blank
  */
 export function prepareDemoSeed(env: NodeJS.ProcessEnv, argv: readonly string[]): DemoSeedPlan {
 	const databaseUrl = env.DATABASE_URL
@@ -62,15 +55,17 @@ export function prepareDemoSeed(env: NodeJS.ProcessEnv, argv: readonly string[])
 		demoMode,
 	})
 
-	const password = env[SEED_DEFAULT_PASSWORD_ENV]?.trim() || env[SEED_ADMIN_PASSWORD_ENV]?.trim()
-	if (!password) throw new SeedPasswordMissingError()
+	const { password, usedDefault } = resolveSeedPassword(env[SEED_DEFAULT_PASSWORD_ENV])
+	const passwordNotices = seedPasswordNotices({ usedDefault, nodeEnv: env.NODE_ENV, demoMode })
 
 	return {
 		databaseUrl,
 		demoMode,
 		fakeGateway: demoMode || isDemoMode(env[PAYMENT_FAKE_ENABLED_ENV]),
 		password,
+		passwordIsDefault: usedDefault,
 		forcePassword: hasForcePasswordFlag(argv),
-		warnings,
+		warnings: [...warnings, ...passwordNotices.warnings],
+		notices: passwordNotices.info,
 	}
 }

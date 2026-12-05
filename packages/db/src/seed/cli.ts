@@ -1,10 +1,9 @@
 /* eslint-disable no-console -- CLI helpers: stdout/stderr is the scripts' only UI. */
 import { SeedRefusedError } from "../seed-guard.js"
-import { SeedPasswordMissingError } from "./demo-env.js"
 
 /** Print a refusal without a stack trace; anything else in full. Always exits non-zero. */
 export function exitWithSeedError(error: unknown, what: string): void {
-	if (error instanceof SeedRefusedError || error instanceof SeedPasswordMissingError) {
+	if (error instanceof SeedRefusedError) {
 		console.error(error.message)
 	} else {
 		console.error(`${what} failed.`)

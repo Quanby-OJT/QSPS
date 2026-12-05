@@ -25,13 +25,14 @@ twice: the two lists must be identical.
 
 ### Environment
 
-| Variable                | Needed | Meaning                                                                                                      |
-| ----------------------- | ------ | ------------------------------------------------------------------------------------------------------------ |
-| `DATABASE_URL`          | yes    | The database to seed. Must be local unless `ALLOW_REMOTE_SEED=true`.                                         |
-| `SEED_DEFAULT_PASSWORD` | yes\*  | Password of **every** seeded account. Never printed, never defaulted. \*Falls back to `SEED_ADMIN_PASSWORD`. |
-| `DEMO_MODE`             | no     | `true`/`1` (case ignored) turns the demo on: fake gateway channels incl. linkbiz, production allowed.        |
-| `PAYMENT_FAKE_ENABLED`  | no     | Legacy switch: `true` enables the gateway channels on the fake provider (not linkbiz).                       |
-| `ALLOW_REMOTE_SEED`     | no     | `true` permits a non-local, non-production database.                                                         |
+| Variable                | Needed | Meaning                                                                                                                |
+| ----------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`          | yes    | The database to seed. Must be local unless `ALLOW_REMOTE_SEED=true`.                                                   |
+| `SEED_DEFAULT_PASSWORD` | no     | Password of every seeded demo account. Unset: the default `password123` (named in the output). Never printed when set. |
+| `SEED_ADMIN_PASSWORD`   | no     | Password of `admin@qsps.local` only; unset: `SEED_DEFAULT_PASSWORD`, then `password123`.                               |
+| `DEMO_MODE`             | no     | `true`/`1` (case ignored) turns the demo on: fake gateway channels incl. linkbiz, production allowed.                  |
+| `PAYMENT_FAKE_ENABLED`  | no     | Legacy switch: `true` enables the gateway channels on the fake provider (not linkbiz).                                 |
+| `ALLOW_REMOTE_SEED`     | no     | `true` permits a non-local, non-production database.                                                                   |
 
 Do **not** put `DEMO_MODE` in an `.env` file; set it for the one run:
 
@@ -73,7 +74,8 @@ and `packages/db/src/seed/demo-env.spec.ts`.
 
 Idempotency rules: reference rows are upserted on their natural key; seeded
 accounts keep their existing password (to apply a new `SEED_DEFAULT_PASSWORD`,
-run `pnpm -F @repo/db exec tsx src/seed/demo-seed.ts --force-password`, or
+or to switch an already-seeded database to the default `password123`, run `pnpm -F @repo/db exec tsx src/seed/demo-seed.ts --force-password` (and
+`tsx src/seed.ts --force-password` for `admin@qsps.local`), or
 `pnpm db:reset:demo`); history is generated once
 (a re-run finds the seeded bookings and skips it); audit rows carry
 `user_agent = qsps-demo-seed/<key>` and are never written twice.
@@ -102,9 +104,16 @@ The next weekday's 09:00 slot is full and the 13:00 slot is disabled.
 
 ### Accounts (`seed/users.ts`, RON-282)
 
-TOR: R027, R036, R053, R102, R206-R228, R209, R061-R065. Every account's
-password is `SEED_DEFAULT_PASSWORD` (or `SEED_ADMIN_PASSWORD`): see your env,
-it is never written here or printed.
+TOR: R027, R036, R053, R102, R206-R228, R209, R061-R065.
+
+**Password:** every account below uses **`password123`** unless
+`SEED_DEFAULT_PASSWORD` is set (then that value, never printed);
+`admin@qsps.local` uses `SEED_ADMIN_PASSWORD` first. The default is public on
+purpose, for development and demos: set `SEED_DEFAULT_PASSWORD` (and
+`SEED_ADMIN_PASSWORD`) for any environment other people can reach. A
+production-mode demo (`DEMO_MODE=true`) that falls back to it prints a loud
+warning. A database seeded before keeps its old passwords: run
+`pnpm db:reset:demo`, or the seed with `--force-password`, to switch.
 
 **Staff** (`@qsps.local`). All have MFA on, as AUTH-2 requires: sign in with
 the password, then choose the emailed code. In development the backend prints

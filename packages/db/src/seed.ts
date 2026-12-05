@@ -37,6 +37,7 @@ import {
 	hasForcePasswordFlag,
 	isDemoMode,
 	resolveSeedPassword,
+	seedPasswordNotices,
 	SeedRefusedError,
 	shouldWritePassword,
 } from "./seed-guard.js"
@@ -92,10 +93,17 @@ async function seedDatabase() {
 	for (const warning of warnings) console.warn(warning)
 
 	const forcePassword = hasForcePasswordFlag(process.argv.slice(2))
-	// RON-280: the demo seed's SEED_DEFAULT_PASSWORD also covers the admin when SEED_ADMIN_PASSWORD is unset.
-	const { password: seedPassword, generated: passwordWasGenerated } = resolveSeedPassword(
-		process.env.SEED_ADMIN_PASSWORD?.trim() || process.env.SEED_DEFAULT_PASSWORD
+	// RON-282: SEED_ADMIN_PASSWORD, then SEED_DEFAULT_PASSWORD, then the documented default "password123".
+	const { password: seedPassword, usedDefault: passwordIsDefault } = resolveSeedPassword(
+		process.env.SEED_ADMIN_PASSWORD,
+		process.env.SEED_DEFAULT_PASSWORD
 	)
+	const passwordNotices = seedPasswordNotices({
+		usedDefault: passwordIsDefault,
+		nodeEnv: process.env.NODE_ENV,
+		demoMode: isDemoMode(process.env[DEMO_MODE_ENV]),
+	})
+	for (const warning of passwordNotices.warnings) console.warn(warning)
 
 	const pool = new Pool({ connectionString })
 	const db = drizzle({ client: pool, schema })
@@ -436,14 +444,17 @@ async function seedDatabase() {
 			})
 		})
 
-		// The password is printed ONLY when this run generated it AND actually
-		// wrote it. An operator-supplied SEED_ADMIN_PASSWORD is never echoed, and
-		// a preserved existing password is not ours to disclose.
-		const credentialNote = !passwordsWritten
-			? `Existing seed credentials left untouched (re-run with ${FORCE_PASSWORD_FLAG} to reset them).`
-			: passwordWasGenerated
-				? `Generated seed password (shown once, not stored anywhere): ${seedPassword}`
-				: "Seed password taken from SEED_ADMIN_PASSWORD (not printed)."
+		// An operator-supplied password is never echoed. The documented default
+		// ("password123") is named whenever it is the resolved password; a
+		// preserved existing credential keeps whatever it had.
+		const credentialNote = [
+			...passwordNotices.info,
+			!passwordsWritten
+				? `Existing seed credentials left untouched (re-run with ${FORCE_PASSWORD_FLAG}, or pnpm db:reset:demo, to apply this run's password).`
+				: passwordIsDefault
+					? "Seed credentials written with the default password."
+					: "Seed password taken from SEED_ADMIN_PASSWORD or SEED_DEFAULT_PASSWORD (not printed).",
+		].join("\n")
 
 		console.log(
 			`Seeded ${seedUsers.length} users and ${seedCredentialAccounts.length} credential accounts.\n` +

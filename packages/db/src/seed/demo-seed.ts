@@ -22,8 +22,8 @@ import { usersModule } from "./users.js"
  *
  * Refuses NODE_ENV=production unless DEMO_MODE=true (then warns and runs),
  * and any non-local database without ALLOW_REMOTE_SEED=true, before
- * connecting. Passwords come only from SEED_DEFAULT_PASSWORD and are never
- * printed.
+ * connecting. Passwords come from SEED_DEFAULT_PASSWORD (never printed), else
+ * the documented default "password123" (named in the output).
  */
 
 /** Modules in run order. */
@@ -57,7 +57,16 @@ async function seedDemo(): Promise<void> {
 		for (const [table, count] of Object.entries(counts)) {
 			console.log(`  ${table.padEnd(20)} ${count}`)
 		}
-		console.log("Passwords: SEED_DEFAULT_PASSWORD, else SEED_ADMIN_PASSWORD (never printed).")
+		if (plan.notices.length > 0) {
+			for (const notice of plan.notices) console.log(notice)
+		} else {
+			console.log("Passwords: from SEED_DEFAULT_PASSWORD (not printed).")
+		}
+		if (!plan.forcePassword) {
+			console.log(
+				"On a re-run, accounts that already had a password keep it: use --force-password or pnpm db:reset:demo to apply this one."
+			)
+		}
 	} finally {
 		await pool.end()
 	}

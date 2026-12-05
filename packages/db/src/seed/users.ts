@@ -22,8 +22,9 @@ import { BASE_ADMIN_ID } from "./reference.js"
  * so change approvals can be tested: nobody may approve their own request).
  * TOR: R027, R036, R053, R102, R206-R228, R209, R061-R065.
  *
- * - Every password is SEED_DEFAULT_PASSWORD (or SEED_ADMIN_PASSWORD), set
- *   only when the account has none yet unless --force-password is given.
+ * - Every password is SEED_DEFAULT_PASSWORD, else the documented default
+ *   "password123" (DEFAULT_SEED_PASSWORD), set only when the account has none
+ *   yet unless --force-password is given.
  * - Staff have MFA turned on (AUTH-2 is mandatory for staff): they sign in
  *   with the password plus the one-time code emailed to them (in development
  *   the backend prints emails to its console). No authenticator secret is
