@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:mobile/core/constants/posthog_constants.dart';
 import 'package:mobile/core/constants/sentry_constants.dart';
+import 'package:mobile/core/debug/design_system_screen.dart';
 import 'package:mobile/core/widgets/startup_screen.dart';
 import 'package:mobile/features/announcements/presentation/providers/announcement_flow_provider.dart';
 import 'package:mobile/features/announcements/presentation/screens/announcement_screen.dart';
@@ -77,6 +79,9 @@ class AppRoutes {
   static const verifyByNumber = '/scan/type';
   static const verification = '/verification';
   static String transaction(int bookingId) => '/transactions/$bookingId';
+
+  /// Debug builds only: every design-system component in light and dark.
+  static const designSystem = '/design-system';
 
   /// Also the address the app claims as a return link after paying.
   static const paymentReturn = kPaymentReturnPath;
@@ -513,6 +518,11 @@ GoRouter appRouter(Ref ref) {
         path: AppRoutes.home,
         builder: (context, state) => const HomeScreen(),
       ),
+      if (kDebugMode)
+        GoRoute(
+          path: AppRoutes.designSystem,
+          builder: (context, state) => const DesignSystemScreen(),
+        ),
     ],
     errorBuilder: (context, state) =>
         Scaffold(body: Center(child: Text('Page not found: ${state.uri}'))),

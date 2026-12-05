@@ -8,6 +8,7 @@ import 'package:mobile/features/bookings/presentation/widgets/reschedule_launche
 import 'package:mobile/features/payments/presentation/widgets/pay_launcher.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
+import 'package:mobile/shared/widgets/app_states.dart';
 
 /// The client's booking awaiting payment, on the Home tab, with a way to move
 /// each of its items to another time. Nothing is shown when there is none.
@@ -17,33 +18,31 @@ class UnpaidBookingCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final unpaid = ref.watch(unpaidBookingProvider);
-    final theme = Theme.of(context);
+
+    // A failed check shows an inline error with Try again
+    // instead of the card silently disappearing.
+    Widget failed() => Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.s12),
+      child: ErrorState(
+        compact: true,
+        message: 'Could not check for a booking awaiting payment.',
+        onRetry: () => ref.invalidate(unpaidBookingProvider),
+      ),
+    );
 
     return unpaid.when(
-      loading: () => const SizedBox.shrink(),
-      error: (_, _) => const SizedBox.shrink(),
+      // Quiet while it loads: most users have no unpaid booking, so a big
+      // placeholder would only flash and vanish. A slim line marks the spot.
+      loading: () => Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.s12),
+        child: Semantics(
+          label: 'Checking for a booking awaiting payment',
+          child: const SkeletonCard(lines: 1, showChip: false),
+        ),
+      ),
+      error: (_, _) => failed(),
       data: (lookup) {
-        if (lookup.failed) {
-          return Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.s12),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Could not check for a booking awaiting payment.',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.error,
-                    ),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () => ref.invalidate(unpaidBookingProvider),
-                  child: const Text('Try again'),
-                ),
-              ],
-            ),
-          );
-        }
+        if (lookup.failed) return failed();
         final booking = lookup.data;
         if (booking == null) return const SizedBox.shrink();
         return Padding(

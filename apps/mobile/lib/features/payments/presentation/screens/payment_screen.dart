@@ -10,6 +10,7 @@ import 'package:mobile/features/payments/data/payment_models.dart';
 import 'package:mobile/features/payments/presentation/providers/pay_controller.dart';
 import 'package:mobile/features/payments/presentation/providers/payments_providers.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
+import 'package:mobile/shared/widgets/app_states.dart';
 
 /// Pay a booking online: pick a channel, see the total with its convenience
 /// fee, and open the provider's checkout in the in-app browser.
@@ -48,7 +49,6 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     final state = ref.watch(payProvider);
     final controller = ref.read(payProvider.notifier);
     final channels = ref.watch(checkoutChannelsProvider(args.bookingId));
-    final theme = Theme.of(context);
 
     final offered = channels.value?.data;
     CheckoutChannel? selected;
@@ -72,7 +72,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                 ],
                 channels.when(
                   loading: () =>
-                      const LoadingView(label: 'Loading payment options'),
+                      const StepSkeleton(label: 'Loading payment options'),
                   error: (_, _) => LoadFailedView(
                     message: 'Something went wrong. Please try again.',
                     onRetry: () => ref.invalidate(
@@ -92,11 +92,17 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                       );
                     }
                     if (checkout.channels.isEmpty) {
-                      return Text(
-                        'Online payment is not available right now. Your '
-                        'booking is saved; you can pay later or at the BOQ '
-                        'office.',
-                        style: theme.textTheme.bodyMedium,
+                      return EmptyState(
+                        icon: Icons.payments_outlined,
+                        title: 'No online payment right now',
+                        message:
+                            'Online payment is not available right now. Your '
+                            'booking is saved; you can pay later or at the '
+                            'BOQ office.',
+                        actionLabel: 'Check again',
+                        onAction: () => ref.invalidate(
+                          checkoutChannelsProvider(args.bookingId),
+                        ),
                       );
                     }
                     return _ChannelPicker(

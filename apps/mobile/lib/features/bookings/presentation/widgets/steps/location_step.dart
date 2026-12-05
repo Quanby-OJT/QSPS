@@ -4,6 +4,7 @@ import 'package:mobile/core/theme/app_styles.dart';
 import 'package:mobile/features/bookings/presentation/providers/booking_wizard_controller.dart';
 import 'package:mobile/features/bookings/presentation/providers/bookings_providers.dart';
 import 'package:mobile/features/bookings/presentation/widgets/wizard_common.dart';
+import 'package:mobile/shared/widgets/app_states.dart';
 
 /// Step 2: which Bureau location.
 class LocationStep extends ConsumerWidget {
@@ -37,7 +38,7 @@ class LocationStep extends ConsumerWidget {
         ],
         const SizedBox(height: AppSpacing.s16),
         locations.when(
-          loading: () => const LoadingView(label: 'Loading locations'),
+          loading: () => const StepSkeleton(label: 'Loading locations'),
           error: (_, _) => LoadFailedView(
             message: 'The locations could not be loaded.',
             onRetry: () => ref.invalidate(availableLocationsProvider),
@@ -51,7 +52,13 @@ class LocationStep extends ConsumerWidget {
               );
             }
             if (list.isEmpty) {
-              return const Text('No locations are open for booking yet.');
+              return EmptyState(
+                icon: Icons.location_off_outlined,
+                title: 'No locations yet',
+                message: 'No locations are open for booking yet.',
+                actionLabel: 'Check again',
+                onAction: () => ref.invalidate(availableLocationsProvider),
+              );
             }
             return Column(
               children: [

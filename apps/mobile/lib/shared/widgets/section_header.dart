@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_styles.dart';
 
+/// A small coloured heading above a group of settings or rows.
 class SectionHeader extends StatelessWidget {
   final String title;
 

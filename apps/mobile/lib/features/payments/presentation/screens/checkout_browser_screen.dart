@@ -1,10 +1,9 @@
 import 'dart:async';
 
-import 'package:awesome_snackbar_content/awesome_snackbar_content.dart';
 import 'package:flutter/material.dart';
 import 'package:mobile/features/payments/data/checkout_navigation.dart';
 import 'package:mobile/features/payments/presentation/providers/pay_controller.dart';
-import 'package:mobile/shared/utils/show_app_snack.dart';
+import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
@@ -144,13 +143,13 @@ class _CheckoutBrowserScreenState extends State<CheckoutBrowserScreen> {
       await _controller.loadRequest(fallback);
       return;
     }
-    showAppSnack(
+    AppToast.show(
       context,
       title: 'App not found',
       message:
           'The app for this payment could not be opened. Install it, or go '
           'back and choose another way to pay.',
-      type: ContentType.warning,
+      type: AppToastType.warning,
     );
   }
 

@@ -47,7 +47,7 @@ class _TextQuestionState extends State<TextQuestion> {
         decoration: InputDecoration(
           border: const OutlineInputBorder(),
           errorText: data.error == null ? null : '',
-          errorStyle: const TextStyle(height: 0, fontSize: 0),
+          errorStyle: AppTypography.hiddenErrorStyle,
         ),
         onChanged: data.onChanged,
       ),
@@ -94,7 +94,7 @@ class _NumberQuestionState extends State<NumberQuestion> {
         decoration: InputDecoration(
           border: const OutlineInputBorder(),
           errorText: data.error == null ? null : '',
-          errorStyle: const TextStyle(height: 0, fontSize: 0),
+          errorStyle: AppTypography.hiddenErrorStyle,
         ),
         // A number when it reads as one; the typed text otherwise, so the
         // check can say "Enter a number".
@@ -161,7 +161,7 @@ class _DateQuestionState extends State<DateQuestion> {
           border: const OutlineInputBorder(),
           suffixIcon: const Icon(Icons.calendar_today_outlined),
           errorText: data.error == null ? null : '',
-          errorStyle: const TextStyle(height: 0, fontSize: 0),
+          errorStyle: AppTypography.hiddenErrorStyle,
         ),
       ),
     );

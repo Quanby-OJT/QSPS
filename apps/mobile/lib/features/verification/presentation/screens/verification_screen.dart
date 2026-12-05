@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mobile/core/theme/app_colors.dart';
 import 'package:mobile/core/theme/app_styles.dart';
 import 'package:mobile/features/bookings/data/booking_format.dart';
 import 'package:mobile/features/bookings/data/manila_time.dart';
@@ -11,6 +12,7 @@ import 'package:mobile/features/verification/data/verification_models.dart';
 import 'package:mobile/features/verification/presentation/providers/verification_providers.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
+import 'package:mobile/shared/widgets/app_states.dart';
 
 /// What the verification screen needs to open.
 class VerificationArgs {
@@ -41,7 +43,22 @@ class VerificationScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('Verification')),
       body: SafeArea(
         child: result.when(
-          loading: () => const LoadingView(label: 'Checking the document'),
+          // Laid out like the answer: a status banner, then a detail card.
+          loading: () => AppSkeletonList(
+            semanticLabel: 'Checking the document',
+            itemCount: 1,
+            header: const SkeletonCardFrame(
+              child: Row(
+                children: [
+                  AppSkeleton.circle(size: 40),
+                  SizedBox(width: AppSpacing.s12),
+                  Expanded(child: AppSkeleton(height: 18)),
+                ],
+              ),
+            ),
+            itemBuilder: (_, _) =>
+                const SkeletonCard(lines: 5, showChip: false),
+          ),
           error: (_, _) => failed('Something went wrong. Please try again.'),
           data: (lookup) {
             final outcome = lookup.data;
@@ -182,14 +199,11 @@ class _ReceiptView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final color = receipt.isValid
-        ? Colors.green.shade700
-        : Colors.amber.shade800;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _Banner(
-          color: color,
+          tone: receipt.isValid ? StatusTone.good : StatusTone.waiting,
           icon: receipt.isValid
               ? Icons.verified_outlined
               : Icons.history_toggle_off,
@@ -239,27 +253,30 @@ class _StatusBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final tone = documentTone(document.status);
-    final (Color color, IconData icon, String headline) = switch (tone) {
+    final (
+      StatusTone bannerTone,
+      IconData icon,
+      String headline,
+    ) = switch (tone) {
       StatusTone.good => (
-        Colors.green.shade700,
+        StatusTone.good,
         Icons.verified_outlined,
         'Valid document',
       ),
       StatusTone.bad => (
-        theme.colorScheme.error,
+        StatusTone.bad,
         Icons.gpp_bad_outlined,
         document.status == 'expired' ? 'Expired document' : 'Revoked document',
       ),
       _ => (
-        Colors.amber.shade800,
+        StatusTone.waiting,
         Icons.history_toggle_off,
         'Not the current document',
       ),
     };
     return _Banner(
-      color: color,
+      tone: bannerTone,
       icon: icon,
       headline: headline,
       detail: documentStatusLabel(document.status),
@@ -269,13 +286,14 @@ class _StatusBanner extends StatelessWidget {
 
 class _Banner extends StatelessWidget {
   const _Banner({
-    required this.color,
+    required this.tone,
     required this.icon,
     required this.headline,
     required this.detail,
   });
 
-  final Color color;
+  /// Status colours from the theme (AA contrast in light and dark).
+  final StatusTone tone;
   final IconData icon;
   final String headline;
   final String detail;
@@ -283,18 +301,20 @@ class _Banner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = AppColors.of(context).tone(tone);
+    final color = colors.foreground;
     return Semantics(
       liveRegion: true,
       child: Container(
         padding: const EdgeInsets.all(AppSpacing.s16),
         decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.12),
+          color: colors.background,
           borderRadius: AppRadii.mediumRadius,
-          border: Border.all(color: color.withValues(alpha: 0.5)),
+          border: Border.all(color: colors.solid.withValues(alpha: 0.5)),
         ),
         child: Row(
           children: [
-            Icon(icon, color: color, size: 40),
+            Icon(icon, color: color, size: AppSizes.iconLarge - 8),
             const SizedBox(width: AppSpacing.s12),
             Expanded(
               child: Column(
@@ -307,7 +327,10 @@ class _Banner extends StatelessWidget {
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  Text(detail, style: theme.textTheme.bodyMedium),
+                  Text(
+                    detail,
+                    style: theme.textTheme.bodyMedium?.copyWith(color: color),
+                  ),
                 ],
               ),
             ),

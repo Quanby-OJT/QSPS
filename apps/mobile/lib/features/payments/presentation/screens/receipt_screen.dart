@@ -1,12 +1,12 @@
-import 'package:awesome_snackbar_content/awesome_snackbar_content.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile/core/theme/app_styles.dart';
 import 'package:mobile/features/bookings/presentation/widgets/wizard_common.dart';
 import 'package:mobile/features/payments/data/payment_models.dart';
 import 'package:mobile/features/payments/presentation/providers/receipt_providers.dart';
-import 'package:mobile/shared/utils/show_app_snack.dart';
+import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
+import 'package:mobile/shared/widgets/app_states.dart';
 
 /// What the receipt screen needs to open.
 class ReceiptArgs {
@@ -41,20 +41,20 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
       if (!mounted) return;
       // Nothing to say when the client closed the dialog.
       if (savedTo != null) {
-        showAppSnack(
+        AppToast.show(
           context,
           title: 'Saved',
           message: 'Your e-Receipt was saved.',
-          type: ContentType.success,
+          type: AppToastType.success,
         );
       }
     } catch (_) {
       if (!mounted) return;
-      showAppSnack(
+      AppToast.show(
         context,
         title: 'Could not save',
         message: 'The e-Receipt could not be saved. Please try again.',
-        type: ContentType.failure,
+        type: AppToastType.error,
       );
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -89,8 +89,9 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
             ),
             Expanded(
               child: receipt.when(
-                loading: () =>
-                    const LoadingView(label: 'Loading your e-Receipt'),
+                loading: () => const SkeletonDocumentPage(
+                  semanticLabel: 'Loading your e-Receipt',
+                ),
                 error: (_, _) =>
                     _failed('Something went wrong. Please try again.'),
                 data: (lookup) {

@@ -5,6 +5,10 @@ import 'package:mobile/features/announcements/data/active_announcement.dart';
 import 'package:mobile/features/announcements/presentation/providers/announcement_flow_provider.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:video_player/video_player.dart';
+import 'package:mobile/core/theme/app_colors.dart';
+import 'package:mobile/shared/widgets/app_states.dart';
+import 'package:mobile/shared/widgets/brand_logo.dart';
+import 'package:mobile/core/theme/app_styles.dart';
 
 /// The Gender and Development announcement, shown before sign-in (MOB-1,
 /// AUTH-4) when the app is opened signed out and an announcement is active.
@@ -61,13 +65,13 @@ class _AnnouncementScreenState extends ConsumerState<AnnouncementScreen> {
           Icon(
             Icons.broken_image_outlined,
             size: 48,
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+            color: theme.colorScheme.onSurfaceVariant,
           ),
           const SizedBox(height: 8),
           Text(
             'This announcement could not be loaded.',
             style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+              color: theme.colorScheme.onSurfaceVariant,
             ),
             textAlign: TextAlign.center,
           ),
@@ -80,7 +84,7 @@ class _AnnouncementScreenState extends ConsumerState<AnnouncementScreen> {
     final video = _video;
     if (_videoFailed) return _mediaProblem(theme);
     if (video == null || !video.value.isInitialized) {
-      return const Center(child: CircularProgressIndicator());
+      return const _MediaSkeleton();
     }
 
     return GestureDetector(
@@ -96,10 +100,10 @@ class _AnnouncementScreenState extends ConsumerState<AnnouncementScreen> {
                 child: VideoPlayer(video),
               ),
               if (!value.isPlaying)
-                const Icon(
+                Icon(
                   Icons.play_circle_outline,
                   size: 72,
-                  color: Colors.white,
+                  color: AppColors.of(context).onCamera,
                 ),
             ],
           );
@@ -114,7 +118,7 @@ class _AnnouncementScreenState extends ConsumerState<AnnouncementScreen> {
       fit: BoxFit.contain,
       loadingBuilder: (context, child, progress) {
         if (progress == null) return child;
-        return const Center(child: CircularProgressIndicator());
+        return const _MediaSkeleton();
       },
       errorBuilder: (context, error, stackTrace) => _mediaProblem(theme),
     );
@@ -133,11 +137,13 @@ class _AnnouncementScreenState extends ConsumerState<AnnouncementScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (announcement != null) ...[
+                const Center(child: BrandLogo(size: 48)),
+                const SizedBox(height: AppSpacing.s12),
                 Text(
                   announcement.title,
                   style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.9),
+                    fontWeight: FontWeight.w700,
+                    color: theme.colorScheme.onSurface,
                     height: 1.2,
                   ),
                   textAlign: TextAlign.center,
@@ -160,6 +166,26 @@ class _AnnouncementScreenState extends ConsumerState<AnnouncementScreen> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The picture or video area while it loads: a placeholder of the
+/// same 16:9 shape instead of a spinner.
+class _MediaSkeleton extends StatelessWidget {
+  const _MediaSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Loading the announcement',
+      liveRegion: true,
+      child: const Center(
+        child: AspectRatio(
+          aspectRatio: 16 / 9,
+          child: AppSkeleton(height: double.infinity),
         ),
       ),
     );

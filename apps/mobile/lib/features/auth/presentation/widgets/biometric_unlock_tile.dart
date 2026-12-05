@@ -1,8 +1,7 @@
-import 'package:awesome_snackbar_content/awesome_snackbar_content.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile/features/auth/presentation/providers/app_lock_provider.dart';
-import 'package:mobile/shared/utils/show_app_snack.dart';
+import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:mobile/shared/widgets/section_header.dart';
 import 'package:mobile/shared/widgets/settings_group.dart';
 
@@ -42,11 +41,11 @@ class BiometricUnlockTile extends ConsumerWidget {
                           .read(biometricEnabledProvider.notifier)
                           .setEnabled(value);
                       if (!done && context.mounted) {
-                        showAppSnack(
+                        AppToast.show(
                           context,
                           title: 'Not turned on',
                           message: 'We could not confirm it was you.',
-                          type: ContentType.warning,
+                          type: AppToastType.warning,
                         );
                       }
                     },

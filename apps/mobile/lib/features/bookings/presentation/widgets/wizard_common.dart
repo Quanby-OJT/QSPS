@@ -3,6 +3,7 @@ import 'package:mobile/core/theme/app_styles.dart';
 import 'package:mobile/features/bookings/data/booking_format.dart';
 import 'package:mobile/features/bookings/presentation/providers/booking_wizard_controller.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
+import 'package:mobile/shared/widgets/app_states.dart';
 
 /// One line of a booking summary: a Service, where and when, and its fee.
 class FeeLine {
@@ -258,6 +259,9 @@ class ProblemBanner extends StatelessWidget {
 }
 
 /// "Something went wrong while loading", with a way to try again.
+///
+/// The shared [ErrorState], kept under this name for the booking,
+/// payment, history and verification screens.
 class LoadFailedView extends StatelessWidget {
   const LoadFailedView({
     super.key,
@@ -270,25 +274,14 @@ class LoadFailedView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        ProblemBanner(
-          title: 'Something went wrong while loading.',
-          message: message,
-        ),
-        const SizedBox(height: AppSpacing.s12),
-        AppButton(
-          onPressed: onRetry,
-          isSecondary: true,
-          child: const Text('Try again'),
-        ),
-      ],
-    );
+    return ErrorState(message: message, onRetry: onRetry);
   }
 }
 
 /// A centred spinner with a short line under it.
+///
+/// Only for work the user started (e.g. "Reserving your slots"). For list or
+/// detail data use skeletons ([AppSkeletonList]).
 class LoadingView extends StatelessWidget {
   const LoadingView({super.key, required this.label});
 
@@ -308,6 +301,26 @@ class LoadingView extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// A step's list while it loads: choice-tile shaped placeholders, announced
+/// to screen readers as [label].
+class StepSkeleton extends StatelessWidget {
+  const StepSkeleton({super.key, required this.label, this.count = 3});
+
+  final String label;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppSkeletonList(
+      semanticLabel: label,
+      itemCount: count,
+      shrinkWrap: true,
+      padding: EdgeInsets.zero,
+      itemBuilder: (_, _) => const SkeletonCard(lines: 1, showChip: false),
     );
   }
 }
