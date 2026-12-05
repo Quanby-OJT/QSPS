@@ -49,6 +49,7 @@ import { manilaDateOf, manilaDateTimeToUtc } from "@/modules/v1/schedules/manila
 import { visibleToCashier } from "./cashier-scope"
 import { PaymentService } from "./payments.service"
 import { ReceiptService, type ReceiptLayout, type RenderedReceipt } from "./receipts.service"
+import { DEMO_TRANSACTION_NUMBER_PATTERN, transactionNumberOf } from "./transaction-number"
 
 /**
  * Same rule as `REFERENCE_NUMBER_PATTERN` in @repo/contracts. Kept here
@@ -132,6 +133,27 @@ export class CashierService {
 					type: "booking",
 					id: booking.id,
 					notFoundMessage: `No booking ${reference} at your location`,
+				})
+			}
+			return { bookings: [await this.toCashierBooking(booking, items)] }
+		}
+
+		// RON-285: a demo gateway transaction number (e.g. GC-261205-7Q4K9M2X) finds its booking.
+		if (DEMO_TRANSACTION_NUMBER_PATTERN.test(reference)) {
+			const [match] = await db
+				.select({ bookingId: payments.bookingId })
+				.from(payments)
+				.where(eq(payments.providerReference, reference))
+				.limit(1)
+			if (!match) return { bookings: [] }
+			const [booking] = await this.bookingRows(eq(bookings.id, match.bookingId))
+			if (!booking) return { bookings: [] }
+			const items = await this.itemRows([booking.id])
+			if (!this.visible(items, scope)) {
+				await denyOutsideScope(this.auditService, cashierId, {
+					type: "booking",
+					id: booking.id,
+					notFoundMessage: `No booking with transaction ${reference} at your location`,
 				})
 			}
 			return { bookings: [await this.toCashierBooking(booking, items)] }
@@ -469,7 +491,13 @@ export class CashierService {
 
 	private async toCashierBooking(booking: BookingRow, items: ItemRow[]): Promise<CashierBooking> {
 		const [paid] = await db
-			.select({ paymentId: payments.id, receiptNumber: receipts.receiptNumber })
+			.select({
+				paymentId: payments.id,
+				receiptNumber: receipts.receiptNumber,
+				providerCode: payments.providerCode,
+				providerReference: payments.providerReference,
+				isSimulated: payments.isSimulated,
+			})
 			.from(payments)
 			.leftJoin(receipts, eq(receipts.paymentId, payments.id))
 			.where(and(eq(payments.bookingId, booking.id), eq(payments.status, "succeeded")))
@@ -490,7 +518,14 @@ export class CashierService {
 				feeCentavos: item.feeCentavos,
 			})),
 			totalCentavos: booking.totalCentavos,
-			paidPayment: paid ? { paymentId: paid.paymentId, receiptNumber: paid.receiptNumber } : null,
+			paidPayment: paid
+				? {
+						paymentId: paid.paymentId,
+						receiptNumber: paid.receiptNumber,
+						transactionNumber: transactionNumberOf(paid),
+						isSimulated: paid.isSimulated === true,
+					}
+				: null,
 		}
 	}
 }

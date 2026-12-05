@@ -5,6 +5,7 @@ import { useCallback, useRef, useState } from "react"
 import type { KioskPaymentStatusInput } from "@repo/contracts"
 
 import { Button } from "@/core/components/ui/button"
+import { DemoMarker } from "@/features/demo/components/demo-banner"
 import { fetchKioskReceipt, useKioskPaymentStatusQuery } from "@/features/payments/api/kiosk.hooks"
 import { KIOSK_PENDING_KEY, KioskMessage } from "@/features/payments/components/kiosk-screen"
 import { loadKioskToken, useIdleReset } from "@/features/payments/lib/kiosk"
@@ -116,6 +117,16 @@ export function KioskReturn({ paymentId }: { paymentId: number | null }) {
 	const data = status.data
 	const waiting = !data || data.status === "initiated" || data.status === "pending"
 	const paid = data?.status === "succeeded"
+	// RON-285: the provider transaction number, shown once there is one.
+	const transaction = data?.transactionNumber ? (
+		<p className="text-lg">
+			Transaction No.{" "}
+			<span className="font-mono font-semibold" data-testid="transaction-number">
+				{data.transactionNumber}
+			</span>
+			{data.isSimulated ? <DemoMarker className="ml-2" /> : null}
+		</p>
+	) : null
 
 	return (
 		<div
@@ -142,6 +153,7 @@ export function KioskReturn({ paymentId }: { paymentId: number | null }) {
 						{data.referenceNumber} is now paid: {pesos(data.amountCentavos)}.
 						{data.receiptNumber ? ` Receipt ${data.receiptNumber}.` : ""}
 					</p>
+					{transaction}
 					{data.receiptNumber ? (
 						<Button
 							type="button"
@@ -178,10 +190,16 @@ export function KioskReturn({ paymentId }: { paymentId: number | null }) {
 				</>
 			) : (
 				<>
-					<h1 className="text-4xl font-bold">The payment did not go through</h1>
+					<h1 className="text-4xl font-bold">
+						{data.status === "expired" ? "The payment timed out" : "The payment did not go through"}
+					</h1>
 					<p className="text-xl">
-						Nothing was charged for this attempt. You can try again from the start.
+						Nothing was charged for this attempt. Your booking is still waiting for payment.
 					</p>
+					{transaction}
+					<Button type="button" className="h-20 text-2xl" onClick={done}>
+						Try again
+					</Button>
 				</>
 			)}
 			<Button type="button" variant="outline" className="h-16 text-xl" onClick={done}>

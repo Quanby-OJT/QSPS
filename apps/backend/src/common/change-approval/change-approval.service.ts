@@ -5,12 +5,16 @@ import { alias } from "drizzle-orm/pg-core"
 
 import {
 	ADMIN_ROLE,
+	APPROVAL_SETTING_CHANGE_TYPE,
 	CHANGE_REQUEST_TYPE_LABELS,
 	CHANGE_REQUEST_TYPES,
+	MIN_CHANGE_APPROVERS,
 	type ChangeApprovalSetting,
+	type ChangeApprovers,
 	type ChangeRequest,
 	type ChangeRequestStatus,
 	type ChangeRequestType,
+	type HeldChangeRequestType,
 } from "@repo/contracts"
 import {
 	changeRequests,
@@ -75,20 +79,37 @@ type ChangeRequestRow = typeof changeRequests.$inferSelect
 @Injectable()
 export class ChangeApprovalService {
 	private readonly logger = new Logger(ChangeApprovalService.name)
-	private readonly appliers = new Map<ChangeRequestType, ChangeApplier>()
+	private readonly appliers = new Map<HeldChangeRequestType, ChangeApplier>()
 
 	constructor(
 		private readonly auditService: AuditService,
 		private readonly policyService: PolicyService
-	) {}
+	) {
+		// RON-253: an approved "switch approval off" request is applied here,
+		// in the approval's transaction, with the approver as the actor.
+		this.register(APPROVAL_SETTING_CHANGE_TYPE, async (payload, tx, approverId) => {
+			const type = payload.type
+			if (!isSwitchableType(type) || payload.required !== false) {
+				throw new ORPCError("INTERNAL_SERVER_ERROR", {
+					message: "The approval switch change is not valid",
+				})
+			}
+			await this.policyService.writeChangeApprovalRequired(type, false, approverId, tx)
+			return () => this.policyService.invalidate()
+		})
+	}
 
 	/** Called once by each owning service, when its module starts. */
-	register(type: ChangeRequestType, applier: ChangeApplier): void {
+	register(type: HeldChangeRequestType, applier: ChangeApplier): void {
 		this.appliers.set(type, applier)
 	}
 
-	/** Whether changes of this type are held for approval right now. */
-	async isRequired(type: ChangeRequestType): Promise<boolean> {
+	/**
+	 * Whether changes of this type are held for approval right now. Switching
+	 * approval off (RON-253) is always held.
+	 */
+	async isRequired(type: HeldChangeRequestType): Promise<boolean> {
+		if (type === APPROVAL_SETTING_CHANGE_TYPE) return true
 		return (await this.policyService.changeApprovalRequired())[type]
 	}
 
@@ -98,7 +119,7 @@ export class ChangeApprovalService {
 	 * holding the major one, so they never save half a change.
 	 */
 	async assertNoPending(
-		type: ChangeRequestType,
+		type: HeldChangeRequestType,
 		targetId: string,
 		targetLabel: string
 	): Promise<void> {
@@ -122,16 +143,23 @@ export class ChangeApprovalService {
 	 * should save the change itself as before.
 	 */
 	async submit(
-		type: ChangeRequestType,
+		type: HeldChangeRequestType,
 		change: ProposedChange,
 		actorId: string | null
 	): Promise<number | null> {
-		const required = await this.policyService.changeApprovalRequired()
-		if (!required[type]) return null
+		if (!(await this.isRequired(type))) return null
 		if (!actorId) {
 			throw new ORPCError("UNAUTHORIZED", { message: "Sign in to change settings" })
 		}
+		return this.hold(type, change, actorId)
+	}
 
+	/** Store a pending change request, audit it and tell the other approvers. */
+	private async hold(
+		type: HeldChangeRequestType,
+		change: ProposedChange,
+		actorId: string
+	): Promise<number> {
 		return db.transaction(async tx => {
 			const [pending] = await tx
 				.select({ id: changeRequests.id })
@@ -304,17 +332,42 @@ export class ChangeApprovalService {
 		return this.get(id)
 	}
 
-	/** Whether each change type is held for approval. */
+	/**
+	 * Whether each change type is held for approval, with the waiting request
+	 * to switch it off, if any (RON-253).
+	 */
 	async settings(): Promise<ChangeApprovalSetting[]> {
 		const required = await this.policyService.changeApprovalRequired()
+		const pending = await db
+			.select({ id: changeRequests.id, targetId: changeRequests.targetId })
+			.from(changeRequests)
+			.where(
+				and(
+					eq(changeRequests.type, APPROVAL_SETTING_CHANGE_TYPE),
+					eq(changeRequests.status, "pending")
+				)
+			)
+		const pendingByType = new Map(pending.map(row => [row.targetId, row.id]))
 		return CHANGE_REQUEST_TYPES.map(type => ({
 			type,
 			label: CHANGE_REQUEST_TYPE_LABELS[type],
 			required: required[type],
+			pendingChangeRequestId: pendingByType.get(type) ?? null,
 		}))
 	}
 
-	/** Turn approval on or off for one type. Later changes of that type follow it; audited. */
+	/**
+	 * Turn approval on or off for one type (RON-253, TOR R209/R047).
+	 *
+	 * Switching approval OFF weakens the two-person rule, so it is itself held
+	 * as an `approval_setting` change request: it takes effect only when a
+	 * different approver approves it, and the requester can never approve
+	 * their own (see {@link approve}).
+	 *
+	 * Decision: switching approval back ON applies at once. It only makes
+	 * changes stricter, so a second approver adds no protection, and holding
+	 * it would leave the weaker setting live while the request waits.
+	 */
 	async setSetting(
 		type: ChangeRequestType,
 		required: boolean,
@@ -323,8 +376,41 @@ export class ChangeApprovalService {
 		if (!actorId) {
 			throw new ORPCError("UNAUTHORIZED", { message: "Sign in to change settings" })
 		}
-		await this.policyService.setChangeApprovalRequired(type, required, actorId)
+		if (required) {
+			await this.policyService.setChangeApprovalRequired(type, true, actorId)
+			return this.settings()
+		}
+		if (!(await this.isRequired(type))) return this.settings()
+
+		await this.hold(
+			APPROVAL_SETTING_CHANGE_TYPE,
+			{
+				targetId: type,
+				targetLabel: CHANGE_REQUEST_TYPE_LABELS[type],
+				payload: { type, required: false },
+				oldValue: { required: true },
+				newValue: { required: false },
+			},
+			actorId
+		)
 		return this.settings()
+	}
+
+	/**
+	 * RON-254 (R209): how many active staff can approve. Nobody may approve
+	 * their own request, so with fewer than two approvers a held change can
+	 * never be approved; the admin dashboard warns while that is the case.
+	 * Approval is checked when a request is decided, not when it was made,
+	 * so requests made while only one approver existed can be approved once a
+	 * second approver is added.
+	 */
+	async approvers(): Promise<ChangeApprovers> {
+		const approverCount = (await this.approverIds(db)).length
+		return {
+			approverCount,
+			minimum: MIN_CHANGE_APPROVERS,
+			belowMinimum: approverCount < MIN_CHANGE_APPROVERS,
+		}
 	}
 
 	/** One change request, with the emails of who asked and who decided. */
@@ -424,7 +510,7 @@ export class ChangeApprovalService {
 	 * Active staff who can approve: Super Admin, and any role granted
 	 * `settings.changes:approve` or `settings:*`.
 	 */
-	private async approverIds(tx: ChangeTransaction): Promise<string[]> {
+	private async approverIds(tx: ChangeTransaction | typeof db): Promise<string[]> {
 		const rows = await tx
 			.selectDistinct({ id: users.id })
 			.from(users)
@@ -445,6 +531,10 @@ export class ChangeApprovalService {
 			)
 		return rows.map(row => row.id)
 	}
+}
+
+function isSwitchableType(value: unknown): value is ChangeRequestType {
+	return (CHANGE_REQUEST_TYPES as readonly unknown[]).includes(value)
 }
 
 function alreadyPending(targetLabel: string, id: number): ORPCError<"CONFLICT", unknown> {

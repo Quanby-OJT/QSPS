@@ -6,7 +6,7 @@ import { locations } from "@repo/db/schema"
 import type { AuditService } from "@/common/audit/audit.service"
 import { db } from "@/common/database/database.client"
 
-import { LocationsService } from "./locations.service"
+import { locationInUseMessage, LocationsService } from "./locations.service"
 
 jest.mock("@orpc/server", () => ({
 	ORPCError: class ORPCError extends Error {
@@ -210,26 +210,107 @@ describe("LocationsService", () => {
 		expect(orderBy).toHaveBeenCalledTimes(1)
 	})
 
-	it("audits and refuses physical deletion, directing callers to disable", async () => {
-		const location = makeLocation()
-		const where = jest.fn().mockResolvedValue([location])
-		const from = jest.fn().mockReturnValue({ where })
-		jest.mocked(db.select).mockReturnValue({ from } as never)
+	describe("delete (RON-251)", () => {
+		const noReferences = {
+			bookings: 0,
+			slots: 0,
+			scopes: 0,
+			kiosks: 0,
+			collectionReports: 0,
+			documents: 0,
+			documentSequences: 0,
+			expediteRequests: 0,
+			legacyCodes: 0,
+		}
 
-		await expect(service.delete("MNL", "staff-1")).rejects.toMatchObject({
-			code: "CONFLICT",
-			message: expect.stringContaining("Disable the location instead"),
+		function arrange(counts: Partial<typeof noReferences>) {
+			const location = makeLocation({ code: "TST", name: "Test office" })
+			const where = jest.fn().mockResolvedValue([location])
+			const from = jest.fn().mockReturnValue({ where })
+			jest.mocked(db.select).mockReturnValue({ from } as never)
+			const deleteWhere = jest.fn().mockResolvedValue(undefined)
+			const tx = mockTransaction({
+				execute: jest
+					.fn()
+					// FOR UPDATE row lock, then the reference counts.
+					.mockResolvedValueOnce({ rows: [] })
+					.mockResolvedValueOnce({ rows: [{ ...noReferences, ...counts }] }),
+				delete: jest.fn().mockReturnValue({ where: deleteWhere }),
+			})
+			return { tx, deleteWhere }
+		}
+
+		it("deletes an unreferenced location and audits the success in the transaction", async () => {
+			const { tx, deleteWhere } = arrange({})
+
+			await expect(service.delete("TST", "staff-1")).resolves.toEqual({
+				success: true,
+				code: "TST",
+			})
+
+			expect(tx.delete).toHaveBeenCalledWith(locations)
+			expect(deleteWhere).toHaveBeenCalledTimes(1)
+			expect(auditService.record).toHaveBeenCalledTimes(1)
+			expect(auditService.record).toHaveBeenCalledWith(
+				expect.objectContaining({
+					domain: "locations",
+					action: "location.delete",
+					actorId: "staff-1",
+					targetType: "location",
+					targetId: "TST",
+					oldValue: expect.objectContaining({ code: "TST" }),
+					newValue: null,
+				}),
+				tx
+			)
+			expect(auditService.record.mock.calls[0][0]).not.toHaveProperty("outcome", "denied")
 		})
 
-		expect(auditService.record).toHaveBeenCalledWith(
-			expect.objectContaining({
-				domain: "locations",
-				action: "location.delete",
-				outcome: "denied",
-				actorId: "staff-1",
-				targetId: "MNL",
+		it("refuses a location with bookings, slots and scopes, lists why and audits the denial", async () => {
+			const { tx } = arrange({ bookings: 3, slots: 12, scopes: 1 })
+
+			await expect(service.delete("TST", "staff-1")).rejects.toMatchObject({
+				code: "CONFLICT",
+				message:
+					'Location "TST" cannot be deleted: it has 3 bookings, 12 schedule slots and 1 staff scope. Disable the location instead.',
 			})
-		)
+
+			expect(tx.delete).not.toHaveBeenCalled()
+			expect(auditService.record).toHaveBeenCalledWith(
+				expect.objectContaining({
+					domain: "locations",
+					action: "location.delete",
+					outcome: "denied",
+					actorId: "staff-1",
+					targetId: "TST",
+					reason: expect.stringContaining("3 bookings"),
+				})
+			)
+		})
+
+		it("refuses a location held only by a kiosk", async () => {
+			const { tx } = arrange({ kiosks: 1 })
+
+			await expect(service.delete("TST", "staff-1")).rejects.toMatchObject({
+				code: "CONFLICT",
+				message: expect.stringContaining("it has 1 kiosk."),
+			})
+			expect(tx.delete).not.toHaveBeenCalled()
+		})
+	})
+
+	describe("locationInUseMessage", () => {
+		it("joins one, two and many reasons readably", () => {
+			expect(locationInUseMessage("A", [{ key: "slots", count: 1 }])).toBe(
+				'Location "A" cannot be deleted: it has 1 schedule slot. Disable the location instead.'
+			)
+			expect(
+				locationInUseMessage("A", [
+					{ key: "bookings", count: 2 },
+					{ key: "documents", count: 1 },
+				])
+			).toContain("it has 2 bookings and 1 issued document.")
+		})
 	})
 
 	it("returns not found when a location does not exist", async () => {

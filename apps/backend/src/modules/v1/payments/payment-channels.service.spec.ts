@@ -115,6 +115,7 @@ describe("PaymentChannelService", () => {
 						convenienceFeeCentavos: 1500,
 						convenienceFeeBps: 0,
 						isEnabled: true,
+						isSimulated: false,
 					},
 					{
 						code: "maya",
@@ -123,9 +124,11 @@ describe("PaymentChannelService", () => {
 						convenienceFeeCentavos: 1500,
 						convenienceFeeBps: 0,
 						isEnabled: false,
+						isSimulated: false,
 					},
 				],
 				providerCodes: ["fake", "linkbiz"],
+				simulatedProviderCodes: [],
 			})
 		})
 	})
@@ -339,8 +342,24 @@ describe("PaymentChannelService", () => {
 				bookingId: 31,
 				subtotalCentavos: 150000,
 				channels: [
-					{ code: "gcash", name: "GCash", convenienceFeeCentavos: 1500, totalCentavos: 151500 },
-					{ code: "maya", name: "Maya", convenienceFeeCentavos: 3750, totalCentavos: 153750 },
+					{
+						code: "gcash",
+						name: "GCash",
+						convenienceFeeCentavos: 1500,
+						totalCentavos: 151500,
+						brand: null,
+						colorHint: null,
+						isSimulated: false,
+					},
+					{
+						code: "maya",
+						name: "Maya",
+						convenienceFeeCentavos: 3750,
+						totalCentavos: 153750,
+						brand: null,
+						colorHint: null,
+						isSimulated: false,
+					},
 				],
 			})
 		})

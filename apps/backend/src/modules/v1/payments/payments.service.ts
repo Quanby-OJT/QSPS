@@ -46,6 +46,7 @@ import {
 } from "./providers/payment-provider"
 import { PaymentProviderRegistry } from "./providers/provider-registry"
 import { newVerificationToken, receiptNumberFor } from "./receipt-number"
+import { transactionNumberOf } from "./transaction-number"
 
 const AUDIT_DOMAIN_PAYMENTS = "payments"
 
@@ -207,6 +208,8 @@ export class PaymentService {
 					amountCentavos,
 					convenienceFeeCentavos,
 					status: "initiated",
+					// RON-290: a simulator's payment is flagged from the start.
+					isSimulated: provider.isSimulated === true,
 					createdAt: now,
 					updatedAt: now,
 				})
@@ -231,6 +234,7 @@ export class PaymentService {
 						amountCentavos: row.amountCentavos,
 						convenienceFeeCentavos: row.convenienceFeeCentavos,
 						status: row.status,
+						...(row.isSimulated ? { isSimulated: true } : {}),
 						...(options.kioskDeviceId ? { kioskDeviceId: options.kioskDeviceId } : {}),
 					},
 				},
@@ -379,6 +383,10 @@ export class PaymentService {
 				bookingId: payments.bookingId,
 				status: payments.status,
 				amountCentavos: payments.amountCentavos,
+				providerCode: payments.providerCode,
+				providerReference: payments.providerReference,
+				channelCode: payments.channelCode,
+				isSimulated: payments.isSimulated,
 				clientId: bookings.clientId,
 				referenceNumber: bookings.referenceNumber,
 				bookingStatus: bookings.status,
@@ -403,6 +411,9 @@ export class PaymentService {
 			bookingStatus: row.bookingStatus,
 			amountCentavos: row.amountCentavos,
 			receiptNumber: row.receiptNumber ?? null,
+			channelCode: row.channelCode ?? null,
+			transactionNumber: transactionNumberOf(row),
+			isSimulated: row.isSimulated === true,
 		}
 	}
 

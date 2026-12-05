@@ -170,6 +170,8 @@ export class KioskService {
 			bookingStatus: status.bookingStatus,
 			amountCentavos: status.amountCentavos,
 			receiptNumber: status.receiptNumber,
+			transactionNumber: status.transactionNumber,
+			isSimulated: status.isSimulated,
 		}
 	}
 

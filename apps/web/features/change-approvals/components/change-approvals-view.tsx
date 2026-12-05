@@ -248,7 +248,8 @@ function ApprovalSwitches() {
 				</h2>
 				<p className="text-muted-foreground text-sm">
 					A change of a kind that is switched on waits here. Switched off, it is saved at once.
-					Changes already waiting are not affected.
+					Changes already waiting are not affected. Switching approval off is itself a change: it
+					waits here until another approver approves it. Switching it back on applies at once.
 				</p>
 			</div>
 			{query.isPending ? (
@@ -263,19 +264,42 @@ function ApprovalSwitches() {
 				<ul className="flex flex-col gap-3">
 					{query.data.map(setting => (
 						<li key={setting.type} className="flex items-center justify-between gap-3">
-							<Label htmlFor={`approval-${setting.type}`}>{setting.label}</Label>
+							<div className="flex flex-col gap-1">
+								<Label htmlFor={`approval-${setting.type}`}>{setting.label}</Label>
+								{setting.pendingChangeRequestId ? (
+									<span className="text-muted-foreground text-xs">
+										Switching off is waiting for another approver (request #
+										{setting.pendingChangeRequestId}).
+									</span>
+								) : null}
+							</div>
 							<Switch
 								id={`approval-${setting.type}`}
 								checked={setting.required}
-								disabled={setSetting.isPending}
+								disabled={
+									setSetting.isPending ||
+									(setting.required && Boolean(setting.pendingChangeRequestId))
+								}
 								onCheckedChange={required =>
 									setSetting.mutate(
 										{ type: setting.type, required },
 										{
-											onSuccess: () =>
+											onSuccess: settings => {
+												const updated = settings.find(item => item.type === setting.type)
+												if (!required && updated?.required) {
+													toast.success(
+														`${setting.label}: switching approval off is waiting for another approver${
+															updated.pendingChangeRequestId
+																? ` (request #${updated.pendingChangeRequestId})`
+																: ""
+														}`
+													)
+													return
+												}
 												toast.success(
 													`${setting.label}: ${required ? "approval needed" : "saved without approval"}`
-												),
+												)
+											},
 											onError: error => toast.error(error.message),
 										}
 									)

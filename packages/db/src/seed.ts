@@ -18,7 +18,6 @@ import {
 
 import {
 	accounts,
-	locations,
 	permissions,
 	reportDefinitions,
 	rolePermissions,
@@ -27,14 +26,16 @@ import {
 	serviceCategories,
 	userRoles,
 	users,
-	userScopes,
 } from "./schema.js"
 import {
 	ALLOW_REMOTE_SEED_ENV,
 	assertSeedAllowed,
+	DEMO_MODE_ENV,
 	FORCE_PASSWORD_FLAG,
 	hasForcePasswordFlag,
+	isDemoMode,
 	resolveSeedPassword,
+	seedPasswordNotices,
 	SeedRefusedError,
 	shouldWritePassword,
 } from "./seed-guard.js"
@@ -55,9 +56,6 @@ const LEGACY_TEMPLATE_PERMISSIONS = [
 	"users:read-directory",
 	"users:manage",
 ]
-
-const RPT4_SCOPE_TEST_ROLE = "RPT-4 Scope Test Staff"
-const RPT4_SCOPE_TEST_USER_ID = "seed-user-rpt4-scope-staff"
 
 async function hashPassword(password: string): Promise<string> {
 	const saltHex = randomBytes(16).toString("hex")
@@ -80,16 +78,27 @@ async function seedDatabase() {
 
 	// Refuse production (and any non-local database) BEFORE opening a pool
 	// or writing a single row. Throws SeedRefusedError -> non-zero exit below.
-	assertSeedAllowed({
+	// RON-280: NODE_ENV=production is allowed only for a demo (DEMO_MODE=true), with a warning.
+	const { warnings } = assertSeedAllowed({
 		nodeEnv: process.env.NODE_ENV,
 		databaseUrl: connectionString,
 		allowRemote: process.env[ALLOW_REMOTE_SEED_ENV] === "true",
+		demoMode: isDemoMode(process.env[DEMO_MODE_ENV]),
 	})
+	for (const warning of warnings) console.warn(warning)
 
 	const forcePassword = hasForcePasswordFlag(process.argv.slice(2))
-	const { password: seedPassword, generated: passwordWasGenerated } = resolveSeedPassword(
-		process.env.SEED_ADMIN_PASSWORD
+	// RON-282: SEED_ADMIN_PASSWORD, then SEED_DEFAULT_PASSWORD, then the documented default "password123".
+	const { password: seedPassword, usedDefault: passwordIsDefault } = resolveSeedPassword(
+		process.env.SEED_ADMIN_PASSWORD,
+		process.env.SEED_DEFAULT_PASSWORD
 	)
+	const passwordNotices = seedPasswordNotices({
+		usedDefault: passwordIsDefault,
+		nodeEnv: process.env.NODE_ENV,
+		demoMode: isDemoMode(process.env[DEMO_MODE_ENV]),
+	})
+	for (const warning of passwordNotices.warnings) console.warn(warning)
 
 	const pool = new Pool({ connectionString })
 	const db = drizzle({ client: pool, schema })
@@ -123,16 +132,6 @@ async function seedDatabase() {
 			name: "Sam Rivera",
 			email: "sam@qsps.local",
 			emailVerified: false,
-			image: null,
-			createdAt: now,
-			updatedAt: now,
-		},
-		{
-			id: RPT4_SCOPE_TEST_USER_ID,
-			name: "RPT-4 Scope Test Staff",
-			email: "scope-staff@qsps.local",
-			emailVerified: true,
-			accountType: "staff",
 			image: null,
 			createdAt: now,
 			updatedAt: now,
@@ -180,6 +179,7 @@ async function seedDatabase() {
 		"settings.policies:manage": "Manage booking and payment policies",
 		"settings.announcements:manage": "Manage announcements and the flash screen",
 		"settings.payment-channels:manage": "Manage payment channels and convenience fees",
+		"settings.kiosks:manage": "Register, list, and revoke payment kiosks",
 		"settings.changes:approve": "Approve major configuration changes",
 		"schedules.slots:manage": "Manage schedule slots and capacity",
 		"forms.templates:manage": "Manage service questionnaires",
@@ -229,7 +229,6 @@ async function seedDatabase() {
 		{ userId: "seed-user-admin", roleName: ADMIN_ROLE },
 		{ userId: "seed-user-alex", roleName: "Client" },
 		{ userId: "seed-user-sam", roleName: "Client" },
-		{ userId: RPT4_SCOPE_TEST_USER_ID, roleName: RPT4_SCOPE_TEST_ROLE },
 	]
 
 	let rolePermissionCount = 0
@@ -323,24 +322,6 @@ async function seedDatabase() {
 					})
 			}
 
-			await tx
-				.insert(roles)
-				.values({
-					name: RPT4_SCOPE_TEST_ROLE,
-					description:
-						"Development-only staff role for verifying transaction-monitor Location Scope.",
-					createdAt: now,
-					updatedAt: now,
-				})
-				.onConflictDoUpdate({
-					target: roles.name,
-					set: {
-						description:
-							"Development-only staff role for verifying transaction-monitor Location Scope.",
-						updatedAt: now,
-					},
-				})
-
 			for (const permission of seedPermissions) {
 				await tx
 					.insert(permissions)
@@ -364,17 +345,6 @@ async function seedDatabase() {
 					const permissionId = permissionIdByName.get(permName)
 					if (permissionId === undefined) continue
 					seedRolePermissions.push({ roleId, permissionId })
-				}
-			}
-
-			const rpt4RoleId = roleIdByName.get(RPT4_SCOPE_TEST_ROLE)
-			if (rpt4RoleId !== undefined) {
-				await tx.delete(rolePermissions).where(eq(rolePermissions.roleId, rpt4RoleId))
-				for (const permissionName of ["reports.transactions:read", "bookings.all:read"] as const) {
-					const permissionId = permissionIdByName.get(permissionName)
-					if (permissionId !== undefined) {
-						seedRolePermissions.push({ roleId: rpt4RoleId, permissionId })
-					}
 				}
 			}
 
@@ -408,36 +378,19 @@ async function seedDatabase() {
 					})
 					.onConflictDoNothing()
 			}
-
-			const [bacolod] = await tx
-				.select({ id: locations.id })
-				.from(locations)
-				.where(eq(locations.code, "BCD"))
-				.limit(1)
-			if (!bacolod) {
-				throw new Error(
-					"Cannot seed the RPT-4 scoped staff account: expected BOQ Location code BCD (Bacolod)."
-				)
-			}
-
-			await tx.delete(userScopes).where(eq(userScopes.userId, RPT4_SCOPE_TEST_USER_ID))
-			await tx.insert(userScopes).values({
-				userId: RPT4_SCOPE_TEST_USER_ID,
-				serviceCategoryId: null,
-				locationId: bacolod.id,
-				createdAt: now,
-				updatedAt: now,
-			})
 		})
 
-		// The password is printed ONLY when this run generated it AND actually
-		// wrote it. An operator-supplied SEED_ADMIN_PASSWORD is never echoed, and
-		// a preserved existing password is not ours to disclose.
-		const credentialNote = !passwordsWritten
-			? `Existing seed credentials left untouched (re-run with ${FORCE_PASSWORD_FLAG} to reset them).`
-			: passwordWasGenerated
-				? `Generated seed password (shown once, not stored anywhere): ${seedPassword}`
-				: "Seed password taken from SEED_ADMIN_PASSWORD (not printed)."
+		// An operator-supplied password is never echoed. The documented default
+		// ("password123") is named whenever it is the resolved password; a
+		// preserved existing credential keeps whatever it had.
+		const credentialNote = [
+			...passwordNotices.info,
+			!passwordsWritten
+				? `Existing seed credentials left untouched (re-run with ${FORCE_PASSWORD_FLAG}, or pnpm db:reset:demo, to apply this run's password).`
+				: passwordIsDefault
+					? "Seed credentials written with the default password."
+					: "Seed password taken from SEED_ADMIN_PASSWORD or SEED_DEFAULT_PASSWORD (not printed).",
+		].join("\n")
 
 		console.log(
 			`Seeded ${seedUsers.length} users and ${seedCredentialAccounts.length} credential accounts.\n` +

@@ -74,7 +74,7 @@ export interface UsableChannel {
 	provider: PaymentProvider
 }
 
-function toPaymentChannel(row: ChannelRow): PaymentChannel {
+function toPaymentChannel(row: ChannelRow, isSimulated = false): PaymentChannel {
 	return {
 		code: row.code,
 		name: row.name,
@@ -82,6 +82,7 @@ function toPaymentChannel(row: ChannelRow): PaymentChannel {
 		convenienceFeeCentavos: row.convenienceFeeCentavos,
 		convenienceFeeBps: row.convenienceFeeBps,
 		isEnabled: row.isEnabled,
+		isSimulated,
 	}
 }
 
@@ -122,7 +123,12 @@ export class PaymentChannelService implements OnModuleInit {
 	/** Every channel, for the settings screen, plus the providers it may pick. */
 	async listForSettings(): Promise<PaymentChannelSettings> {
 		const rows = await db.select().from(paymentChannels).orderBy(asc(paymentChannels.name))
-		return { channels: rows.map(toPaymentChannel), providerCodes: this.providers.onlineCodes() }
+		const providerCodes = this.providers.onlineCodes()
+		return {
+			channels: rows.map(row => this.toChannel(row)),
+			providerCodes,
+			simulatedProviderCodes: providerCodes.filter(code => this.providers.isSimulated(code)),
+		}
 	}
 
 	/**
@@ -162,7 +168,7 @@ export class PaymentChannelService implements OnModuleInit {
 				actorId
 			)
 			if (pendingChangeRequestId !== null) {
-				return { ...toPaymentChannel(current), pendingChangeRequestId }
+				return { ...this.toChannel(current), pendingChangeRequestId }
 			}
 		}
 
@@ -227,7 +233,12 @@ export class PaymentChannelService implements OnModuleInit {
 			tx
 		)
 
-		return toPaymentChannel(updated)
+		return this.toChannel(updated)
+	}
+
+	/** RON-290: a channel is Demo when a simulator serves it. */
+	private toChannel(row: ChannelRow): PaymentChannel {
+		return toPaymentChannel(row, this.providers.isSimulated(row.providerCode))
 	}
 
 	/**
@@ -286,17 +297,23 @@ export class PaymentChannelService implements OnModuleInit {
 			.where(eq(paymentChannels.isEnabled, true))
 			.orderBy(asc(paymentChannels.name))
 
-		const channels = rows
-			.filter(row => row.providerCode !== null && this.providers.findOnline(row.providerCode))
-			.map(row => {
-				const charge = chargeFor(booking.totalCentavos, row)
-				return {
+		const channels = rows.flatMap(row => {
+			const provider = row.providerCode ? this.providers.findOnline(row.providerCode) : undefined
+			if (!provider) return []
+			const charge = chargeFor(booking.totalCentavos, row)
+			return [
+				{
 					code: row.code,
 					name: row.name,
 					convenienceFeeCentavos: charge.convenienceFeeCentavos,
 					totalCentavos: charge.totalCentavos,
-				}
-			})
+					// RON-285: brand and Demo marker, so every client shows the same thing.
+					brand: provider.display?.brand ?? null,
+					colorHint: provider.display?.colorHint ?? null,
+					isSimulated: provider.isSimulated === true,
+				},
+			]
+		})
 
 		return { bookingId: booking.id, subtotalCentavos: booking.totalCentavos, channels }
 	}

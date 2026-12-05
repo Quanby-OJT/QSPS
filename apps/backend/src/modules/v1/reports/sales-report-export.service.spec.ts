@@ -24,6 +24,8 @@ const row: SalesReportRow = {
 	services: ["Service & More"],
 	channel: "onsite",
 	cashier: "Test Cashier",
+	transactionNumber: null,
+	isSimulated: false,
 	feeCentavos: 2500,
 	convenienceFeeCentavos: 100,
 	totalCentavos: 2600,

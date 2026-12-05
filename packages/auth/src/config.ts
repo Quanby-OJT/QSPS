@@ -33,6 +33,7 @@ import {
 import { CAPTCHA_HEADER, CAPTCHA_PATHS, resolveCaptchaVerifier } from "./captcha.js"
 import { AUTH_CLIENT_ADDRESS_HEADER } from "./client-address.js"
 import { cookieDomainSchema } from "./cookie-domain-schema.js"
+import { emailVerificationEnv } from "./email-verification-env.js"
 import { unclaimedLegacyEmail } from "./legacy-claim.js"
 import { lockoutKey, lockoutStore } from "./lockout-store.js"
 import { booleanFromEnv } from "./mailer/bool-schema.js"
@@ -79,12 +80,9 @@ export const authEnv = createEnv({
 		MAIL_FROM: z.string().optional().default('"Dev Mailer" <no-reply@localhost>'),
 		APP_WEB_URL: z.string().url().optional().default("http://localhost:3001"),
 
-		// Email verification behaviour
-		EMAIL_VERIFICATION_ENABLED: booleanFromEnv.optional().default(true),
-		// The PRD records this business decision as "verification required".
-		// Defaulting it off meant an unverified address could sign in, which is
-		// the opposite of what was agreed.
-		EMAIL_VERIFICATION_REQUIRED: booleanFromEnv.optional().default(true),
+		// Email verification behaviour. Both default to true (PRD: verification
+		// required); see email-verification-env.ts and its spec (RON-255).
+		...emailVerificationEnv,
 
 		// Debug surfaces. No default: "unset" must stay visible so
 		// `isApiDocsEnabled` can apply the shared rule (explicit flag wins,

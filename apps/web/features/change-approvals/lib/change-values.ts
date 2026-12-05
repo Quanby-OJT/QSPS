@@ -18,6 +18,8 @@ const FIELD_LABELS: Record<string, string> = {
 	convenienceFeeCentavos: "Convenience fee (fixed)",
 	convenienceFeeBps: "Convenience fee (percent)",
 	isEnabled: "Enabled",
+	// RON-253: an approval switch change.
+	required: "Approval needed",
 }
 
 export interface ChangeValueLine {
