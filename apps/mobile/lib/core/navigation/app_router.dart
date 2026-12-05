@@ -38,6 +38,7 @@ import 'package:mobile/features/verification/presentation/screens/verify_by_numb
 import 'package:mobile/features/payments/presentation/screens/receipt_screen.dart';
 import 'package:mobile/features/support/presentation/screens/help_screen.dart';
 import 'package:mobile/features/home/presentation/screens/home_screen.dart';
+import 'package:mobile/features/profile/account_routes.dart';
 import 'package:mobile/features/profile/data/client_profile.dart';
 import 'package:mobile/features/profile/presentation/providers/client_profile_provider.dart';
 import 'package:mobile/features/profile/presentation/screens/complete_profile_screen.dart';
@@ -520,6 +521,7 @@ GoRouter appRouter(Ref ref) {
         path: AppRoutes.home,
         builder: (context, state) => const HomeScreen(),
       ),
+      ...accountRoutes,
       if (kDebugMode)
         GoRoute(
           path: AppRoutes.designSystem,
