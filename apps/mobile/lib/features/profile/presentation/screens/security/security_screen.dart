@@ -270,6 +270,22 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
               enabled: !_busy,
               onChoose: (channel) => _chooseChannel(settings, channel),
             ),
+            if (!settings.isMobileVerified)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s16),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: AppTextButton(
+                    onPressed: () async {
+                      await context.push(AccountRoutes.mobile);
+                      if (mounted) {
+                        await ref.read(smsSettingsProvider.notifier).refresh();
+                      }
+                    },
+                    child: const Text('Verify mobile number'),
+                  ),
+                ),
+              ),
             const SizedBox(height: AppSpacing.s8),
             const SectionHeader(title: 'Password'),
             SettingsGroup(

@@ -134,6 +134,10 @@ void main() {
     final sms = find.widgetWithText(ListTile, 'Text message (SMS)');
     expect(tester.widget<ListTile>(sms).enabled, isFalse);
     expect(find.text('Verify your mobile number first.'), findsOneWidget);
+
+    await tester.tap(find.text('Verify mobile number'));
+    await settle(tester);
+    expect(find.text('Pushed ${AccountRoutes.mobile}'), findsOneWidget);
   });
 
   testWidgets('choosing SMS asks for the password and saves', (tester) async {

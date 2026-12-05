@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/features/profile/data/account_failure.dart';
 import 'package:mobile/features/profile/data/account_repository.dart';
+import 'package:mobile/features/profile/data/sms_settings.dart';
 import 'package:mobile/services/storage/secure_storage_service.dart';
 
 /// Answers every request from [handler] and remembers them.
@@ -106,6 +107,113 @@ void main() {
         AccountErrorText.passwordReused,
       );
       expect(await messageFor(429, {}), AccountErrorText.tooManyAttempts);
+    });
+  });
+
+  group('SMS settings', () {
+    Future<String> failureFor(
+      Future<void> Function(AccountRepository repo) call,
+      int status, [
+      Map<String, Object?> body = const {},
+    ]) async {
+      final (repo, _) = build((_) => _json(body, status: status));
+      try {
+        await call(repo);
+      } on AccountFailure catch (failure) {
+        return failure.message;
+      }
+      fail('expected a failure');
+    }
+
+    test('reads the settings', () async {
+      final (repo, adapter) = build(
+        (_) => _json({
+          'mobile': '+639171234567',
+          'mobileVerifiedAt': '2026-12-01T00:00:00.000Z',
+          'smsNotificationsEnabled': true,
+          'mfaOtpChannel': 'sms',
+          'twoFactorEnabled': true,
+        }),
+      );
+      final settings = await repo.smsSettings();
+
+      expect(adapter.requests.single.path, endsWith('/me/sms'));
+      expect(settings.isMobileVerified, isTrue);
+      expect(settings.smsNotificationsEnabled, isTrue);
+      expect(settings.signInCodeChannel, SignInCodeChannel.sms);
+      expect(settings.canUseSmsCodes, isTrue);
+    });
+
+    test('requesting a code sends the number', () async {
+      final (repo, adapter) = build((_) => _json({'ok': true}));
+      await repo.requestSmsCode('+639171234567');
+
+      expect(adapter.requests.single.path, endsWith('/me/sms/request-code'));
+      expect(adapter.requests.single.data, {'mobile': '+639171234567'});
+    });
+
+    test('code request refusals', () async {
+      Future<void> request(AccountRepository repo) =>
+          repo.requestSmsCode('+639171234567');
+      expect(await failureFor(request, 400), AccountErrorText.smsInvalidNumber);
+      expect(await failureFor(request, 409), AccountErrorText.smsNumberLocked);
+      expect(await failureFor(request, 429), AccountErrorText.smsTooManyCodes);
+      expect(await failureFor(request, 503), AccountErrorText.smsUnavailable);
+    });
+
+    test('a wrong or expired code', () async {
+      expect(
+        await failureFor((repo) => repo.verifySmsCode('000000'), 400, {
+          'message': 'Invalid or expired verification code',
+        }),
+        AccountErrorText.smsWrongCode,
+      );
+    });
+
+    test('preference refusals map known server sentences', () async {
+      Future<void> save(AccountRepository repo) => repo.updateSmsPreferences(
+        smsNotificationsEnabled: true,
+        signInCodeChannel: SignInCodeChannel.sms,
+        password: 'x',
+      );
+      expect(
+        await failureFor(save, 400, {'message': 'Your password is incorrect'}),
+        AccountErrorText.wrongPassword,
+      );
+      expect(
+        await failureFor(save, 400, {
+          'message': 'Verify your mobile number first',
+        }),
+        AccountErrorText.smsVerifyFirst,
+      );
+      expect(
+        await failureFor(save, 400, {
+          'message': 'Set up two-factor authentication first',
+        }),
+        AccountErrorText.smsNeedsTwoFactor,
+      );
+    });
+
+    test('saving preferences sends the password only when given', () async {
+      final (repo, adapter) = build(
+        (_) => _json({
+          'mobile': '+639171234567',
+          'mobileVerifiedAt': '2026-12-01T00:00:00.000Z',
+          'smsNotificationsEnabled': true,
+          'mfaOtpChannel': 'email',
+          'twoFactorEnabled': false,
+        }),
+      );
+      await repo.updateSmsPreferences(
+        smsNotificationsEnabled: true,
+        signInCodeChannel: SignInCodeChannel.email,
+      );
+
+      expect(adapter.requests.single.method, 'PUT');
+      expect(adapter.requests.single.data, {
+        'smsNotificationsEnabled': true,
+        'mfaOtpChannel': 'email',
+      });
     });
   });
 }

@@ -38,6 +38,7 @@ void main() {
     for (final (label, route) in [
       ('Edit profile', AccountRoutes.editProfile),
       ('Change password', AccountRoutes.changePassword),
+      ('Mobile number and SMS', AccountRoutes.mobile),
       ('Two-step verification', AccountRoutes.security),
     ]) {
       await tester.tap(find.text(label));

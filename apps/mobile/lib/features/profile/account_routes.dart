@@ -1,5 +1,6 @@
 import 'package:go_router/go_router.dart';
 import 'package:mobile/features/profile/presentation/screens/edit_profile_screen.dart';
+import 'package:mobile/features/profile/presentation/screens/mobile_number_screen.dart';
 import 'package:mobile/features/profile/presentation/screens/security/authenticator_setup_screen.dart';
 import 'package:mobile/features/profile/presentation/screens/security/change_password_screen.dart';
 import 'package:mobile/features/profile/presentation/screens/security/security_screen.dart';
@@ -10,6 +11,7 @@ class AccountRoutes {
 
   static const editProfile = '/account/profile';
   static const changePassword = '/account/password';
+  static const mobile = '/account/mobile';
   static const security = '/account/security';
   static const authenticatorSetup = '/account/security/authenticator';
 }
@@ -24,6 +26,10 @@ final List<RouteBase> accountRoutes = [
   GoRoute(
     path: AccountRoutes.changePassword,
     builder: (context, state) => const ChangePasswordScreen(),
+  ),
+  GoRoute(
+    path: AccountRoutes.mobile,
+    builder: (context, state) => const MobileNumberScreen(),
   ),
   GoRoute(
     path: AccountRoutes.security,

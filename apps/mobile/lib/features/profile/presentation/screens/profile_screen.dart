@@ -182,8 +182,8 @@ class ProfileScreen extends ConsumerWidget {
   }
 }
 
-/// The ways into the Account screens: profile details, password and
-/// sign-in security.
+/// The ways into the Account screens: profile details, password, mobile
+/// number and SMS, and sign-in security.
 class AccountActions extends StatelessWidget {
   const AccountActions({super.key});
 
@@ -224,6 +224,12 @@ class AccountActions extends StatelessWidget {
               title: 'Change password',
               subtitle: 'Other devices are signed out when you change it',
               route: AccountRoutes.changePassword,
+            ),
+            entry(
+              icon: Icons.sms_outlined,
+              title: 'Mobile number and SMS',
+              subtitle: 'Verify your number, SMS notifications',
+              route: AccountRoutes.mobile,
             ),
             entry(
               icon: Icons.shield_outlined,
