@@ -5,6 +5,7 @@ import { z } from "zod"
 
 import {
 	ChangeApprovalSettingSchema,
+	ChangeApproversSchema,
 	ChangeRequestSchema,
 	type ChangeApprovalSetting,
 	type ChangeRequest,
@@ -44,6 +45,21 @@ export const changeRequestKeys = {
 	all: ["change-requests"] as const,
 	list: (status: ChangeRequestStatus) => ["change-requests", "list", status] as const,
 	settings: ["change-requests", "settings"] as const,
+	approvers: ["change-requests", "approvers"] as const,
+}
+
+/**
+ * RON-254 (R209): how many active staff can approve held changes. Ask only
+ * when the caller holds settings.changes:approve, so nobody else gets a 403.
+ */
+export function useChangeApproversQuery(enabled: boolean) {
+	return useQuery({
+		queryKey: changeRequestKeys.approvers,
+		queryFn: async () =>
+			ChangeApproversSchema.parse(await apiFetch("/settings/change-approval/approvers")),
+		enabled,
+		staleTime: 60_000,
+	})
 }
 
 /** ADM-10: held configuration changes. Needs settings.changes:approve. */
@@ -95,14 +111,16 @@ export function useSetChangeApprovalSettingMutation() {
 	const queryClient = useQueryClient()
 	return useMutation({
 		mutationFn: async (input: SetChangeApprovalSetting): Promise<ChangeApprovalSetting[]> =>
-			z
-				.array(ChangeApprovalSettingSchema)
-				.parse(
-					await apiFetch("/settings/change-approval", {
-						method: "PUT",
-						body: JSON.stringify(input),
-					})
-				),
-		onSuccess: settings => queryClient.setQueryData(changeRequestKeys.settings, settings),
+			z.array(ChangeApprovalSettingSchema).parse(
+				await apiFetch("/settings/change-approval", {
+					method: "PUT",
+					body: JSON.stringify(input),
+				})
+			),
+		onSuccess: settings => {
+			queryClient.setQueryData(changeRequestKeys.settings, settings)
+			// RON-253: switching approval off adds a waiting request to the list.
+			void queryClient.invalidateQueries({ queryKey: ["change-requests", "list"] })
+		},
 	})
 }

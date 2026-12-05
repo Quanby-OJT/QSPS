@@ -1,0 +1,21 @@
+{
+	"note": "RON-288 demo legacy run. Made-up data, every row flagged demo. Load order for `pnpm -F @repo/legacy-migration rehearse -- --run ../../docs/migration/demo`. Load docs/migration/samples (RON-284) first: its code mappings are the ones these rows use.",
+	"files": [
+		{
+			"entity": "users",
+			"file": "users.demo.csv"
+		},
+		{
+			"entity": "bookings",
+			"file": "bookings.demo.csv"
+		},
+		{
+			"entity": "payments",
+			"file": "payments.demo.csv"
+		},
+		{
+			"entity": "documents",
+			"file": "documents.demo.csv"
+		}
+	]
+}

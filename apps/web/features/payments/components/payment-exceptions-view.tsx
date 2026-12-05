@@ -4,7 +4,12 @@ import { useState, type FormEvent } from "react"
 import { Alert02Icon } from "@hugeicons/core-free-icons"
 import { toast } from "sonner"
 
-import type { PaymentException, PaymentReviewResolution } from "@repo/contracts"
+import {
+	PAYMENT_TIMEOUT_DAYS,
+	type PaymentException,
+	type PaymentReviewResolution,
+	type PaymentTimeout,
+} from "@repo/contracts"
 
 import { PageHeader } from "@/core/components/page-header"
 import { Badge } from "@/core/components/ui/badge"
@@ -15,6 +20,7 @@ import { Textarea } from "@/core/components/ui/textarea"
 import { useHydrated } from "@/core/hooks/use-hydrated"
 import { ApiError } from "@/core/lib/api-error"
 import { formatReferenceInput } from "@/core/lib/reference-number"
+import { DemoMarker } from "@/features/demo/components/demo-banner"
 import {
 	usePaymentExceptionsQuery,
 	useResolvePaymentExceptionMutation,
@@ -78,16 +84,21 @@ export function PaymentExceptionsView() {
 				<p role="alert" className="text-sm">
 					{query.error.message}
 				</p>
-			) : query.data.exceptions.length === 0 ? (
-				<p className="bg-card rounded-xl border p-6 text-sm">
-					No payment exceptions. Every payment so far was applied to its booking.
-				</p>
 			) : (
-				<ul className="flex flex-col gap-4" aria-label="Open payment exceptions">
-					{query.data.exceptions.map(exception => (
-						<ExceptionCard key={exception.paymentId} exception={exception} />
-					))}
-				</ul>
+				<>
+					{query.data.exceptions.length === 0 ? (
+						<p className="bg-card rounded-xl border p-6 text-sm">
+							No payment exceptions. Every payment so far was applied to its booking.
+						</p>
+					) : (
+						<ul className="flex flex-col gap-4" aria-label="Open payment exceptions">
+							{query.data.exceptions.map(exception => (
+								<ExceptionCard key={exception.paymentId} exception={exception} />
+							))}
+						</ul>
+					)}
+					<TimeoutList timeouts={query.data.timeouts} />
+				</>
 			)}
 		</section>
 	)
@@ -123,7 +134,11 @@ function ExceptionCard({ exception }: { exception: PaymentException }) {
 					<dt className="text-muted-foreground">Channel</dt>
 					<dd>
 						{exception.channelCode} ({exception.providerCode})
+						{exception.isSimulated ? <DemoMarker className="ml-2" /> : null}
 					</dd>
+					{exception.transactionNumber ? (
+						<dd className="font-mono text-xs">{exception.transactionNumber}</dd>
+					) : null}
 				</div>
 				<div>
 					<dt className="text-muted-foreground">Paid</dt>
@@ -146,6 +161,53 @@ function ExceptionCard({ exception }: { exception: PaymentException }) {
 				</div>
 			)}
 		</li>
+	)
+}
+
+/**
+ * RON-285 AC4: gateway timeouts from the last few days on bookings still
+ * waiting for payment. No money was taken, so there is nothing to resolve;
+ * they are listed so staff can answer a client who asks what happened.
+ */
+function TimeoutList({ timeouts }: { timeouts: PaymentTimeout[] }) {
+	return (
+		<section className="flex flex-col gap-3" aria-labelledby="payment-timeouts-heading">
+			<h2 id="payment-timeouts-heading" className="text-lg font-semibold">
+				Timed-out payments (last {PAYMENT_TIMEOUT_DAYS} days)
+			</h2>
+			<p className="text-muted-foreground text-sm">
+				The gateway gave up before the client paid. No money was taken and the booking is still
+				waiting for payment; the client can try again.
+			</p>
+			{timeouts.length === 0 ? (
+				<p className="bg-card rounded-xl border p-6 text-sm">No timed-out payments.</p>
+			) : (
+				<ul className="flex flex-col gap-2" aria-label="Timed-out payments">
+					{timeouts.map(timeout => (
+						<li
+							key={timeout.paymentId}
+							className="bg-card flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4 text-sm"
+						>
+							<span className="flex flex-col gap-1">
+								<span className="font-mono font-semibold">{timeout.referenceNumber}</span>
+								<span className="text-muted-foreground">{timeout.clientName}</span>
+							</span>
+							<span className="flex flex-col gap-1">
+								<span>
+									{timeout.channelCode} · {pesos(timeout.amountCentavos)}
+									{timeout.isSimulated ? <DemoMarker className="ml-2" /> : null}
+								</span>
+								{timeout.transactionNumber ? (
+									<span className="font-mono text-xs">{timeout.transactionNumber}</span>
+								) : null}
+							</span>
+							<span className="text-muted-foreground">{DATE_TIME.format(timeout.timedOutAt)}</span>
+							<Badge variant="secondary">Timed out</Badge>
+						</li>
+					))}
+				</ul>
+			)}
+		</section>
 	)
 }
 

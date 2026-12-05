@@ -1,0 +1,182 @@
+# Demo seed data (RON-280 to RON-283)
+
+One command builds a complete, realistic **made-up** dataset for development,
+staging and the demo; one command resets it. Every name, email and mobile
+number is fake (`@qsps.local` staff, `@example.test` clients, `0917-000-xxxx`
+mobiles). No real personal data is used anywhere.
+
+## Commands
+
+From the repository root:
+
+| Command              | What it does                                                                                                       |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `pnpm db:seed`       | Base seed only: RBAC catalog, admin, two sample clients (unchanged).                                               |
+| `pnpm db:seed:demo`  | Guard check → `migrate` → base seed → demo datasets. Safe to run again: a second run on the same day adds nothing. |
+| `pnpm db:reset:demo` | Guard check → drops the `public` and `drizzle` schemas of the database in `DATABASE_URL` → `db:seed:demo`.         |
+
+`db:reset:demo` works only on the database named in `DATABASE_URL`; it never
+names or touches another database. It drops schemas rather than deleting rows
+because the audit log refuses `DELETE`/`TRUNCATE` by design. Cluster roles
+(`qsps_archiver`, …) are left alone.
+
+Each run prints the row count of every table it writes. Run `db:seed:demo`
+twice: the two lists must be identical.
+
+### Environment
+
+| Variable                | Needed | Meaning                                                                                                                |
+| ----------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`          | yes    | The database to seed. Must be local unless `ALLOW_REMOTE_SEED=true`.                                                   |
+| `SEED_DEFAULT_PASSWORD` | no     | Password of every seeded demo account. Unset: the default `password123` (named in the output). Never printed when set. |
+| `SEED_ADMIN_PASSWORD`   | no     | Password of `admin@qsps.local` only; unset: `SEED_DEFAULT_PASSWORD`, then `password123`.                               |
+| `DEMO_MODE`             | no     | `true`/`1` (case ignored) turns the demo on: fake gateway channels incl. linkbiz, production allowed.                  |
+| `PAYMENT_FAKE_ENABLED`  | no     | Legacy switch: `true` enables the gateway channels on the fake provider (not linkbiz).                                 |
+| `ALLOW_REMOTE_SEED`     | no     | `true` permits a non-local, non-production database.                                                                   |
+
+Do **not** put `DEMO_MODE` in an `.env` file; set it for the one run:
+
+```bash
+DEMO_MODE=true NODE_ENV=production pnpm db:seed:demo   # bash
+```
+
+```powershell
+$env:DEMO_MODE='true'; $env:NODE_ENV='production'; pnpm db:seed:demo
+Remove-Item Env:DEMO_MODE, Env:NODE_ENV
+```
+
+### Production guard
+
+| `NODE_ENV`    | `DEMO_MODE`   | Result                                                          |
+| ------------- | ------------- | --------------------------------------------------------------- |
+| `production`  | unset / false | **Refused** before any connection (exit 1). Nothing is touched. |
+| `production`  | `true` / `1`  | Loud warning on stderr, then runs (demo environment).           |
+| anything else | any           | Runs (local database only, unless `ALLOW_REMOTE_SEED=true`).    |
+
+The guard runs first (`src/seed/guard-check.ts`), before `migrate`, and again
+inside each script. It is unit-tested in `packages/db/src/seed-guard.spec.ts`
+and `packages/db/src/seed/demo-env.spec.ts`.
+
+## Code layout
+
+`packages/db/src/seed/`:
+
+| File                   | Role                                                                                       |
+| ---------------------- | ------------------------------------------------------------------------------------------ |
+| `demo-seed.ts`         | Entry point: runs the modules in order in **one transaction**, then prints the row counts. |
+| `reset-demo.ts`        | Empties the `DATABASE_URL` database (schemas `public`, `drizzle`).                         |
+| `guard-check.ts`       | Guard only; first step of both scripts.                                                    |
+| `demo-env.ts`          | Reads and checks the environment (pure, unit-tested).                                      |
+| `audit.ts`             | Appends audit rows that keep the FND-3 hash chain valid (`pnpm audit:verify`).             |
+| `payments.ts`          | `buildSeedPayment(...)`: the only place a seeded `payments` row is built.                  |
+| `random.ts`, `time.ts` | Deterministic randomness and Asia/Manila calendar helpers.                                 |
+| `counts.ts`            | The tables whose counts are printed and compared.                                          |
+
+Idempotency rules: reference rows are upserted on their natural key; seeded
+accounts keep their existing password (to apply a new `SEED_DEFAULT_PASSWORD`,
+or to switch an already-seeded database to the default `password123`, run `pnpm -F @repo/db exec tsx src/seed/demo-seed.ts --force-password` (and
+`tsx src/seed.ts --force-password` for `admin@qsps.local`), or
+`pnpm db:reset:demo`); history is generated once
+(a re-run finds the seeded bookings and skips it); audit rows carry
+`user_agent = qsps-demo-seed/<key>` and are never written twice.
+
+## Datasets and the TOR items they enable
+
+### Reference data (`seed/reference.ts`, RON-281)
+
+On top of what `pnpm db:migrate` already holds (22 stations, 8 categories, 10
+services, 7 payment channels, published forms):
+
+| Dataset          | What is seeded                                                                                                                                                                                                                                                                                                                                                           | TOR              |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------- |
+| Locations        | All 22 migrated stations stay active; `TST` "Test Station (disabled)" is added inactive and unreferenced.                                                                                                                                                                                                                                                                | R103             |
+| Services         | New `YV-FAX` (Yellow Fever, ICV) and `MENINGO-VAX` (ICV); `PHYSICAL-EXAM`, `SANITARY-PERMIT`, `FOOD-SAFETY-SEMINAR`, `WATER-TESTING` activated with demo fees; disabled `TEST-DISABLED`; the other migrated services stay disabled.                                                                                                                                      | R104, R005       |
+| Forms            | `YV-FAX` v1 retired + v2 published (4 questions), `MENINGO-VAX` v1 draft, `TEST-DISABLED` v1 disabled; the migrated published forms are kept.                                                                                                                                                                                                                            | R108             |
+| Schedules        | Manila, Cebu, Davao and Clark: every weekday from today to the end of next month, 08:00-11:00 and 13:00-16:00, plus today (any weekday) and Manila today until 23:00. The month after next is **empty**. One **disabled** slot (Manila, Yellow Fever, next weekday 13:00). One **full** slot is added with the history (below). Past slots are created with the history. | R111, R112       |
+| Policies         | Hold 60 min, arrival cutoff 30 min, 2 reschedules ≥ 24 h before, expedite on, VIP limit 5/day, no-show forfeits, refund window 30 days, retention (audit 365, notifications 180, payment events 365 days), support contact. Inserted only if the key has no row.                                                                                                         | R115, R057, R060 |
+| Policy documents | Refund policy v1 + v2 (acceptance required), hold/no-show policy, expedite/VIP notice (Yellow Fever and Meningococcal only), one withdrawn notice. Acceptances are added with the history.                                                                                                                                                                               | R115, R009       |
+| Announcements    | Showing, scheduled, ended and inactive. Placeholder images are written to the backend's local storage (`apps/backend/.storage`, or `SEED_STORAGE_DIR`).                                                                                                                                                                                                                  | R234, R235       |
+| Payment channels | Off: left as they are (all disabled). `PAYMENT_FAKE_ENABLED=true`: GCash, Maya and card enabled on the fake provider with demo fees. `DEMO_MODE=true`: the same plus Link.Biz. BancNet, GrabPay and 7-Eleven stay disabled. The cashier (onsite) channel is always available.                                                                                            | R057, R060       |
+| Kiosks           | "Manila lobby kiosk 1" active, "Cebu lobby kiosk" revoked. Their tokens are thrown away: register a new kiosk to use one.                                                                                                                                                                                                                                                | R005             |
+
+Book as a client: Manila, Yellow Fever Vaccination, today or any later weekday.
+The next weekday's 09:00 slot is full and the 13:00 slot is disabled.
+
+### Accounts (`seed/users.ts`, RON-282)
+
+TOR: R027, R036, R053, R102, R206-R228, R209, R061-R065.
+
+**Password:** every account below uses **`password123`** unless
+`SEED_DEFAULT_PASSWORD` is set (then that value, never printed);
+`admin@qsps.local` uses `SEED_ADMIN_PASSWORD` first. The default is public on
+purpose, for development and demos: set `SEED_DEFAULT_PASSWORD` (and
+`SEED_ADMIN_PASSWORD`) for any environment other people can reach. A
+production-mode demo (`DEMO_MODE=true`) that falls back to it prints a loud
+warning. A database seeded before keeps its old passwords: run
+`pnpm db:reset:demo`, or the seed with `--force-password`, to switch.
+
+**Staff** (`@qsps.local`). All have MFA on, as AUTH-2 requires: sign in with
+the password, then choose the emailed code. In development the backend prints
+emails to its console (no `SMTP_HOST`). No authenticator secret is seeded.
+
+| Email                          | Role               | Scope                                         |
+| ------------------------------ | ------------------ | --------------------------------------------- |
+| `admin@qsps.local`             | Super Admin        | nationwide (base seed; MFA turned on here)    |
+| `admin2@qsps.local`            | Super Admin        | nationwide; the second approver (RON-254 AC3) |
+| `sysadmin@qsps.local`          | System Admin       | nationwide                                    |
+| `moduleadmin.mnl@qsps.local`   | Module Admin       | Manila, Immunization only                     |
+| `processing.mnl@qsps.local`    | Processing Officer | Manila                                        |
+| `processing.mnlceb@qsps.local` | Processing Officer | Manila and Cebu                               |
+| `cashier.mnl@qsps.local`       | Cashier            | Manila                                        |
+| `cashier.ceb@qsps.local`       | Cashier            | Cebu                                          |
+| `cashier.dvo@qsps.local`       | Cashier            | Davao                                         |
+| `cashier.crk@qsps.local`       | Cashier            | Clark                                         |
+| `collecting.mnl@qsps.local`    | Collecting Officer | Manila                                        |
+| `auditor@qsps.local`           | Auditor            | nationwide, read-only                         |
+| `disabled.staff@qsps.local`    | Processing Officer | Manila; **disabled** (sign-in refused)        |
+
+The RPT-4 scope-test account (`scope-staff@qsps.local`) is a development
+fixture owned by `seed-dev-fixtures.ts`, not part of the demo.
+
+**Clients** (`@example.test`, Client role):
+
+| Email                                | State                                                                                                                                         |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `client.verified@example.test`       | Verified email, profile complete, MFA off. Has upcoming and past bookings.                                                                    |
+| `client.mfa@example.test`            | Verified, MFA on: password plus the emailed code.                                                                                             |
+| `client.unverified@example.test`     | Email not verified: sign-in asks to verify first; profile not complete.                                                                       |
+| `client.mobile@example.test`         | Verified mobile `+63 917 000 0104`, SMS notifications on.                                                                                     |
+| `client.legacy@example.test`         | Migrated from the legacy system, not yet claimed: no password. Signing in sends the set-password link (claim).                                |
+| `client.delete@example.test`         | No active booking or refund: can delete their account (AUTH-5). There is no separate "pending deletion" state in QSPS: deletion is immediate. |
+| `client01` … `client24@example.test` | History clients (bookings over the last 12 months), fake mobiles `+63 917 000 02xx`.                                                          |
+
+### History and live work (`seed/transactions.ts`, RON-283)
+
+Generated once, deterministically (seeded random), relative to the day of the
+run (Asia/Manila). A re-run finds the seeded bookings and adds nothing.
+
+TOR: R014 (partial), R033-R051, R057-R060, R088-R090, R094-R099, R106, R107,
+R109, R115, R124, R128, R132-R142, R173, R209, R217, R221, R232-R237. There is
+no support-ticket table, so none are seeded.
+
+| Dataset                    | What is seeded                                                                                                                                                                                                                     |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 13 months of bookings      | Every weekday for the last ~395 days: Manila busiest, then Cebu, Davao and Clark. Completed, hold expired, client cancelled, no-show, forfeited, refunded, refund rejected, expedite rejected; regular, walk-in, VIP and expedite. |
+| Payments and receipts      | Cashier (onsite: cash/card/check) and online on the **fake** provider, built only through `buildSeedPayment(...)`; a receipt and payment events per paid booking.                                                                  |
+| Documents                  | Certificates for completed bookings with real `document_sequences` numbers; a few revoked. The summary prints one valid and one revoked number to try on `/verify`.                                                                |
+| Today                      | Unpaid bookings waiting at the Manila and Cebu cashiers (until 19:00), a processing queue with one item in every state, the **full** slot (next weekday 09:00, Manila Yellow Fever, 2 of 2).                                       |
+| Upcoming                   | 24 future bookings incl. on-hold, VIP and expedite pending/approved/rejected.                                                                                                                                                      |
+| Refunds and exceptions     | Refund requests in every state; payment exceptions open, rebooked and refund requested.                                                                                                                                            |
+| Collection reports         | `collecting.mnl`: days ≥ 7 ago verified (with deposit), 3-6 days ago closed, the last days still open. Cashier sessions for the cashiers.                                                                                          |
+| Change approvals           | Two pending service-fee changes by `admin` (approve as `admin2`; `admin` cannot approve their own), one approved channel change, one rejected policy change.                                                                       |
+| Notifications and policies | Confirmation and payment emails (sent and failed); policy acceptances.                                                                                                                                                             |
+| Audit log                  | Sign-ins, failed sign-ins, data entry, changes, approvals, payments and configuration, chained so `pnpm audit:verify` passes. Older rows fall outside the seeded retention windows, so the archive job has work.                   |
+
+Reports (dashboard, schedule and sales) show data for day, week, month and year.
+
+## Tests
+
+- `pnpm -F @repo/db test`: guard, environment, payment builder and audit-hash specs.
+- `SEED_DB_TEST=1 pnpm -F @repo/db test:seed-db`: runs `seed:demo` twice against
+  the `DATABASE_URL` database and checks the counts match. CI runs it in the
+  backend-e2e job ("Demo seed twice") on its throwaway Postgres.

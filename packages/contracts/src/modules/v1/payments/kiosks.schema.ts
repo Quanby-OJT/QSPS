@@ -95,6 +95,10 @@ export const KioskPaymentStatusSchema = z.object({
 	amountCentavos: z.number().int().min(0),
 	/** Set once the Payment succeeded and its e-Receipt exists: the kiosk can print it. */
 	receiptNumber: z.string().nullable(),
+	/** RON-285: the provider transaction number (e.g. GC-261205-AB12CD34); null when none. */
+	transactionNumber: z.string().nullable().default(null),
+	/** RON-290: true when the payment went through a demo simulator. */
+	isSimulated: z.boolean().default(false),
 })
 
 /** A registered kiosk, as payment administrators see it. */

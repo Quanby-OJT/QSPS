@@ -222,6 +222,15 @@ jobs:
       - name: Backend e2e
         run: pnpm -F @repo/backend test:e2e
 
+      # RON-280: the demo seed runs twice against this throwaway database and
+      # must give the same row counts (no duplicates). After the e2e suite, so
+      # the demo data never changes what the e2e tests see. Passwords come from
+      # SEED_ADMIN_PASSWORD above.
+      - name: Demo seed twice
+        run: pnpm -F @repo/db test:seed-db
+        env:
+          SEED_DB_TEST: "1"
+
       # The telemetry mode check boots the built backend once per
       # OpenTelemetry/Sentry mode against a local OTLP receiver. Jest cannot
       # observe module patching, so it is a script over dist/ (docs/opentelemetry.md).

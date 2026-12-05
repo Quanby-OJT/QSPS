@@ -211,7 +211,7 @@ describe("navItems", () => {
 					label: "Kiosks",
 					href: "/kiosks",
 					section: "Administration",
-					requiredPermission: "settings.payment-channels:manage",
+					requiredPermission: "settings.kiosks:manage",
 				}),
 				expect.objectContaining({
 					label: "Policies",
@@ -412,6 +412,7 @@ describe("navItems", () => {
 			"Refunds",
 			"My collections",
 			"Collection reports",
+			"Settlement reconciliation",
 			"User Management",
 			"Locations",
 			"Services",
@@ -432,11 +433,24 @@ describe("navItems", () => {
 			"Turnover export",
 		])
 
+		// RON-256: payment channels and kiosks are separate keys now.
 		expect(
 			getAccessibleNavItems({ roles: [], permissions: ["settings.payment-channels:manage"] }).map(
 				item => item.label
 			)
-		).toEqual(["Dashboard", "Payment Channels", "Kiosks"])
+		).toEqual(["Dashboard", "Payment Channels"])
+		expect(
+			getAccessibleNavItems({ roles: [], permissions: ["settings.kiosks:manage"] }).map(
+				item => item.label
+			)
+		).toEqual(["Dashboard", "Kiosks"])
+
+		// RON-287: Auditors (read) and payment administrators (import, resolve) see reconciliation.
+		expect(
+			getAccessibleNavItems({ roles: [], permissions: ["payments.reconciliation:read"] }).map(
+				item => item.label
+			)
+		).toEqual(["Dashboard", "Settlement reconciliation"])
 
 		expect(
 			getAccessibleNavItems({
@@ -485,6 +499,7 @@ describe("navItems", () => {
 		expect(getDashboardRouteTitle("/refunds")).toBe("Refunds")
 		expect(getDashboardRouteTitle("/my-collections")).toBe("My collections")
 		expect(getDashboardRouteTitle("/collection-reports")).toBe("Collection reports")
+		expect(getDashboardRouteTitle("/settlement-reconciliation")).toBe("Settlement reconciliation")
 		expect(getDashboardRouteTitle("/seminars")).toBe("Seminars")
 	})
 

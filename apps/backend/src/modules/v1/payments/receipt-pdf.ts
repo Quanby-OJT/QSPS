@@ -13,6 +13,10 @@ export interface ReceiptPdfData {
 	convenienceFeeCentavos: number
 	totalCentavos: number
 	status: "valid" | "refunded"
+	/** RON-285: the gateway's transaction number; null for onsite payments. */
+	transactionNumber?: string | null
+	/** RON-290: a simulated payment; the receipt is marked DEMO in large type. */
+	isSimulated?: boolean
 	verifyUrl: string
 	qrPng: Buffer
 }
@@ -46,6 +50,27 @@ export function formatManilaDateTime(instant: Date): string {
 }
 
 const LABEL_COLOR = "#555555"
+const DEMO_COLOR = "#b91c1c"
+
+/** RON-290: the words printed on every receipt of a simulated payment. */
+export const DEMO_RECEIPT_NOTICE = "DEMO RECEIPT - SIMULATED PAYMENT, NO REAL MONEY WAS PAID"
+
+/** The labelled lines of a receipt, shared by both layouts. */
+export function receiptDetails(data: ReceiptPdfData): [string, string][] {
+	const status = data.status === "valid" ? "PAID" : "REFUNDED"
+	const details: [string, string][] = [
+		["Receipt No.", data.receiptNumber],
+		["Reference No.", data.referenceNumber],
+	]
+	if (data.transactionNumber) details.push(["Transaction No.", data.transactionNumber])
+	details.push(
+		["Date and time", formatManilaDateTime(data.issuedAt)],
+		["Client", data.clientName],
+		["Payment channel", data.isSimulated ? `${data.channelName} (Demo)` : data.channelName],
+		["Status", data.isSimulated ? `${status} (DEMO)` : status]
+	)
+	return details
+}
 const RULE_COLOR = "#cccccc"
 
 /** Draw one e-Receipt on an A4 page (TOR §VIII.2 fields). */
@@ -64,6 +89,13 @@ export function drawReceipt(doc: PdfDocument, data: ReceiptPdfData): void {
 		.text("Bureau of Quarantine - Quarantine Services and Payment System (QSPS)", left, 76, {
 			width: width - qrSize - 10,
 		})
+	if (data.isSimulated) {
+		doc
+			.font("Helvetica-Bold")
+			.fontSize(10)
+			.fillColor(DEMO_COLOR)
+			.text(DEMO_RECEIPT_NOTICE, left, 92, { width: width - qrSize - 10 })
+	}
 	doc.image(data.qrPng, qrX, 45, { width: qrSize, height: qrSize })
 	doc
 		.fontSize(7)
@@ -71,15 +103,8 @@ export function drawReceipt(doc: PdfDocument, data: ReceiptPdfData): void {
 		.text("Scan to verify", qrX, 45 + qrSize + 2, { width: qrSize, align: "center" })
 
 	// Receipt details.
-	const details: [string, string][] = [
-		["Receipt No.", data.receiptNumber],
-		["Reference No.", data.referenceNumber],
-		["Date and time", formatManilaDateTime(data.issuedAt)],
-		["Client", data.clientName],
-		["Payment channel", data.channelName],
-		["Status", data.status === "valid" ? "PAID" : "REFUNDED"],
-	]
-	let y = 110
+	const details = receiptDetails(data)
+	let y = data.isSimulated ? 122 : 110
 	for (const [label, value] of details) {
 		doc.font("Helvetica").fontSize(9).fillColor(LABEL_COLOR).text(label, left, y, { width: 110 })
 		doc
@@ -166,15 +191,14 @@ export function drawPassbookReceipt(doc: PdfDocument, data: ReceiptPdfData): voi
 		.fillColor(LABEL_COLOR)
 		.text("Bureau of Quarantine - QSPS", left, y, { width: width - qrSize - 6 })
 	y = doc.page.margins.top + qrSize + 6
+	if (data.isSimulated) {
+		doc.font("Helvetica-Bold").fontSize(7).fillColor(DEMO_COLOR)
+		const height = doc.heightOfString(DEMO_RECEIPT_NOTICE, { width })
+		doc.text(DEMO_RECEIPT_NOTICE, left, y, { width })
+		y += height + 4
+	}
 
-	const details: [string, string][] = [
-		["Receipt No.", data.receiptNumber],
-		["Reference No.", data.referenceNumber],
-		["Date and time", formatManilaDateTime(data.issuedAt)],
-		["Client", data.clientName],
-		["Payment channel", data.channelName],
-		["Status", data.status === "valid" ? "PAID" : "REFUNDED"],
-	]
+	const details = receiptDetails(data)
 	for (const [label, value] of details) {
 		doc.font("Helvetica").fontSize(6.5).fillColor(LABEL_COLOR).text(label, left, y, { width: 70 })
 		doc.font("Helvetica-Bold").fontSize(7.5).fillColor("#000000")

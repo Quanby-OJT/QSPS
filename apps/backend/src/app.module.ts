@@ -13,6 +13,7 @@ import { getAuth } from "@repo/auth"
 import { HttpExceptionFilter } from "@/common/filters/http-exception.filter"
 import { SentryExceptionFilter } from "@/common/filters/sentry-exception.filter"
 import { buildPinoHttpOptions } from "@/config/pino-logger.config"
+import { DemoSmsModule } from "@/modules/v1/demo-sms/demo-sms.module"
 import { V1Module } from "@/modules/v1/v1.module"
 import { skipStrictThrottle } from "@/shared/decorators/strict-throttle.decorator"
 import { RbacGuard } from "@/shared/guards/rbac.guard"
@@ -129,6 +130,8 @@ import { env } from "./config/env.config"
 		NotificationsModule,
 		// Versioned modules
 		V1Module,
+		// RON-289: Demo SMS inbox; its route exists only while DEMO_MODE is on.
+		DemoSmsModule,
 	],
 	providers: [
 		// Flushes OpenTelemetry spans and metrics on shutdown (a no-op when off).
