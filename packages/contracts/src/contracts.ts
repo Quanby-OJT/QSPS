@@ -984,3 +984,26 @@ export {
 	type RejectChangeRequest,
 	type SetChangeApprovalSetting,
 } from "./modules/v1/change-requests/change-requests.schema.js"
+
+// RON-244: archived notification and payment event retrieval.
+export { archiveContract } from "./modules/v1/archive/archive.contract.js"
+export {
+	ARCHIVE_RETRIEVAL_CLASSES,
+	MAX_ARCHIVE_RETRIEVAL_RESULTS,
+	ArchivedNotificationSchema,
+	ArchivedNotificationsResponseSchema,
+	ArchivedPaymentEventSchema,
+	ArchivedPaymentEventsResponseSchema,
+	ArchiveExportRequestSchema,
+	ArchiveExportResponseSchema,
+	ArchiveRetrievalClassSchema,
+	ArchiveSearchRequestSchema,
+	type ArchivedNotification,
+	type ArchivedNotificationsResponse,
+	type ArchivedPaymentEvent,
+	type ArchivedPaymentEventsResponse,
+	type ArchiveExportRequest,
+	type ArchiveExportResponse,
+	type ArchiveRetrievalClass,
+	type ArchiveSearchRequest,
+} from "./modules/v1/archive/archive.schema.js"

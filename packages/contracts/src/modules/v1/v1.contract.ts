@@ -1,6 +1,7 @@
 import { oc } from "@orpc/contract"
 
 import { announcementsContract } from "./announcements/announcements.contract.js"
+import { archiveContract } from "./archive/archive.contract.js"
 import { bookingsContract } from "./bookings/bookings.contract.js"
 import { expediteContract } from "./bookings/expedite.contract.js"
 import { staffBookingsContract } from "./bookings/staff-bookings.contract.js"
@@ -14,14 +15,15 @@ import { locationsContract } from "./locations/locations.contract.js"
 import { meContract } from "./me/me.contract.js"
 import { importsContract } from "./migration/imports.contract.js"
 import { turnoverContract } from "./migration/turnover.contract.js"
+import { mobileContract } from "./mobile/mobile.contract.js"
 import { cashierContract } from "./payments/cashier.contract.js"
-import { kioskContract, kioskDevicesContract } from "./payments/kiosks.contract.js"
-import { paymentExceptionsContract } from "./payments/payment-exceptions.contract.js"
-import { paymentChannelsContract, paymentsContract } from "./payments/payments.contract.js"
 import {
 	collectionReportsContract,
 	myCollectionsContract,
 } from "./payments/collection-reports.contract.js"
+import { kioskContract, kioskDevicesContract } from "./payments/kiosks.contract.js"
+import { paymentExceptionsContract } from "./payments/payment-exceptions.contract.js"
+import { paymentChannelsContract, paymentsContract } from "./payments/payments.contract.js"
 import { refundRequestsContract } from "./payments/refund-requests.contract.js"
 import { policiesContract } from "./policies/policies.contract.js"
 import { policyDocumentsContract } from "./policies/policy-documents.contract.js"
@@ -31,7 +33,6 @@ import { reportsContract } from "./reports/reports.contract.js"
 import { schedulesContract } from "./schedules/schedules.contract.js"
 import { servicesContract } from "./services/services.contract.js"
 import { supportContract } from "./support/support.contract.js"
-import { mobileContract } from "./mobile/mobile.contract.js"
 
 /**
  * V1 contract router for the versioned service API.
@@ -40,6 +41,8 @@ import { mobileContract } from "./mobile/mobile.contract.js"
 export const v1Contract = oc.prefix("/v1").router(
 	oc.router({
 		announcements: announcementsContract,
+		// RON-244: archived notification and payment event retrieval.
+		archive: archiveContract,
 		bookings: bookingsContract,
 		certificates: certificatesContract,
 		// ADM-10: major configuration changes held for Super Admin approval.
