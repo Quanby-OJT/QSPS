@@ -147,7 +147,7 @@ Why this flow: it ensures dependent workspace packages are built before backend 
 | Variable                      | Required | Default | Description                                    |
 | ----------------------------- | -------- | ------- | ---------------------------------------------- |
 | `EMAIL_VERIFICATION_ENABLED`  | No       | `true`  | Send verification emails on signup             |
-| `EMAIL_VERIFICATION_REQUIRED` | No       | `false` | Enforce email verification before login        |
+| `EMAIL_VERIFICATION_REQUIRED` | No       | `true`  | Refuse sign-in until the email is verified (PRD decision) |
 
 See `.env.example` for reference.
 
@@ -164,7 +164,7 @@ See `.env.example` for reference.
 
 - When `SMTP_HOST` is **not set** (default for a fresh clone), a dev console transport is used: emails are serialised to JSON and printed to stdout — no real SMTP needed, the app boots and "sends" without any mail server.
 - When `SMTP_HOST` is set, a real nodemailer SMTP transport is used with the configured credentials.
-- `EMAIL_VERIFICATION_ENABLED=true` (default): verification emails are sent on signup. `EMAIL_VERIFICATION_REQUIRED=false` (default): users can log in without verifying — safe for development. Set both to `true` in production to enforce verification.
+- `EMAIL_VERIFICATION_ENABLED=true` (default): verification emails are sent on signup. `EMAIL_VERIFICATION_REQUIRED=true` (default, PRD decision): users cannot sign in until they verify, and requiring verification forces sending on. Set `EMAIL_VERIFICATION_REQUIRED=false` only for local development; the default is guarded by `packages/auth/src/email-verification-env.spec.ts`.
 - Password-reset emails are always sent when requested (no separate flag).
 - Email links point to `APP_WEB_URL/verify-email?token=…` and `APP_WEB_URL/reset-password?token=…`.
 
