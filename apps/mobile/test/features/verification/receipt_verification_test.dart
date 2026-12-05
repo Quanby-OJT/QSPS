@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile/features/payments/presentation/widgets/payment_brand.dart';
 import 'package:mobile/features/verification/data/scan_parser.dart';
+import 'package:mobile/features/verification/data/verification_models.dart';
 import 'package:mobile/features/verification/data/verification_failures.dart';
 import 'package:mobile/features/verification/presentation/providers/verification_providers.dart';
 import 'package:mobile/features/verification/presentation/screens/verification_screen.dart';
@@ -81,6 +83,25 @@ void main() {
       expect(find.text('Valid e-Receipt'), findsOneWidget);
       expect(find.text('QSPS-R-261202-000033'), findsOneWidget);
       expect(find.text('₱515.00'), findsOneWidget);
+    });
+
+    testWidgets('a demo receipt is marked Demo', (tester) async {
+      repository.onReceipt = (_) async => ReceiptVerification.fromJson({
+        ...receiptVerificationJson(status: 'valid'),
+        'isSimulated': true,
+      });
+      await _pump(tester, repository, _receiptUrl);
+
+      expect(find.text('Valid e-Receipt'), findsOneWidget);
+      expect(find.byType(DemoMarker), findsOneWidget);
+      expect(find.textContaining('No real money was paid'), findsOneWidget);
+    });
+
+    testWidgets('a real receipt carries no Demo marker', (tester) async {
+      repository.onReceipt = (_) async => receiptVerificationOf();
+      await _pump(tester, repository, _receiptUrl);
+
+      expect(find.byType(DemoMarker), findsNothing);
     });
 
     testWidgets('a refunded receipt is not shown as valid', (tester) async {

@@ -5,16 +5,29 @@ import 'package:mobile/features/bookings/presentation/widgets/wizard_common.dart
 import 'package:mobile/features/payments/data/payment_models.dart';
 import 'package:mobile/features/payments/presentation/providers/receipt_actions.dart';
 import 'package:mobile/features/payments/presentation/providers/receipt_providers.dart';
+import 'package:mobile/features/payments/presentation/widgets/payment_brand.dart';
 import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_states.dart';
 
 /// What the receipt screen needs to open.
 class ReceiptArgs {
-  const ReceiptArgs({required this.paymentId, required this.receiptNumber});
+  const ReceiptArgs({
+    required this.paymentId,
+    required this.receiptNumber,
+    this.transactionNumber,
+    this.isSimulated = false,
+  });
 
   final int paymentId;
   final String receiptNumber;
+
+  /// The gateway's transaction number, when the screen that opened this one
+  /// knew it. The PDF prints it too.
+  final String? transactionNumber;
+
+  /// A demo receipt for a simulated payment.
+  final bool isSimulated;
 }
 
 /// The e-Receipt of a paid payment: read it on screen, or save the PDF.
@@ -100,7 +113,6 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
   Widget build(BuildContext context) {
     final receipt = ref.watch(receiptProvider(_key));
     final file = receipt.value?.data;
-    final theme = Theme.of(context);
 
     return Scaffold(
       appBar: AppBar(title: const Text('e-Receipt')),
@@ -115,12 +127,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
                 AppSpacing.s24,
                 AppSpacing.s8,
               ),
-              child: Text(
-                widget.args.receiptNumber,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+              child: _ReceiptHeading(args: widget.args),
             ),
             Expanded(
               child: receipt.when(
@@ -238,6 +245,45 @@ class _ReceiptActionsBar extends StatelessWidget {
             ),
           ],
         ),
+      ],
+    );
+  }
+}
+
+/// The receipt number, the transaction number when known, and the Demo
+/// marker for a simulated payment.
+class _ReceiptHeading extends StatelessWidget {
+  const _ReceiptHeading({required this.args});
+
+  final ReceiptArgs args;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final transaction = args.transactionNumber;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                args.receiptNumber,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            if (args.isSimulated) const DemoMarker(),
+          ],
+        ),
+        if (transaction != null)
+          Text(
+            'Transaction number $transaction',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
       ],
     );
   }

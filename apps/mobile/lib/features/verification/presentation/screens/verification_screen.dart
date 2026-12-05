@@ -8,6 +8,7 @@ import 'package:mobile/features/bookings/data/manila_time.dart';
 import 'package:mobile/features/bookings/presentation/widgets/wizard_common.dart';
 import 'package:mobile/features/history/data/history_labels.dart';
 import 'package:mobile/features/history/presentation/widgets/history_widgets.dart';
+import 'package:mobile/features/payments/presentation/widgets/payment_brand.dart';
 import 'package:mobile/features/verification/data/verification_models.dart';
 import 'package:mobile/features/verification/presentation/providers/verification_providers.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
@@ -212,6 +213,17 @@ class _ReceiptView extends StatelessWidget {
               ? 'This receipt was issued by the Bureau of Quarantine.'
               : 'The payment for this receipt was refunded.',
         ),
+        if (receipt.isSimulated) ...[
+          const SizedBox(height: AppSpacing.s12),
+          const Align(alignment: Alignment.centerLeft, child: DemoMarker()),
+          const SizedBox(height: AppSpacing.s4),
+          Text(
+            'This is a demo receipt. No real money was paid.',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
         const SizedBox(height: AppSpacing.s16),
         AppCard(
           padding: const EdgeInsets.all(AppSpacing.s16),
