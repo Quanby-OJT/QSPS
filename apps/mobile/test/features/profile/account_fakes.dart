@@ -7,6 +7,9 @@ import 'package:go_router/go_router.dart';
 import 'package:mobile/core/theme/flex_theme_config.dart';
 import 'package:mobile/features/auth/data/models/session_model.dart';
 import 'package:mobile/features/auth/data/two_factor_repository.dart';
+import 'package:mobile/features/auth/presentation/providers/auth_provider.dart';
+import 'package:mobile/features/profile/data/client_profile.dart';
+import 'package:mobile/features/profile/data/profile_repository.dart';
 import 'package:mobile/features/profile/data/account_repository.dart';
 import 'package:mobile/features/profile/data/sms_settings.dart';
 
@@ -220,4 +223,75 @@ Future<void> pumpRouted(
   if (results != null) pushed.then(results.add);
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 500));
+}
+
+ClientProfile fakeProfile({
+  String name = 'Juan Dela Cruz',
+  String? email = 'juan@example.test',
+  String? mobile = '09171234567',
+  String? birthDate = '1990-05-20',
+  String? nationality = 'Filipino',
+  String? gender = 'Male',
+  bool isComplete = true,
+}) => ClientProfile(
+  name: name,
+  email: email,
+  mobile: mobile,
+  birthDate: birthDate,
+  nationality: nationality,
+  gender: gender,
+  isComplete: isComplete,
+  privacyConsentRequired: false,
+);
+
+class FakeProfileRepository implements ProfileRepository {
+  FakeProfileRepository(this.profile);
+
+  ClientProfile profile;
+  Object? loadError;
+  Object? saveError;
+  final saved = <Map<String, String>>[];
+
+  @override
+  Future<ClientProfile> getProfile() async {
+    if (loadError != null) throw loadError!;
+    return profile;
+  }
+
+  @override
+  Future<ClientProfile> updateProfile({
+    required String name,
+    required String mobile,
+    required String birthDate,
+    required String nationality,
+    required String gender,
+  }) async {
+    saved.add({
+      'name': name,
+      'mobile': mobile,
+      'birthDate': birthDate,
+      'nationality': nationality,
+      'gender': gender,
+    });
+    if (saveError != null) throw saveError!;
+    profile = fakeProfile(
+      name: name,
+      email: profile.email,
+      mobile: mobile,
+      birthDate: birthDate,
+      nationality: nationality,
+      gender: gender,
+    );
+    return profile;
+  }
+
+  @override
+  Future<ClientProfile> acceptPrivacyNotice(String version) async => profile;
+}
+
+/// Nobody signed in: the app-wide profile starts empty, which is all the
+/// Account screens need from the session.
+class SignedOutAuth extends AuthState {
+  @override
+  Future<SessionModel?> build() async => null;
 }

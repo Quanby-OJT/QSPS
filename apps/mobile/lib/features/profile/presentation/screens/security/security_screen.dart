@@ -270,6 +270,24 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
               enabled: !_busy,
               onChoose: (channel) => _chooseChannel(settings, channel),
             ),
+            const SizedBox(height: AppSpacing.s8),
+            const SectionHeader(title: 'Password'),
+            SettingsGroup(
+              children: [
+                AccountTile(
+                  leading: Icon(
+                    Icons.password_outlined,
+                    color: theme.colorScheme.primary,
+                  ),
+                  title: const Text('Change password'),
+                  trailing: Icon(
+                    Icons.chevron_right,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                  onTap: () => context.push(AccountRoutes.changePassword),
+                ),
+              ],
+            ),
           ],
         ),
       ),
