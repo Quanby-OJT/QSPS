@@ -1,5 +1,7 @@
 import {
 	classifyLegacyRecords,
+	IMPORT_LEGACY_REFERENCE_PATTERN,
+	IMPORT_NEW_REFERENCE_PATTERN,
 	parseLegacyDateTime,
 	reconcilePaymentTotals,
 	totalsByManilaDay,
@@ -69,6 +71,40 @@ describe("legacy bookings and payments import rules (MIG-3)", () => {
 			ok: false,
 			error: expect.stringContaining('Unknown location_code "CEB"'),
 		})
+	})
+
+	// Integration: an imported reference must pass the API's Reference Number check,
+	// or every response carrying the booking fails validation (500).
+	it.each(["BOQ-2024-0001", "DEMO-BOQ-2022-0001", "OR/2019/0042", "QSPS-260101-AAAAAA"])(
+		"accepts the reference %s",
+		referenceNumber => {
+			expect(validateBookingItem(item({ reference_number: referenceNumber }), legacy, now).ok).toBe(
+				true
+			)
+		}
+	)
+
+	it.each(["BOQ 2024 0001", "12345", "-BOQ-1", "QSPS-2611-AB12CD"])(
+		"refuses the reference %j",
+		referenceNumber => {
+			expect(
+				validateBookingItem(item({ reference_number: referenceNumber }), legacy, now)
+			).toMatchObject({ ok: false, error: expect.stringContaining("reference_number must be") })
+		}
+	)
+
+	it("uses the same Reference Number rule as the API contract", () => {
+		const contract = jest.requireActual<{
+			REFERENCE_NUMBER_PATTERN: RegExp
+			LEGACY_REFERENCE_NUMBER_PATTERN: RegExp
+		}>("../../../../../../packages/contracts/src/modules/v1/bookings/bookings.schema")
+		expect(IMPORT_NEW_REFERENCE_PATTERN.source).toBe(contract.REFERENCE_NUMBER_PATTERN.source)
+		expect(IMPORT_LEGACY_REFERENCE_PATTERN.source).toBe(
+			contract.LEGACY_REFERENCE_NUMBER_PATTERN.source
+		)
+		expect(IMPORT_LEGACY_REFERENCE_PATTERN.flags).toBe(
+			contract.LEGACY_REFERENCE_NUMBER_PATTERN.flags
+		)
 	})
 
 	it("imports a paid booking only when it is in the future", () => {

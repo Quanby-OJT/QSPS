@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react"
 import { Search01Icon } from "@hugeicons/core-free-icons"
 import { toast } from "sonner"
 
-import type { StaffBooking, StaffBookingItem } from "@repo/contracts"
+import { isReferenceNumber, type StaffBooking, type StaffBookingItem } from "@repo/contracts"
 
 import { PageHeader } from "@/core/components/page-header"
 import { Badge } from "@/core/components/ui/badge"
@@ -35,7 +35,6 @@ import {
 import { dateLabel, manilaDateKey, slotTimeRange } from "@/features/schedules/lib/calendar"
 import { feeInPesos } from "@/features/services/lib/fee"
 
-const REFERENCE_PATTERN = /^QSPS-\d{6}-[A-Z0-9]{6}$/
 
 function newIdempotencyKey(): string {
 	return crypto.randomUUID()
@@ -73,8 +72,9 @@ export function StaffBookingView({ canReschedule, canOverride }: StaffBookingVie
 	function search(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault()
 		const value = typed.trim().toUpperCase()
-		if (!REFERENCE_PATTERN.test(value)) {
-			setFormError("Enter a Reference Number like QSPS-261202-AB12CD")
+		// A new QSPS reference, or the original reference of an imported booking (MIG-3).
+		if (!isReferenceNumber(value)) {
+			setFormError("Enter a Reference Number like QSPS-261202-AB12CD or BOQ-2024-0001")
 			return
 		}
 		setFormError(null)

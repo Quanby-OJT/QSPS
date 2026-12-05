@@ -10,6 +10,7 @@ import {
 	CreateBookingSchema,
 	MAX_BOOKING_ITEMS,
 	MyBookingsResponseSchema,
+	LEGACY_REFERENCE_NUMBER_PATTERN,
 	ReferenceNumberSchema,
 } from "./bookings.schema.js"
 
@@ -74,11 +75,31 @@ describe("booking schemas", () => {
 		).toBe(false)
 	})
 
-	it("accepts reference numbers written QSPS-YYMMDD-XXXXXX only", () => {
+	it("accepts new references written QSPS-YYMMDD-XXXXXX and refuses malformed QSPS ones", () => {
 		expect(ReferenceNumberSchema.safeParse("QSPS-261117-AB12CD").success).toBe(true)
 		expect(ReferenceNumberSchema.safeParse("QSPS-261117-ab12cd").success).toBe(false)
 		expect(ReferenceNumberSchema.safeParse("QSPS-2611-AB12CD").success).toBe(false)
-		expect(ReferenceNumberSchema.safeParse("BOQ-261117-AB12CD").success).toBe(false)
+		expect(ReferenceNumberSchema.safeParse("QSPS-261117-AB12CDX").success).toBe(false)
+	})
+
+	// Integration: GET /processing/items/{id} answered 500 for imported bookings,
+	// because the response's referenceNumber failed this schema.
+	it.each(["BOQ-2024-0001", "DEMO-BOQ-2022-0001", "BOQ-261117-AB12CD", "OR/2019/0042", "boq-2024-0001"])(
+		"accepts the legacy reference %s of an imported booking (MIG-3)",
+		value => {
+			expect(ReferenceNumberSchema.safeParse(value).success).toBe(true)
+		}
+	)
+
+	it.each(["", "12345", "-BOQ-1", "BOQ-1-", "BOQ 2024 0001", "BOQ-2024-0001;drop", "A".repeat(41)])(
+		"refuses %j as a reference",
+		value => {
+			expect(ReferenceNumberSchema.safeParse(value).success).toBe(false)
+		}
+	)
+
+	it("accepts a legacy reference of up to 40 characters", () => {
+		expect(LEGACY_REFERENCE_NUMBER_PATTERN.test("A".repeat(40))).toBe(true)
 	})
 
 	it("turns date text in a booking response back into dates", () => {

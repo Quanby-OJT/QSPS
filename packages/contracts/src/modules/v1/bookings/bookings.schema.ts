@@ -70,9 +70,32 @@ export const BookingItemStatusSchema = z.enum(BOOKING_ITEM_STATUSES)
 /** QSPS-YYMMDD-XXXXXX: the Manila booking date, then six letters or digits. */
 export const REFERENCE_NUMBER_PATTERN = /^QSPS-\d{6}-[A-Z0-9]{6}$/
 
+/**
+ * MIG-3: the original reference of a booking imported from the legacy system
+ * (`reference_number`, up to 40 characters, docs/migration/README.md), e.g.
+ * `BOQ-2024-0001` or the demo set's `DEMO-BOQ-2022-0001`. Letters, digits and
+ * `-` `.` `/` `_`, with at least one letter, starting and ending with a
+ * letter or digit (so a bare number such as a scanned amount is not taken
+ * for a reference). Anything that
+ * starts with `QSPS-` must be a well-formed new reference instead, so a
+ * mistyped QSPS reference is still refused rather than read as legacy.
+ */
+export const LEGACY_REFERENCE_NUMBER_PATTERN =
+	/^(?!QSPS-)(?=[^A-Z]*[A-Z])[A-Z0-9](?:[A-Z0-9._/-]{0,38}[A-Z0-9])?$/i
+
+/** A new QSPS reference or an imported legacy one. */
+export function isReferenceNumber(value: string): boolean {
+	return REFERENCE_NUMBER_PATTERN.test(value) || LEGACY_REFERENCE_NUMBER_PATTERN.test(value)
+}
+
+/**
+ * A Booking's Reference Number: QSPS-YYMMDD-XXXXXX, or the original reference
+ * of a booking imported from the legacy system (MIG-3). Used in requests and
+ * in responses, so a legacy booking never fails response validation (500).
+ */
 export const ReferenceNumberSchema = z
 	.string()
-	.regex(REFERENCE_NUMBER_PATTERN, "Reference numbers look like QSPS-261117-AB12CD")
+	.refine(isReferenceNumber, "Reference numbers look like QSPS-261117-AB12CD")
 
 export const BookingItemSchema = z.object({
 	id: z.number().int().positive(),
