@@ -366,7 +366,7 @@ describe("PolicyService.list", () => {
 
 		const list = await service.list()
 
-		expect(list).toHaveLength(22)
+		expect(list).toHaveLength(23)
 		expect(list.find(policy => policy.key === "booking.hold_minutes")).toEqual({
 			key: "booking.hold_minutes",
 			area: "booking",
