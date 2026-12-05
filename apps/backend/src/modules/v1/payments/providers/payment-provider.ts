@@ -77,6 +77,22 @@ export interface ProviderDisplay {
 	colorHint: string
 }
 
+/** RON-285: what a person can choose on the mock checkout page. */
+export const SIMULATED_OUTCOMES = ["success", "failure", "cancel", "timeout"] as const
+export type SimulatedOutcome = (typeof SIMULATED_OUTCOMES)[number]
+
+/** RON-285: the mock checkout side of a simulated gateway. */
+export interface CheckoutSimulator {
+	/** True when the checkout link's signature matches this reference and return URL. */
+	verifyCheckoutLink(providerReference: string, returnUrl: string, signature: string): boolean
+	/** The signed notification the gateway sends for the chosen outcome. */
+	notificationFor(input: {
+		providerReference: string
+		outcome: SimulatedOutcome
+		amountCentavos: number
+	}): RawNotification
+}
+
 export interface PaymentProvider {
 	/** Lowercase code, e.g. "fake", "linkbiz". Stored on every payment. */
 	readonly code: string
@@ -90,6 +106,13 @@ export interface PaymentProvider {
 
 	/** RON-285: the brand checkout shows; unset for gateways with no brand of their own. */
 	readonly display?: ProviderDisplay
+
+	/**
+	 * RON-285: only the demo gateways have one. It backs the mock checkout
+	 * page: checking its signed link, and producing the signed notification
+	 * the gateway would send for the outcome the person chose.
+	 */
+	readonly simulator?: CheckoutSimulator
 
 	/** Open a hosted checkout for the exact amount. */
 	createCheckout(input: CreateCheckoutInput): Promise<CheckoutSession>

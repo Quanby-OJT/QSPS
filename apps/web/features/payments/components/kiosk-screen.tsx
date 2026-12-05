@@ -15,6 +15,7 @@ import {
 	useKioskLookupMutation,
 	useKioskPayMutation,
 } from "@/features/payments/api/kiosk.hooks"
+import { ChannelBrand } from "@/features/payments/components/channel-brand"
 import { QrCameraScanner } from "@/features/payments/components/qr-camera-scanner"
 import {
 	loadKioskToken,
@@ -205,7 +206,14 @@ function KioskFlow({
 									disabled={pay.isPending}
 									onClick={() => void payWith(channel.code)}
 								>
-									<span>{channel.name}</span>
+									<span className="flex items-center gap-3">
+										{channel.name}
+										<ChannelBrand
+											brand={channel.brand}
+											colorHint={channel.colorHint}
+											isSimulated={channel.isSimulated}
+										/>
+									</span>
 									<span className="text-right">
 										<span className="block font-bold">Pay {pesos(channel.totalCentavos)}</span>
 										<span className="block text-base font-normal">

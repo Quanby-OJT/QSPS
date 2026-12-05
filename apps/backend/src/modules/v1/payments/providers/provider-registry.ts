@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from "@nestjs/common"
 
 import { env } from "@/config/env.config"
 
+import { DEMO_BRAND_KEYS, DemoGatewayProvider } from "./demo"
 import { FakePaymentProvider } from "./fake"
 import { OnsitePaymentProvider } from "./onsite"
 import {
@@ -32,6 +33,16 @@ export function buildPaymentProviders(
 	// registered, so no channel can route to one.
 	if (env.DEMO_MODE) {
 		providers.push(new FakePaymentProvider({ secret: env.FAKE_PAYMENT_SECRET }))
+		// RON-285 / RON-286: demo-gcash, demo-maya, demo-card, demo-linkbiz.
+		for (const brand of DEMO_BRAND_KEYS) {
+			providers.push(
+				new DemoGatewayProvider({
+					brand,
+					secret: env.DEMO_GATEWAY_SECRET,
+					webBaseUrl: env.APP_WEB_URL,
+				})
+			)
+		}
 	} else if (env.PAYMENT_FAKE_ENABLED) {
 		// Deprecated alias, kept so existing local setups and tests keep working.
 		// It registers only the original fake gateway, never the demo brands.

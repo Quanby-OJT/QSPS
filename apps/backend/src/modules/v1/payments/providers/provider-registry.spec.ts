@@ -70,6 +70,7 @@ describe("buildPaymentProviders", () => {
 	it("includes the fake gateway when the deprecated flag is on, and says it is deprecated", () => {
 		const logger = quietLogger()
 		expect(buildPaymentProviders(logger).map(p => p.code)).toEqual(["onsite", "fake"])
+		// The alias never registers the demo brands (RON-285).
 		expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining("deprecated"))
 	})
 
@@ -98,7 +99,14 @@ describe("buildPaymentProviders", () => {
 		const logger = quietLogger()
 		const providers = buildPaymentProviders(logger)
 
-		expect(providers.map(p => p.code)).toContain("fake")
+		expect(providers.map(p => p.code)).toEqual([
+			"onsite",
+			"fake",
+			"demo-gcash",
+			"demo-maya",
+			"demo-card",
+			"demo-linkbiz",
+		])
 		expect(providers.filter(p => p.code !== "onsite").every(p => p.isSimulated)).toBe(true)
 		expect(logger.warn).not.toHaveBeenCalled()
 	})

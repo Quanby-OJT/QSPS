@@ -420,3 +420,7 @@ One switch, `DEMO_MODE`, turns every simulator on. It is on only when the value 
 Every payment taken through a simulator is stored with `payments.is_simulated = true` and shown as Demo on receipts (PDF and verification page), the cashier screen, the transaction monitor and the sales report. Reports take `simulated=exclude` (or `only`) to leave demo payments out. `PAYMENT_FAKE_ENABLED` is deprecated: it still registers the original `fake` gateway only, and logs a deprecation warning.
 
 Optional: `DEMO_BANNER_TEXT` (banner wording) and `DEMO_GATEWAY_SECRET` (signs demo notifications and mock-checkout links; public default). The go-live checklist and the decision note are in `docs/demo/DEMO-MODE.md`.
+
+### Demo gateways and mock checkout (RON-285)
+
+With `DEMO_MODE` on, `demo-gcash`, `demo-maya`, `demo-card` and `demo-linkbiz` are registered (`src/modules/v1/payments/providers/demo/`). Their checkout URL is the web page `/demo-checkout/<provider>/<transaction number>`, signed with `DEMO_GATEWAY_SECRET`. The page reads `GET /api/v1/demo/checkout/{providerCode}/{transactionNumber}` and posts the chosen outcome (success, failure, cancel, timeout) to `.../complete`; the API turns it into a signed notification and runs it through `PaymentService.handleNotification`, the same path as `POST /api/v1/payments/notifications/{code}`. Both routes answer 404 with demo mode off. Details and the outcome table: `docs/demo/DEMO-MODE.md`.

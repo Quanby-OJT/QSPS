@@ -58,6 +58,7 @@ import { RefundRequestService } from "./refund-requests.service"
 	],
 	// Exported so the cashier flow (PAY-4) and the re-query job (PAY-6) call
 	// PaymentService instead of writing `payments` themselves.
-	exports: [PaymentService, ReceiptService],
+	// RON-285: the demo checkout (modules/v1/demo) reads the registry for its simulators.
+	exports: [PaymentService, ReceiptService, PaymentProviderRegistry],
 })
 export class PaymentsModule {}

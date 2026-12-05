@@ -39,6 +39,49 @@ The clients learn whether demo mode is on from the public endpoint
 `GET /api/v1/mobile/demo-mode`, which answers
 `{ "demoMode": true, "demoBannerText": "..." }` (or `false` and `null`).
 
+## Demo gateways and mock checkout (RON-285)
+
+With `DEMO_MODE` on, four demo gateways are registered next to `fake`:
+
+| Provider code  | Brand             | Transaction number   |
+| -------------- | ----------------- | -------------------- |
+| `demo-gcash`   | GCash             | `GC-YYMMDD-XXXXXXXX` |
+| `demo-maya`    | Maya              | `MY-YYMMDD-XXXXXXXX` |
+| `demo-card`    | Credit/Debit Card | `CD-YYMMDD-XXXXXXXX` |
+| `demo-linkbiz` | Landbank Link.Biz | `LB-YYMMDD-XXXXXXXX` |
+
+Point a payment channel at one in Payment Channels settings (RON-286 does this
+automatically at startup). Paying through it:
+
+1. The API opens a checkout and sends the browser to
+   `/demo-checkout/<provider>/<transaction number>?return=...&sig=...`. The link
+   is signed with `DEMO_GATEWAY_SECRET`, so the return address cannot be
+   swapped for another site.
+2. The page shows the brand, the amount, the booking and the transaction
+   number, and four buttons: success, failure, cancel and timeout.
+3. The chosen outcome is sent as a signed notification (`x-demo-signature`,
+   HMAC-SHA256 over the body) through the same code path as a real gateway's
+   webhook. Only that notification changes the payment; coming back to the
+   site changes nothing.
+4. The browser goes back to the payment return page (or the kiosk return
+   screen), which shows the result and the transaction number.
+
+| Outcome | Payment     | Booking                              |
+| ------- | ----------- | ------------------------------------ |
+| success | `succeeded` | Paid, e-Receipt issued               |
+| failure | `failed`    | Still waiting for payment; can retry |
+| cancel  | `failed`    | Still waiting for payment; can retry |
+| timeout | `expired`   | Still waiting for payment; can retry |
+
+- A retry opens a new payment with a new transaction number.
+- A repeated notification is dropped (one payment event, one receipt).
+- A notification with a wrong signature is stored but changes nothing.
+- The transaction number is searchable in cashier search and the transaction
+  monitor, and shown on the e-Receipt, the return pages and the sales report.
+- Timed-out payments from the last 7 days on bookings still waiting for
+  payment are listed on the Payment exceptions screen.
+- Refunds of demo payments use the normal refund request flow.
+
 ## Flagged data
 
 - `payments.is_simulated` (boolean, not null, default false). Set from the
