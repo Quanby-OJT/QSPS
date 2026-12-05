@@ -64,9 +64,32 @@ export interface ProviderStatusResult {
 	amountCentavos: number | null
 }
 
+/**
+ * RON-285: how checkout presents a provider's brand. Hints only: the clients
+ * draw their own logo for `brand` and may ignore the colour.
+ */
+export interface ProviderDisplay {
+	/** Brand key the clients map to a logo, e.g. "gcash", "maya", "card", "linkbiz". */
+	brand: string
+	/** Brand name shown to the client, e.g. "GCash". */
+	brandName: string
+	/** Brand colour as #rrggbb. */
+	colorHint: string
+}
+
 export interface PaymentProvider {
 	/** Lowercase code, e.g. "fake", "linkbiz". Stored on every payment. */
 	readonly code: string
+
+	/**
+	 * RON-290: true for a simulator (the fake and demo gateways). Every payment
+	 * it takes is stored with `is_simulated = true` and shown as Demo.
+	 * Real gateways leave it unset.
+	 */
+	readonly isSimulated?: boolean
+
+	/** RON-285: the brand checkout shows; unset for gateways with no brand of their own. */
+	readonly display?: ProviderDisplay
 
 	/** Open a hosted checkout for the exact amount. */
 	createCheckout(input: CreateCheckoutInput): Promise<CheckoutSession>
@@ -88,6 +111,16 @@ export interface PaymentProvider {
  * without importing the adapter (the gateway boundary rule).
  */
 export const ONSITE_PROVIDER_CODE = "onsite"
+
+/**
+ * RON-290: provider codes that only ever belong to simulators: the original
+ * fake gateway and the demo brands (`demo-gcash`, `demo-maya`, ...). Used to
+ * flag stored payments whose provider is not registered right now, and by
+ * the backfill in the demo_simulated_flags migration (same rule).
+ */
+export function isSimulatedProviderCode(code: string): boolean {
+	return code === "fake" || code.startsWith("demo-")
+}
 
 /** Nest injection token for the registry's provider list. */
 export const PAYMENT_PROVIDERS = Symbol("PAYMENT_PROVIDERS")

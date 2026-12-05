@@ -1,10 +1,15 @@
-import { Inject, Injectable } from "@nestjs/common"
+import { Inject, Injectable, Logger } from "@nestjs/common"
 
 import { env } from "@/config/env.config"
 
 import { FakePaymentProvider } from "./fake"
 import { OnsitePaymentProvider } from "./onsite"
-import { ONSITE_PROVIDER_CODE, PAYMENT_PROVIDERS, type PaymentProvider } from "./payment-provider"
+import {
+	isSimulatedProviderCode,
+	ONSITE_PROVIDER_CODE,
+	PAYMENT_PROVIDERS,
+	type PaymentProvider,
+} from "./payment-provider"
 
 /**
  * The gateways this deployment can use, built once at startup.
@@ -14,17 +19,25 @@ import { ONSITE_PROVIDER_CODE, PAYMENT_PROVIDERS, type PaymentProvider } from ".
  * To add a gateway: create `providers/<code>/`, export its class from
  * `providers/<code>/index.ts`, and add one line below.
  */
-export function buildPaymentProviders(): PaymentProvider[] {
+export function buildPaymentProviders(
+	logger: Pick<Logger, "warn"> = new Logger("PaymentProviders")
+): PaymentProvider[] {
 	// PAY-4: cashier payments. Always present: it takes no notifications and
 	// is never offered to clients at checkout (PaymentChannelService).
 	const providers: PaymentProvider[] = [new OnsitePaymentProvider()]
 
-	// The fake gateway keeps local development and tests working until a real
-	// gateway is selected. It needs PAYMENT_FAKE_ENABLED=true and is never
-	// available in production, whatever the flag says. Its secret has a public
-	// default, so leaving it on by default would let anyone fake a payment on
-	// any non-production server.
-	if (env.PAYMENT_FAKE_ENABLED && env.NODE_ENV !== "production") {
+	// RON-290: simulators exist only behind an explicit switch. Their secrets
+	// have public defaults, so leaving them on by default would let anyone
+	// fake a payment. DEMO_MODE turns every simulator on; with it off none is
+	// registered, so no channel can route to one.
+	if (env.DEMO_MODE) {
+		providers.push(new FakePaymentProvider({ secret: env.FAKE_PAYMENT_SECRET }))
+	} else if (env.PAYMENT_FAKE_ENABLED) {
+		// Deprecated alias, kept so existing local setups and tests keep working.
+		// It registers only the original fake gateway, never the demo brands.
+		logger.warn(
+			"PAYMENT_FAKE_ENABLED is deprecated: use DEMO_MODE=true. It still registers the fake gateway only."
+		)
 		providers.push(new FakePaymentProvider({ secret: env.FAKE_PAYMENT_SECRET }))
 	}
 
@@ -65,6 +78,18 @@ export class PaymentProviderRegistry {
 	 */
 	findOnline(code: string): PaymentProvider | undefined {
 		return code === ONSITE_PROVIDER_CODE ? undefined : this.byCode.get(code)
+	}
+
+	/**
+	 * RON-290: whether payments through this provider are simulated. A code
+	 * this deployment does not have is reported by its name: the fake gateway
+	 * and every `demo-*` code are simulators even when DEMO_MODE is off now.
+	 */
+	isSimulated(code: string | null | undefined): boolean {
+		if (!code) return false
+		const provider = this.byCode.get(code)
+		if (provider) return provider.isSimulated === true
+		return isSimulatedProviderCode(code)
 	}
 
 	/** Codes of the online providers, for the Payment Channels settings screen. */

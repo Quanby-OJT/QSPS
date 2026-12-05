@@ -977,3 +977,11 @@ export {
 	type RejectChangeRequest,
 	type SetChangeApprovalSetting,
 } from "./modules/v1/change-requests/change-requests.schema.js"
+
+// RON-290: demo mode (WT-A block)
+export { DemoModeStatusSchema, type DemoModeStatus } from "./modules/v1/mobile/mobile.schema.js"
+export {
+	SIMULATED_FILTERS,
+	SimulatedFilterSchema,
+	type SimulatedFilter,
+} from "./modules/v1/reports/sales-report.schema.js"

@@ -22,6 +22,7 @@ import {
 import { db } from "@/common/database/database.client"
 import { scopeCondition, type ResolvedScope } from "@/common/scope/scope-match"
 
+import { transactionNumberOf } from "../payments/transaction-number"
 import { reportPeriodBounds } from "./report-period"
 import { salesRow, SalesTotals } from "./sales-report-rules"
 
@@ -159,6 +160,9 @@ export class SalesReportService {
 					>`coalesce(${receipts.receiptNumber}, case when ${payments.providerCode} = 'legacy' then ${payments.providerReference} end)`,
 					issuedAt: receipts.issuedAt,
 					createdAt: payments.createdAt,
+					providerCode: payments.providerCode,
+					providerReference: payments.providerReference,
+					isSimulated: payments.isSimulated,
 					adjustedKind,
 					adjustedAt: utc(adjustedAt),
 				})
@@ -177,6 +181,12 @@ export class SalesReportService {
 						inRange,
 						part === "adjustments" ? sql`${adjustedKind} is not null` : undefined,
 						filters.channel === undefined ? undefined : eq(payments.channelCode, filters.channel),
+						// RON-290: reports can leave simulated (demo) payments out, or show only them.
+						filters.simulated === "exclude"
+							? eq(payments.isSimulated, false)
+							: filters.simulated === "only"
+								? eq(payments.isSimulated, true)
+								: undefined,
 						cashierName === undefined ? undefined : ilike(cashier.name, `%${cashierName}%`),
 						visibleItem
 					)
@@ -219,6 +229,9 @@ export class SalesReportService {
 						totalCentavos: entry.totalCentavos,
 						convenienceFeeCentavos: entry.convenienceFeeCentavos,
 						receiptNumber: entry.receiptNumber,
+						// MIG-3 legacy payments already show their old reference as the receipt number.
+						transactionNumber: entry.providerCode === "legacy" ? null : transactionNumberOf(entry),
+						isSimulated: entry.isSimulated,
 						receivedAt: (entry.issuedAt ?? entry.createdAt).toISOString(),
 						adjustedAt: part === "collections" ? null : entry.adjustedAt,
 						section:

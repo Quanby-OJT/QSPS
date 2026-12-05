@@ -906,6 +906,11 @@ export const payments = createTable(
 			.$type<"initiated" | "pending" | "succeeded" | "failed" | "expired" | "refunded">(),
 		/** Set when money arrived for a Booking that can no longer be paid (late payment, D7). */
 		needsReview: t.boolean("needs_review").notNull().default(false),
+		/**
+		 * RON-290: taken through a simulator (the fake or a `demo-*` gateway, or
+		 * dummy data). Shown as Demo everywhere and excludable from reports.
+		 */
+		isSimulated: t.boolean("is_simulated").notNull().default(false),
 		/** MIG-3: the payment's id in the legacy system; set only by the legacy import. */
 		legacyId: t.text("legacy_id").unique(),
 		/** The cashier who took an onsite payment; null for online payments. */

@@ -45,6 +45,17 @@ export const PaymentStatusResponseSchema = z.object({
 	amountCentavos: z.number().int().min(0),
 	/** Set once the Payment succeeded and its e-Receipt exists (PAY-2). */
 	receiptNumber: z.string().nullable(),
+	/** RON-285: the channel the client picked, so the return page can offer a retry. */
+	channelCode: z.string().nullable().default(null),
+	/**
+	 * RON-285: the gateway's transaction number (for the demo gateways, the
+	 * number they generate). The same value is printed on the e-Receipt and
+	 * shown in history, cashier search, the transaction monitor and the sales
+	 * report. Null for onsite payments and before checkout opened.
+	 */
+	transactionNumber: z.string().nullable().default(null),
+	/** RON-290: taken through a simulator; show it as Demo. */
+	isSimulated: z.boolean().default(false),
 })
 
 /** A Receipt Verification Token: 128 random bits, base64url (22 characters). */
@@ -66,6 +77,8 @@ export const ReceiptVerificationSchema = z.object({
 		.transform(value => (typeof value === "string" ? new Date(value) : value)),
 	/** `valid` while the money is kept; `refunded` once the Payment is refunded. */
 	status: z.enum(["valid", "refunded"]),
+	/** RON-290: a demo receipt for a simulated payment; no real money was paid. */
+	isSimulated: z.boolean().default(false),
 })
 
 /** Largest fixed convenience fee accepted: PHP 10,000.00. */
@@ -81,12 +94,16 @@ export const PaymentChannelSchema = z.object({
 	/** Percentage of the Service fees, in basis points (250 = 2.5%). */
 	convenienceFeeBps: z.number().int().min(0),
 	isEnabled: z.boolean(),
+	/** RON-290: the provider is a simulator (fake or demo gateway); shown as Demo. */
+	isSimulated: z.boolean().default(false),
 })
 
 /** The settings screen: every channel, and the providers this deployment has. */
 export const PaymentChannelSettingsSchema = z.object({
 	channels: z.array(PaymentChannelSchema),
 	providerCodes: z.array(z.string()),
+	/** RON-290: the provider codes in `providerCodes` that are simulators. */
+	simulatedProviderCodes: z.array(z.string()).default([]),
 })
 
 /** Change one channel. The whole row is sent, so the audit shows old and new values. */
@@ -114,6 +131,15 @@ export const CheckoutChannelSchema = z.object({
 	name: z.string(),
 	convenienceFeeCentavos: z.number().int().min(0),
 	totalCentavos: z.number().int().min(0),
+	/**
+	 * RON-285: brand key the clients map to a logo ("gcash", "maya", "card",
+	 * "linkbiz"); null when the provider has no brand of its own.
+	 */
+	brand: z.string().nullable().default(null),
+	/** RON-285: brand colour hint as #rrggbb; null when none. */
+	colorHint: z.string().nullable().default(null),
+	/** RON-290: a simulator serves this channel; show a "Demo" marker beside it. */
+	isSimulated: z.boolean().default(false),
 })
 
 /** What the client sees before paying: Service fees, then each channel's fee and total. */
