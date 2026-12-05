@@ -250,19 +250,23 @@ class _MobileNumberFormState extends ConsumerState<_MobileNumberForm> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
+                  // Wraps the status under the number when the text is very
+                  // large.
+                  Wrap(
+                    spacing: AppSpacing.s8,
+                    runSpacing: AppSpacing.s8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    alignment: WrapAlignment.spaceBetween,
                     children: [
-                      Expanded(
-                        child: Text(
-                          savedNumber == null || savedNumber.isEmpty
-                              ? 'No number yet'
-                              : MobileNumber.display(
-                                  MobileNumber.normalize(savedNumber) ??
-                                      savedNumber,
-                                ),
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
+                      Text(
+                        savedNumber == null || savedNumber.isEmpty
+                            ? 'No number yet'
+                            : MobileNumber.display(
+                                MobileNumber.normalize(savedNumber) ??
+                                    savedNumber,
+                              ),
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                       StatusChip(

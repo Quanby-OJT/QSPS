@@ -5,6 +5,7 @@ import 'package:mobile/shared/widgets/app_card.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:mobile/core/theme/app_colors.dart';
 import 'package:mobile/shared/widgets/app_motion.dart';
+import 'package:mobile/shared/layout/app_layout.dart';
 
 /// The booking's Reference Number as a QR code, to show at the Bureau.
 ///
@@ -95,12 +96,14 @@ class BookingQrCard extends StatelessWidget {
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
-          SelectableText(
-            referenceNumber,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.5,
+          MinTapHeight(
+            child: SelectableText(
+              referenceNumber,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.5,
+              ),
             ),
           ),
         ],

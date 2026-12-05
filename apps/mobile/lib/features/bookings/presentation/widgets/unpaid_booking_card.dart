@@ -10,6 +10,7 @@ import 'package:mobile/features/payments/presentation/widgets/pay_launcher.dart'
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
 import 'package:mobile/shared/widgets/app_states.dart';
+import 'package:mobile/shared/layout/app_layout.dart';
 
 /// The client's booking awaiting payment, on the Home tab, with a way to move
 /// each of its items to another time. Nothing is shown when there is none.
@@ -97,11 +98,13 @@ class _UnpaidDetails extends StatelessWidget {
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
-          SelectableText(
-            booking.referenceNumber,
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.5,
+          MinTapHeight(
+            child: SelectableText(
+              booking.referenceNumber,
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.5,
+              ),
             ),
           ),
           const Divider(height: AppSpacing.s24),

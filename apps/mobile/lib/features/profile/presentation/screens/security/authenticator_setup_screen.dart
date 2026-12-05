@@ -17,6 +17,7 @@ import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:mobile/shared/widgets/app_form.dart';
+import 'package:mobile/shared/layout/app_layout.dart';
 
 /// Opens an `otpauth://` link in an authenticator app. Returns whether one
 /// opened it. Replaceable in tests.
@@ -270,12 +271,14 @@ class _AuthenticatorSetupScreenState
               ),
             ),
             const SizedBox(height: AppSpacing.s4),
-            SelectableText(
-              enrolment.setupKey,
-              key: const ValueKey('setup-key'),
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontFamily: 'monospace',
-                letterSpacing: 1,
+            MinTapHeight(
+              child: SelectableText(
+                enrolment.setupKey,
+                key: const ValueKey('setup-key'),
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontFamily: 'monospace',
+                  letterSpacing: 1,
+                ),
               ),
             ),
             const SizedBox(height: AppSpacing.s12),

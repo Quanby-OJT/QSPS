@@ -15,6 +15,7 @@ import 'package:mobile/shared/widgets/app_motion.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
 import 'package:mobile/shared/widgets/app_states.dart';
 import 'package:mobile/shared/widgets/status_chip.dart';
+import 'package:mobile/shared/layout/app_layout.dart';
 
 /// Where the client lands after checkout, whether the browser closed, they
 /// came back from a wallet app, or they opened a return link.
@@ -86,7 +87,7 @@ class _PaymentReturnScreenState extends ConsumerState<PaymentReturnScreen>
       appBar: AppBar(title: const Text('Payment')),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.s24),
+          padding: contentPadding(context, vertical: AppSpacing.s24),
           child: widget.paymentId == null
               ? _MissingPayment(onHome: _home)
               : _Body(
@@ -248,11 +249,13 @@ class _Summary extends StatelessWidget {
               if (payment.isSimulated) const DemoMarker(),
             ],
           ),
-          SelectableText(
-            payment.referenceNumber,
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.5,
+          MinTapHeight(
+            child: SelectableText(
+              payment.referenceNumber,
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.5,
+              ),
             ),
           ),
           const SizedBox(height: AppSpacing.s8),
@@ -265,12 +268,14 @@ class _Summary extends StatelessWidget {
           if (transaction != null) ...[
             const SizedBox(height: AppSpacing.s8),
             Text('Transaction number', style: muted),
-            SelectableText(
-              transaction,
-              key: const ValueKey('transaction-number'),
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.5,
+            MinTapHeight(
+              child: SelectableText(
+                transaction,
+                key: const ValueKey('transaction-number'),
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.5,
+                ),
               ),
             ),
           ],
@@ -419,10 +424,12 @@ class _Outcome extends StatelessWidget {
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
-              SelectableText(
-                payment.receiptNumber!,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
+              MinTapHeight(
+                child: SelectableText(
+                  payment.receiptNumber!,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
               const SizedBox(height: AppSpacing.s12),

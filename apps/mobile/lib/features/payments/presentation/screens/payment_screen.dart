@@ -13,6 +13,7 @@ import 'package:mobile/features/payments/presentation/providers/payments_provide
 import 'package:mobile/features/payments/presentation/widgets/payment_brand.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
 import 'package:mobile/shared/widgets/app_states.dart';
+import 'package:mobile/shared/layout/app_layout.dart';
 
 /// Pay a booking online: pick a channel, see the total with its convenience
 /// fee, and open the provider's checkout in the in-app browser.
@@ -67,7 +68,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         appBar: AppBar(title: const Text('Pay online')),
         body: SafeArea(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSpacing.s24),
+            padding: contentPadding(context, vertical: AppSpacing.s24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -166,11 +167,13 @@ class _BookingCard extends StatelessWidget {
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
-          SelectableText(
-            args.referenceNumber!,
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.5,
+          MinTapHeight(
+            child: SelectableText(
+              args.referenceNumber!,
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.5,
+              ),
             ),
           ),
           if (deadline != null) ...[
@@ -330,6 +333,13 @@ class ChannelTile extends StatelessWidget {
         : 'No convenience fee';
     final total = 'Total ${formatPesos(channel.totalCentavos)}';
 
+    // With very large text the price moves under the name, so the row
+    // never runs out of width.
+    final stackPrice = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final price = Text(
+      formatPesos(channel.totalCentavos),
+      style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w700),
+    );
     return Semantics(
       button: true,
       selected: selected,
@@ -389,16 +399,17 @@ class ChannelTile extends StatelessWidget {
                           color: scheme.onSurfaceVariant,
                         ),
                       ),
+                      if (stackPrice) ...[
+                        const SizedBox(height: AppSpacing.s4),
+                        price,
+                      ],
                     ],
                   ),
                 ),
-                const SizedBox(width: AppSpacing.s8),
-                Text(
-                  formatPesos(channel.totalCentavos),
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+                if (!stackPrice) ...[
+                  const SizedBox(width: AppSpacing.s8),
+                  price,
+                ],
                 if (selected) ...[
                   const SizedBox(width: AppSpacing.s8),
                   Icon(
