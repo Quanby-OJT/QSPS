@@ -173,6 +173,17 @@ class BookingsRepository {
     return _read(() => Booking.fromJson(asJsonMap(body)));
   }
 
+  /// Marks the client's unpaid booking as paid at the BOQ cashier instead of
+  /// online. Answers with the updated Booking.
+  Future<Booking> payOnsite(int bookingId) async {
+    final body = await _post(
+      BookingEndpoints.payOnsite(bookingId),
+      data: const <String, Object?>{},
+      idempotencyKey: newIdempotencyKey(),
+    );
+    return _read(() => Booking.fromJson(asJsonMap(body)));
+  }
+
   Future<Object?> _get(String url, {Map<String, Object?>? query}) async {
     try {
       final response = await _dio.get<Object?>(url, queryParameters: query);

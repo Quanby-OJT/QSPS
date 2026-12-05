@@ -38,6 +38,7 @@ class BookingWizardScreen extends ConsumerWidget {
       confirmLabel: 'Leave',
       cancelLabel: 'Keep booking',
       destructive: true,
+      icon: Icons.exit_to_app,
     );
   }
 
