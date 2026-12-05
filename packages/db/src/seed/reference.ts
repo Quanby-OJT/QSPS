@@ -143,7 +143,7 @@ export const DEMO_POLICY_VALUES: ReadonlyArray<readonly [string, unknown]> = [
 	["retention.audit_log_days", 365],
 	["retention.notifications_days", 180],
 	["retention.payment_events_days", 365],
-	["support.phone", "+63 2 8000 0000 (demo)"],
+	["support.phone", "+63 2 8000 0000"],
 	["support.email", "support@qsps.local"],
 	["support.hours", "Monday to Friday, 8:00 AM to 5:00 PM (demo)"],
 ]

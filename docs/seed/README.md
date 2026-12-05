@@ -100,6 +100,47 @@ services, 7 payment channels, published forms):
 Book as a client: Manila, Yellow Fever Vaccination, today or any later weekday.
 The next weekday's 09:00 slot is full and the 13:00 slot is disabled.
 
+### Accounts (`seed/users.ts`, RON-282)
+
+TOR: R027, R036, R053, R102, R206-R228, R209, R061-R065. Every account's
+password is `SEED_DEFAULT_PASSWORD` (or `SEED_ADMIN_PASSWORD`): see your env,
+it is never written here or printed.
+
+**Staff** (`@qsps.local`). All have MFA on, as AUTH-2 requires: sign in with
+the password, then choose the emailed code. In development the backend prints
+emails to its console (no `SMTP_HOST`). No authenticator secret is seeded.
+
+| Email                          | Role               | Scope                                         |
+| ------------------------------ | ------------------ | --------------------------------------------- |
+| `admin@qsps.local`             | Super Admin        | nationwide (base seed; MFA turned on here)    |
+| `admin2@qsps.local`            | Super Admin        | nationwide; the second approver (RON-254 AC3) |
+| `sysadmin@qsps.local`          | System Admin       | nationwide                                    |
+| `moduleadmin.mnl@qsps.local`   | Module Admin       | Manila, Immunization only                     |
+| `processing.mnl@qsps.local`    | Processing Officer | Manila                                        |
+| `processing.mnlceb@qsps.local` | Processing Officer | Manila and Cebu                               |
+| `cashier.mnl@qsps.local`       | Cashier            | Manila                                        |
+| `cashier.ceb@qsps.local`       | Cashier            | Cebu                                          |
+| `cashier.dvo@qsps.local`       | Cashier            | Davao                                         |
+| `cashier.crk@qsps.local`       | Cashier            | Clark                                         |
+| `collecting.mnl@qsps.local`    | Collecting Officer | Manila                                        |
+| `auditor@qsps.local`           | Auditor            | nationwide, read-only                         |
+| `disabled.staff@qsps.local`    | Processing Officer | Manila; **disabled** (sign-in refused)        |
+
+The RPT-4 scope-test account (`scope-staff@qsps.local`) is a development
+fixture owned by `seed-dev-fixtures.ts`, not part of the demo.
+
+**Clients** (`@example.test`, Client role):
+
+| Email                                | State                                                                                                                                         |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `client.verified@example.test`       | Verified email, profile complete, MFA off. Has upcoming and past bookings.                                                                    |
+| `client.mfa@example.test`            | Verified, MFA on: password plus the emailed code.                                                                                             |
+| `client.unverified@example.test`     | Email not verified: sign-in asks to verify first; profile not complete.                                                                       |
+| `client.mobile@example.test`         | Verified mobile `+63 917 000 0104`, SMS notifications on.                                                                                     |
+| `client.legacy@example.test`         | Migrated from the legacy system, not yet claimed: no password. Signing in sends the set-password link (claim).                                |
+| `client.delete@example.test`         | No active booking or refund: can delete their account (AUTH-5). There is no separate "pending deletion" state in QSPS: deletion is immediate. |
+| `client01` … `client24@example.test` | History clients (bookings over the last 12 months), fake mobiles `+63 917 000 02xx`.                                                          |
+
 ## Tests
 
 - `pnpm -F @repo/db test`: guard, environment, payment builder and audit-hash specs.

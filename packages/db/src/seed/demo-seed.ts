@@ -11,6 +11,7 @@ import { countDemoTables } from "./counts.js"
 import { prepareDemoSeed } from "./demo-env.js"
 import { referenceModule } from "./reference.js"
 import { manilaDayOf } from "./time.js"
+import { usersModule } from "./users.js"
 
 /**
  * RON-280: `pnpm db:seed:demo`. Runs after `migrate` and the base `seed.ts`
@@ -25,7 +26,7 @@ import { manilaDayOf } from "./time.js"
  */
 
 /** Modules in run order. */
-const DEMO_SEED_MODULES: SeedModule[] = [referenceModule]
+const DEMO_SEED_MODULES: SeedModule[] = [referenceModule, usersModule]
 
 async function seedDemo(): Promise<void> {
 	const plan = prepareDemoSeed(process.env, process.argv.slice(2))
