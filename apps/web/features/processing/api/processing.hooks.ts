@@ -109,7 +109,8 @@ export function toItem(item: ItemJson): ProcessingItem {
 
 export const processingKeys = {
 	all: ["processing"] as const,
-	queue: (date: string) => ["processing", "queue", date] as const,
+	queue: (date: string, locationId?: number) =>
+		["processing", "queue", date, locationId ?? "default"] as const,
 	item: (bookingItemId: number) => ["processing", "item", bookingItemId] as const,
 	approvals: (view: ApprovalQueueView) => ["processing", "approvals", view] as const,
 }
@@ -142,12 +143,19 @@ export function useApprovalQueueQuery(view: ApprovalQueueView) {
 	})
 }
 
-/** The day's queue at the signed-in staff user's Location. Refreshes every 30 seconds. */
-export function useProcessingQueueQuery(date: string) {
+/**
+ * The day's queue at the staff user's active Location. Refreshes every 30
+ * seconds. RON-252: `locationId` is the Location picked by a multi-location
+ * officer; left out, the server uses the first Location in their Scope.
+ */
+export function useProcessingQueueQuery(date: string, locationId?: number) {
 	return useQuery({
-		queryKey: processingKeys.queue(date),
-		queryFn: async () =>
-			toQueue(await apiFetch<QueueJson>(`/processing/queue?date=${encodeURIComponent(date)}`)),
+		queryKey: processingKeys.queue(date, locationId),
+		queryFn: async () => {
+			const params = new URLSearchParams({ date })
+			if (locationId !== undefined) params.set("locationId", String(locationId))
+			return toQueue(await apiFetch<QueueJson>(`/processing/queue?${params.toString()}`))
+		},
 		refetchInterval: 30_000,
 	})
 }
@@ -159,15 +167,24 @@ export function useProcessingItemQuery(bookingItemId: number) {
 	})
 }
 
-/** Check a client in by the Reference Number from their QR code. */
+/**
+ * Check a client in by the Reference Number from their QR code, at the
+ * active Location (RON-252) when the screen has one.
+ */
 export function useCheckInMutation() {
 	const queryClient = useQueryClient()
 	return useMutation({
-		mutationFn: async (referenceNumber: string): Promise<CheckInResponse> => {
+		mutationFn: async ({
+			referenceNumber,
+			locationId,
+		}: {
+			referenceNumber: string
+			locationId?: number
+		}): Promise<CheckInResponse> => {
 			const response = await apiFetch<{ items: ItemJson[] }>("/processing/check-in", {
 				method: "POST",
 				headers: { "Idempotency-Key": crypto.randomUUID() },
-				body: JSON.stringify({ referenceNumber }),
+				body: JSON.stringify({ referenceNumber, locationId }),
 			})
 			return { items: response.items.map(toItem) }
 		},

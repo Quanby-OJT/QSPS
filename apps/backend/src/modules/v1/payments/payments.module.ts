@@ -13,6 +13,7 @@ import {
 	MyCollectionsController,
 } from "./collection-reports.controller"
 import { CollectionReportService } from "./collection-reports.service"
+import { DemoChannelsSyncService } from "./demo-channels-sync.service"
 import { KioskController, KioskDevicesController } from "./kiosks.controller"
 import { KioskService } from "./kiosks.service"
 import { PaymentExceptionsController } from "./payment-exceptions.controller"
@@ -28,6 +29,8 @@ import { ReceiptsController } from "./receipts.controller"
 import { ReceiptService } from "./receipts.service"
 import { RefundRequestsController } from "./refund-requests.controller"
 import { RefundRequestService } from "./refund-requests.service"
+import { SettlementController } from "./settlement/settlement.controller"
+import { SettlementService } from "./settlement/settlement.service"
 
 @Module({
 	imports: [BookingsModule, ExportModule, PdfModule, ScopeModule, StorageModule],
@@ -43,6 +46,7 @@ import { RefundRequestService } from "./refund-requests.service"
 		KioskDevicesController,
 		MyCollectionsController,
 		CollectionReportsController,
+		SettlementController,
 	],
 	providers: [
 		PaymentService,
@@ -53,11 +57,14 @@ import { RefundRequestService } from "./refund-requests.service"
 		RefundRequestService,
 		KioskService,
 		CollectionReportService,
+		DemoChannelsSyncService,
+		SettlementService,
 		PaymentProviderRegistry,
 		{ provide: PAYMENT_PROVIDERS, useFactory: buildPaymentProviders },
 	],
 	// Exported so the cashier flow (PAY-4) and the re-query job (PAY-6) call
 	// PaymentService instead of writing `payments` themselves.
-	exports: [PaymentService, ReceiptService],
+	// RON-285: the demo checkout (modules/v1/demo) reads the registry for its simulators.
+	exports: [PaymentService, ReceiptService, PaymentProviderRegistry],
 })
 export class PaymentsModule {}

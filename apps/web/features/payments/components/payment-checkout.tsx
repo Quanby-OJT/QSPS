@@ -8,6 +8,7 @@ import {
 	useCheckoutChannelsQuery,
 	useCreatePaymentMutation,
 } from "@/features/payments/api/payments.hooks"
+import { ChannelBrand } from "@/features/payments/components/channel-brand"
 import { feeInPesos } from "@/features/services/lib/fee"
 
 function newIdempotencyKey(): string {
@@ -88,6 +89,11 @@ export function PaymentCheckout({
 								className="accent-primary size-4"
 							/>
 							<span className="font-medium">{channel.name}</span>
+							<ChannelBrand
+								brand={channel.brand}
+								colorHint={channel.colorHint}
+								isSimulated={channel.isSimulated}
+							/>
 						</span>
 						<span className="text-muted-foreground">
 							{channel.convenienceFeeCentavos > 0

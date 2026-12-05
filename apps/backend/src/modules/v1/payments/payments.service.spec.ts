@@ -232,6 +232,8 @@ describe("PaymentService", () => {
 					amountCentavos: 150000,
 					convenienceFeeCentavos: 0,
 					status: "initiated",
+					// RON-290: a real gateway's payment is not simulated.
+					isSimulated: false,
 				}),
 			})
 			expect(provider.createCheckout).toHaveBeenCalledWith(
@@ -674,6 +676,41 @@ describe("PaymentService", () => {
 				bookingStatus: "pending_payment",
 				amountCentavos: 150000,
 				receiptNumber: null,
+				channelCode: null,
+				transactionNumber: null,
+				isSimulated: false,
+			})
+		})
+
+		it("shows a demo payment's transaction number and Demo flag (RON-285, RON-290)", async () => {
+			fakeDatabase({
+				selects: [
+					[
+						{
+							...row,
+							providerCode: "demo-gcash",
+							providerReference: "GC-261117-7Q4K9M2X",
+							channelCode: "gcash",
+							isSimulated: true,
+						},
+					],
+				],
+			})
+
+			await expect(makeService().getStatus(90, "client-1")).resolves.toMatchObject({
+				channelCode: "gcash",
+				transactionNumber: "GC-261117-7Q4K9M2X",
+				isSimulated: true,
+			})
+		})
+
+		it("shows no transaction number for an onsite payment", async () => {
+			fakeDatabase({
+				selects: [[{ ...row, providerCode: "onsite", providerReference: "op-1" }]],
+			})
+
+			await expect(makeService().getStatus(90, "client-1")).resolves.toMatchObject({
+				transactionNumber: null,
 			})
 		})
 

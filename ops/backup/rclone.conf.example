@@ -1,0 +1,41 @@
+# QSPS backups (RON-243): rclone remotes. EXAMPLE, copy to the backup host
+# as /etc/qsps-backup/rclone.conf (mounted read-only into the container as
+# /run/qsps-backup/rclone.conf). The destination is BOQ's decision; pick one
+# "dest" block and delete the others.
+#
+# BACKUP_DEST=dest:<bucket>/<prefix>          e.g. dest:qsps-backups/production
+# BACKUP_FILES_SOURCE=uploads:<bucket>        the backend's S3_BUCKET
+#
+# On EC2, prefer env_auth = true: rclone then uses the instance role, and no
+# access key is written anywhere. Give that role, and nothing else:
+#   s3:PutObject, s3:GetObject, s3:ListBucket, s3:DeleteObject on the backup bucket
+#   s3:GetObject, s3:ListBucket on the uploads bucket (read only)
+# DeleteObject is needed for retention. With S3 Object Lock or a lifecycle
+# rule doing retention instead, drop it and set BACKUP_KEEP_* high.
+
+# --- Destination: S3 in ANOTHER account or region than production (off-host) ---
+[dest]
+type = s3
+provider = AWS
+env_auth = true
+region = ap-southeast-1
+# Encrypted twice: age/gpg on the archive, plus SSE on the bucket.
+server_side_encryption = AES256
+storage_class = STANDARD_IA
+no_check_bucket = true
+
+# --- Destination alternative: SFTP to a BOQ-owned server ---
+# [dest]
+# type = sftp
+# host = backup.example.gov.ph
+# user = qsps-backup
+# key_file = /run/qsps-backup/sftp_ed25519
+# shell_type = unix
+
+# --- Source of uploaded files: the backend's private bucket (read only) ---
+[uploads]
+type = s3
+provider = AWS
+env_auth = true
+region = ap-southeast-1
+no_check_bucket = true

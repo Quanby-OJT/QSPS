@@ -1,3 +1,7 @@
 legacy_id,code,name,address,region,is_active
 LOC-1001,SMP1,Sample Port Office,"Pier 1, Sample City",Region I,true
 LOC-1002,SMP2,Sample Airport Office,Terminal 2 Arrival Area,Region II,true
+LOC-1001,SMP3,Sample Port Office Again,"Pier 1, Sample City",Region I,true
+LOC-1003,SMP4,Sample Office Without Address,,Region III,true
+LOC-1004,MNL,Sample Clash With Manila,"1 Sample Street, Sample City",NCR,true
+LOC-1005,SMP5,Sample Office With Bad Flag,"5 Sample Street, Sample City",Region IV,maybe

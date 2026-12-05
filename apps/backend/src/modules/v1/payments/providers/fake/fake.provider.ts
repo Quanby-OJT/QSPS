@@ -58,6 +58,7 @@ function readBody(value: unknown): Partial<FakeNotificationBody> {
  */
 export class FakePaymentProvider implements PaymentProvider {
 	readonly code = "fake"
+	readonly isSimulated = true
 
 	private readonly secret: string
 	private readonly statuses = new Map<string, ProviderStatusResult>()

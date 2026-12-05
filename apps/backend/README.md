@@ -147,7 +147,7 @@ Why this flow: it ensures dependent workspace packages are built before backend 
 | Variable                      | Required | Default | Description                                    |
 | ----------------------------- | -------- | ------- | ---------------------------------------------- |
 | `EMAIL_VERIFICATION_ENABLED`  | No       | `true`  | Send verification emails on signup             |
-| `EMAIL_VERIFICATION_REQUIRED` | No       | `false` | Enforce email verification before login        |
+| `EMAIL_VERIFICATION_REQUIRED` | No       | `true`  | Refuse sign-in until the email is verified (PRD decision) |
 
 ### Push notifications
 
@@ -171,7 +171,7 @@ See `.env.example` for reference.
 
 - When `SMTP_HOST` is **not set** (default for a fresh clone), a dev console transport is used: emails are serialised to JSON and printed to stdout — no real SMTP needed, the app boots and "sends" without any mail server.
 - When `SMTP_HOST` is set, a real nodemailer SMTP transport is used with the configured credentials.
-- `EMAIL_VERIFICATION_ENABLED=true` (default): verification emails are sent on signup. `EMAIL_VERIFICATION_REQUIRED=false` (default): users can log in without verifying — safe for development. Set both to `true` in production to enforce verification.
+- `EMAIL_VERIFICATION_ENABLED=true` (default): verification emails are sent on signup. `EMAIL_VERIFICATION_REQUIRED=true` (default, PRD decision): users cannot sign in until they verify, and requiring verification forces sending on. Set `EMAIL_VERIFICATION_REQUIRED=false` only for local development; the default is guarded by `packages/auth/src/email-verification-env.spec.ts`.
 - Password-reset emails are always sent when requested (no separate flag).
 - Email links point to `APP_WEB_URL/verify-email?token=…` and `APP_WEB_URL/reset-password?token=…`.
 
@@ -233,6 +233,14 @@ From the repo root: `pnpm -F @repo/backend test:e2e`.
 | `pnpm test:e2e` | Run e2e tests (needs `pnpm db:seed` and `SEED_ADMIN_PASSWORD`; see above)  |
 | `pnpm test:cov` | Run tests with coverage                                                     |
 
+## Change approvals (ADM-10)
+
+Major configuration changes (service fees, policy values, role permissions, payment channels) are held in `change_requests` until a holder of `settings.changes:approve` approves them. Routes are under `/v1/settings/change-requests` and `/v1/settings/change-approval`; every route needs `settings.changes:approve`.
+
+**Two approvers are required (R209, RON-254).** Nobody may approve their own request (403, audited as `own_request`), so every environment needs **at least two active approvers**, normally two Super Admins. With one, held changes can never be approved. `GET /v1/settings/change-approval/approvers` returns `{ approverCount, minimum: 2, belowMinimum }`, and the admin dashboard shows a warning while `belowMinimum` is true. Approval is checked when a request is decided, so requests made while only one approver existed can be approved once a second approver is added. To add one, see "First Super Admin" in the root README.
+
+**Switching approval off is itself held (R209, R047, RON-253).** `PUT /v1/settings/change-approval` with `required: false` creates an `approval_setting` change request; approval stays on until a different approver approves it. Switching approval back on (`required: true`) applies at once, because it only makes changes stricter.
+
 ## Payments (PAY-1)
 
 Every payment gateway sits behind the `PaymentProvider` interface in
@@ -250,10 +258,9 @@ The route is public (gateways have no session); trust comes only from the
 signature over the raw body. Every notification is stored in
 `payment_events` before it is checked.
 
-**Local testing with the fake gateway** (never available in production): set
-`PAYMENT_FAKE_ENABLED=true` in `apps/backend/.env` and restart the backend. The
-fake gateway is off by default, and it stays off when `NODE_ENV=production` even
-if the flag is set. Then pay a booking with channel `fake`. You land on
+**Local testing with the fake gateway**: set `DEMO_MODE=true` (or the deprecated
+`PAYMENT_FAKE_ENABLED=true`) in `apps/backend/.env` and restart the backend. The
+fake gateway is off by default; see "Demo mode (RON-290)" below. Then pay a booking with channel `fake`. You land on
 `/payments/return?paymentId=…`, which shows "Confirming payment" until a
 notification arrives. Find the payment's `provider_reference` and
 `amount_centavos` in the `payments` table, then send a signed success
@@ -305,6 +312,24 @@ and (after enrolling AUTH-2) select SMS for sign-in codes. A real contracted
 HTTPS gateway must implement the adapter's `{to, from, text}` JSON contract;
 the registered BOQ sender and token are deployment settings. No provider is
 enabled by default, and real delivery cannot be claimed until it is configured.
+
+#### Demo SMS inbox (RON-289, demo only)
+
+With `DEMO_MODE=true` (or `1`, any case) every SMS goes to the
+`demo_sms_messages` table instead of a gateway, even when `SMS_PROVIDER` is
+set: mobile verification codes, SMS sign-in codes, and the booking confirmed,
+payment received (e-receipt notice) and booking cancelled texts. Each message
+shows the `SMS_SENDER_NAME` mask (`QSPS` when it is unset or not a valid mask)
+and is labelled **Demo**; nothing is sent to a phone. The NTF-2 send limit
+(`sms_code_limits`, 3 codes per number and per account in 15 minutes) still
+applies.
+
+Read them at **Demo SMS inbox** (`/demo-sms` on the web, in its own **Demo**
+sidebar block) or `GET /api/v1/demo/sms?recipient=09171234567`. The route needs
+`users.roles:manage` and exists only while `DEMO_MODE` is on; otherwise it
+answers 404. Set `DEMO_MODE` for the demo run only, for example
+`DEMO_MODE=true pnpm dev`; do not commit it to `.env`. With `DEMO_MODE` off,
+the HTTP adapter above is the only one, and without it SMS stays disabled.
 
 ## Service questionnaires (FRM-1)
 
@@ -428,3 +453,27 @@ Segregation of duties: the user who filed a request gets 403 (audited, reason `s
 | `GET /v1/collection-reports/{id}/export`, `.../deposits/{depositId}/slip` | `payments.deposits:verify` | As above |
 
 Segregation of duties: the collector gets 403 (audited, reason `segregation_of_duties`) when they try to verify their own report. A day still open after the next working day (weekends skipped) is overdue. The screens are `/my-collections` (Cashier and Collecting Officer) and `/collection-reports` (Module Admin) in the admin portal.
+
+## Demo mode (RON-290)
+
+One switch, `DEMO_MODE`, turns every simulator on. It is on only when the value is `true` or `1` (any letter case) and off by default. The same rule is read by the seed guard (`packages/db`) and the demo SMS adapter (`packages/auth`).
+
+| `DEMO_MODE` | What happens |
+| --- | --- |
+| off (unset) | No simulator is registered: no channel can route to the fake or `demo-*` gateways, the mock checkout and demo tools answer 404, and no banner shows. |
+| on | The fake and demo gateways are registered, the mock checkout and the demo settlement tools work, and `GET /api/v1/mobile/demo-mode` returns `{ demoMode: true, demoBannerText }`, which web, kiosk and mobile show as a banner. |
+| on, with `NODE_ENV=production` | Same as on, plus a loud startup warning. It is an explicit switch, not a hard block. |
+
+Every payment taken through a simulator is stored with `payments.is_simulated = true` and shown as Demo on receipts (PDF and verification page), the cashier screen, the transaction monitor and the sales report. Reports take `simulated=exclude` (or `only`) to leave demo payments out. `PAYMENT_FAKE_ENABLED` is deprecated: it still registers the original `fake` gateway only, and logs a deprecation warning.
+
+Optional: `DEMO_BANNER_TEXT` (banner wording) and `DEMO_GATEWAY_SECRET` (signs demo notifications and mock-checkout links; public default). The go-live checklist and the decision note are in `docs/demo/DEMO-MODE.md`.
+
+### Demo gateways and mock checkout (RON-285)
+
+With `DEMO_MODE` on, `demo-gcash`, `demo-maya`, `demo-card` and `demo-linkbiz` are registered (`src/modules/v1/payments/providers/demo/`). Their checkout URL is the web page `/demo-checkout/<provider>/<transaction number>`, signed with `DEMO_GATEWAY_SECRET`. The page reads `GET /api/v1/demo/checkout/{providerCode}/{transactionNumber}` and posts the chosen outcome (success, failure, cancel, timeout) to `.../complete`; the API turns it into a signed notification and runs it through `PaymentService.handleNotification`, the same path as `POST /api/v1/payments/notifications/{code}`. Both routes answer 404 with demo mode off. Details and the outcome table: `docs/demo/DEMO-MODE.md`.
+
+At startup, `DemoChannelsSyncService` (RON-286) links the seeded `gcash`, `maya`, `card` and `linkbiz` channels to their demo gateways and enables them while `DEMO_MODE` is on (only when they have no provider or a `demo-*` one), and disables channels pointing at `demo-*` gateways while it is off. Each change is audited as a System action.
+
+### Settlement reconciliation (RON-287)
+
+`src/modules/v1/payments/settlement/` imports provider settlement files through a `SettlementParser` (only `demo-csv` today), matches each line against succeeded or refunded payments of that provider received that day (Asia/Manila, receipt time, as the sales report counts them) and stores the result in `settlement_batches` and `settlement_lines`. Line statuses: `matched`, `amount_mismatch`, `unknown_reference`, `missing_in_file`, `duplicate`. Reading needs `payments.reconciliation:read`; importing, resolving a line and the demo generator (`POST /api/v1/settlements/demo-file`, 404 with `DEMO_MODE` off) need `payments.deposits:verify`. Imports and resolutions are audited. Details: `docs/demo/DEMO-MODE.md`.

@@ -18,6 +18,7 @@ import { Label } from "@/core/components/ui/label"
 import { Skeleton } from "@/core/components/ui/skeleton"
 import { useHydrated } from "@/core/hooks/use-hydrated"
 import { ApiError } from "@/core/lib/api-error"
+import { DemoMarker } from "@/features/demo/components/demo-banner"
 import { useLocationsQuery } from "@/features/locations/api/locations.hooks"
 import { useServiceCategoriesQuery } from "@/features/services/api/services.hooks"
 import { env } from "@/env"
@@ -35,6 +36,11 @@ const formats = [
 	["xlsx", "Excel"],
 	["pdf", "PDF"],
 ] as const
+
+/** RON-290: the demo-payments filter; "" means include everything (the default). */
+function readSimulated(value: FormDataEntryValue | null): SalesReportQuery["simulated"] {
+	return value === "exclude" || value === "only" ? value : undefined
+}
 
 function params(query: SalesReportQuery) {
 	return new URLSearchParams(
@@ -86,6 +92,7 @@ function PaymentTable({
 								? ["Settled (Manila)", "Original payment (Manila)"]
 								: ["Received (Manila)"]),
 							"Receipt number",
+							"Transaction number",
 							"Reference number",
 							"Client",
 							"Services",
@@ -114,6 +121,10 @@ function PaymentTable({
 							)}
 							<td className="px-3 py-2">{dateTime.format(new Date(row.receivedAt))}</td>
 							<td className="px-3 py-2">{row.receiptNumber ?? "—"}</td>
+							<td className="px-3 py-2 font-mono text-xs">
+								{row.transactionNumber ?? "—"}
+								{row.isSimulated ? <DemoMarker className="ml-2" /> : null}
+							</td>
 							<td className="px-3 py-2">{row.referenceNumber}</td>
 							<td className="px-3 py-2">{row.client}</td>
 							<td className="px-3 py-2">{row.services.join(", ")}</td>
@@ -213,6 +224,7 @@ export function SalesReport() {
 			serviceCategoryId: category ? Number(category) : undefined,
 			channel: String(data.get("channel")).trim() || undefined,
 			cashier: String(data.get("cashier")).trim() || undefined,
+			simulated: readSimulated(data.get("simulated")),
 			collectionsPage: 1,
 			adjustmentsPage: 1,
 		}
@@ -294,6 +306,14 @@ export function SalesReport() {
 						maxLength={200}
 						placeholder="All cashiers"
 					/>
+				</div>
+				<div className="space-y-1.5">
+					<Label htmlFor="simulated">Demo payments</Label>
+					<select id="simulated" name="simulated" className={field} defaultValue="">
+						<option value="">Include demo payments</option>
+						<option value="exclude">Exclude demo payments</option>
+						<option value="only">Only demo payments</option>
+					</select>
 				</div>
 				<div className="sm:col-span-2 lg:col-span-3">
 					{formError && (

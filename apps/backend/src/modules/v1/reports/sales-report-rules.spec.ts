@@ -15,6 +15,8 @@ const payment: SalesPayment = {
 	client: "Test client",
 	channel: "onsite",
 	cashier: "Test cashier",
+	transactionNumber: null,
+	isSimulated: false,
 	totalCentavos: 401,
 	convenienceFeeCentavos: 100,
 	section: "collection",

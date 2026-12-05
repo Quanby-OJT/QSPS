@@ -4,6 +4,7 @@ import 'package:mobile/core/theme/app_styles.dart';
 import 'package:mobile/features/bookings/data/booking_format.dart';
 import 'package:mobile/features/bookings/data/booking_models.dart';
 import 'package:mobile/features/bookings/presentation/providers/bookings_providers.dart';
+import 'package:mobile/features/bookings/presentation/widgets/cancel_booking_button.dart';
 import 'package:mobile/features/bookings/presentation/widgets/reschedule_launcher.dart';
 import 'package:mobile/features/payments/presentation/widgets/pay_launcher.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
@@ -133,6 +134,13 @@ class _UnpaidDetails extends StatelessWidget {
             AppButton(
               onPressed: () => openPayment(context, booking),
               child: const Text('Pay online'),
+            ),
+          ],
+          if (booking.isPendingPayment) ...[
+            const SizedBox(height: AppSpacing.s4),
+            CancelBookingButton(
+              bookingId: booking.id,
+              referenceNumber: booking.referenceNumber,
             ),
           ],
         ],

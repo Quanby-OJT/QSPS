@@ -84,7 +84,10 @@ describe("PaymentExceptionsService (PAY-6)", () => {
 			fakeDatabase([[flagged()], [{ bookingId: 31, locationId: 5 }], []])
 
 			await expect(service.list(atBacolod)).resolves.toEqual({
-				exceptions: [{ ...flagged(), reason: "late_payment" }],
+				exceptions: [
+					{ ...flagged(), reason: "late_payment", transactionNumber: null, isSimulated: false },
+				],
+				timeouts: [],
 			})
 		})
 
@@ -103,14 +106,67 @@ describe("PaymentExceptionsService (PAY-6)", () => {
 		it("leaves out exceptions at a Location outside the caller's Scope", async () => {
 			fakeDatabase([[flagged()], [{ bookingId: 31, locationId: 5 }], []])
 
-			await expect(service.list(atManila)).resolves.toEqual({ exceptions: [] })
+			await expect(service.list(atManila)).resolves.toEqual({ exceptions: [], timeouts: [] })
 		})
 
-		it("returns an empty list without further queries when nothing needs review", async () => {
-			fakeDatabase([[]])
+		it("returns empty lists without further queries when nothing needs review or timed out", async () => {
+			fakeDatabase([[], []])
 
-			await expect(service.list(atBacolod)).resolves.toEqual({ exceptions: [] })
-			expect(db.select).toHaveBeenCalledTimes(1)
+			await expect(service.list(atBacolod)).resolves.toEqual({ exceptions: [], timeouts: [] })
+			// One query for the exceptions, one for the timeouts.
+			expect(db.select).toHaveBeenCalledTimes(2)
+		})
+
+		it("lists a demo payment that timed out, with its transaction number (RON-285 AC4)", async () => {
+			const timedOutAt = new Date("2026-11-24T03:00:00.000Z")
+			fakeDatabase([
+				[],
+				[
+					{
+						paymentId: 95,
+						bookingId: 33,
+						referenceNumber: "QSPS-261124-ZZ12CD",
+						bookingStatus: "pending_payment",
+						clientName: "Sam Rivera",
+						amountCentavos: 151500,
+						channelCode: "gcash",
+						providerCode: "demo-gcash",
+						providerReference: "GC-261124-7Q4K9M2X",
+						isSimulated: true,
+						timedOutAt,
+					},
+				],
+				[{ bookingId: 33, locationId: 5 }],
+			])
+
+			const { timeouts } = await service.list(atBacolod, new Date("2026-11-25T00:00:00.000Z"))
+
+			expect(timeouts).toEqual([
+				{
+					paymentId: 95,
+					bookingId: 33,
+					referenceNumber: "QSPS-261124-ZZ12CD",
+					bookingStatus: "pending_payment",
+					clientName: "Sam Rivera",
+					amountCentavos: 151500,
+					channelCode: "gcash",
+					providerCode: "demo-gcash",
+					transactionNumber: "GC-261124-7Q4K9M2X",
+					isSimulated: true,
+					timedOutAt,
+				},
+			])
+		})
+
+		it("leaves out timeouts at a Location outside the caller's Scope", async () => {
+			fakeDatabase([
+				[],
+				[{ paymentId: 95, bookingId: 33, providerCode: "demo-gcash", providerReference: "x" }],
+				[{ bookingId: 33, locationId: 5 }],
+			])
+
+			const { timeouts } = await service.list(atManila)
+			expect(timeouts).toEqual([])
 		})
 	})
 

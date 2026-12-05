@@ -8,6 +8,7 @@ import 'package:mobile/features/bookings/data/manila_time.dart';
 import 'package:mobile/features/bookings/presentation/widgets/wizard_common.dart';
 import 'package:mobile/features/history/data/history_labels.dart';
 import 'package:mobile/features/history/presentation/widgets/history_widgets.dart';
+import 'package:mobile/features/payments/presentation/widgets/payment_brand.dart';
 import 'package:mobile/features/verification/data/verification_models.dart';
 import 'package:mobile/features/verification/presentation/providers/verification_providers.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
@@ -74,9 +75,8 @@ class VerificationScreen extends ConsumerWidget {
                 ReceiptVerified(:final receipt) => _ReceiptView(
                   receipt: receipt,
                 ),
-                NotVerifiable(:final message) => _NotVerifiableView(
-                  message: message,
-                ),
+                NotVerifiable(:final message, :final title) =>
+                  _NotVerifiableView(title: title, message: message),
               },
             );
           },
@@ -87,8 +87,9 @@ class VerificationScreen extends ConsumerWidget {
 }
 
 class _NotVerifiableView extends StatelessWidget {
-  const _NotVerifiableView({required this.message});
+  const _NotVerifiableView({required this.title, required this.message});
 
+  final String title;
   final String message;
 
   @override
@@ -100,7 +101,7 @@ class _NotVerifiableView extends StatelessWidget {
         Icon(Icons.help_outline, size: 56, color: theme.colorScheme.error),
         const SizedBox(height: AppSpacing.s12),
         Text(
-          'Cannot verify this code',
+          title,
           textAlign: TextAlign.center,
           style: theme.textTheme.titleLarge?.copyWith(
             fontWeight: FontWeight.w700,
@@ -212,6 +213,17 @@ class _ReceiptView extends StatelessWidget {
               ? 'This receipt was issued by the Bureau of Quarantine.'
               : 'The payment for this receipt was refunded.',
         ),
+        if (receipt.isSimulated) ...[
+          const SizedBox(height: AppSpacing.s12),
+          const Align(alignment: Alignment.centerLeft, child: DemoMarker()),
+          const SizedBox(height: AppSpacing.s4),
+          Text(
+            'This is a demo receipt. No real money was paid.',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
         const SizedBox(height: AppSpacing.s16),
         AppCard(
           padding: const EdgeInsets.all(AppSpacing.s16),

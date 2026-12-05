@@ -67,6 +67,10 @@ export const CashierBookingSchema = z.object({
 		.object({
 			paymentId: z.number().int().positive(),
 			receiptNumber: z.string().nullable(),
+			/** RON-285: the gateway transaction number; null for onsite payments. */
+			transactionNumber: z.string().nullable().default(null),
+			/** RON-290: a simulated (demo) payment. */
+			isSimulated: z.boolean().default(false),
 		})
 		.nullable(),
 })

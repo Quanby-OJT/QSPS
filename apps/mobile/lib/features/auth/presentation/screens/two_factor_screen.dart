@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +10,29 @@ import 'package:mobile/features/auth/presentation/utils/auth_error_message.dart'
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_text_field.dart';
 import 'package:mobile/features/auth/presentation/widgets/auth_layout.dart';
+
+/// Text for a one-time code that could not be sent. The server sends it by
+/// email, or by SMS when the account chose text messages; an SMS refusal
+/// (number no longer verified, too many requests, SMS down) points to the
+/// other ways in.
+String _sendCodeErrorMessage(Object? error) {
+  if (error is DioException && error.type == DioExceptionType.badResponse) {
+    final status = error.response?.statusCode;
+    if (status == 400) {
+      return 'A code cannot be texted because your mobile number is not '
+          'verified. Use your authenticator app or a recovery code.';
+    }
+    if (status == 429) {
+      return 'Too many code requests. Please try again in 15 minutes, or use '
+          'your authenticator app.';
+    }
+    if (status != null && status >= 500) {
+      return 'We could not send a code right now. Use your authenticator app '
+          'or a recovery code.';
+    }
+  }
+  return authErrorMessage(error);
+}
 
 /// The second step of sign-in for an account with MFA turned on (MOB-1).
 ///
@@ -43,7 +67,7 @@ class _TwoFactorScreenState extends ConsumerState<TwoFactorScreen> {
       case TwoFactorMethod.authenticator:
         return 'Authentication code';
       case TwoFactorMethod.emailCode:
-        return 'Email code';
+        return 'One-time code';
       case TwoFactorMethod.recoveryCode:
         return 'Recovery code';
     }
@@ -54,7 +78,8 @@ class _TwoFactorScreenState extends ConsumerState<TwoFactorScreen> {
       case TwoFactorMethod.authenticator:
         return 'Enter the 6-digit code from your authenticator app.';
       case TwoFactorMethod.emailCode:
-        return 'Enter the 6-digit code we sent to your email.';
+        return 'Enter the 6-digit code we sent to your email, or by text '
+            'message if you chose SMS for sign-in codes.';
       case TwoFactorMethod.recoveryCode:
         return 'Enter one of your saved recovery codes. Each one works only '
             'once.';
@@ -94,14 +119,16 @@ class _TwoFactorScreenState extends ConsumerState<TwoFactorScreen> {
       _switchTo(TwoFactorMethod.emailCode);
       _showSnack(
         title: 'Code sent',
-        message: 'Check your email for the sign-in code.',
+        message:
+            'Check your email, or your phone if you chose SMS for sign-in '
+            'codes.',
         type: AppToastType.success,
       );
     } catch (error) {
       if (!mounted) return;
       _showSnack(
         title: 'Could not send',
-        message: authErrorMessage(error),
+        message: _sendCodeErrorMessage(error),
         type: AppToastType.error,
       );
     } finally {
@@ -201,8 +228,8 @@ class _TwoFactorScreenState extends ConsumerState<TwoFactorScreen> {
                     onPressed: _sendingEmail ? () {} : _requestEmailCode,
                     child: Text(
                       _method == TwoFactorMethod.emailCode
-                          ? 'Send a new email code'
-                          : 'Email me a code',
+                          ? 'Send a new code'
+                          : 'Send me a one-time code',
                     ),
                   ),
                   AppTextButton(

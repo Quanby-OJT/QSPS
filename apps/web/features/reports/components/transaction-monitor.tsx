@@ -13,6 +13,7 @@ import {
 	CardTitle,
 } from "@/core/components/ui/card"
 import { useHydrated } from "@/core/hooks/use-hydrated"
+import { DemoMarker } from "@/features/demo/components/demo-banner"
 import { useLocationsQuery } from "@/features/locations/api/locations.hooks"
 import { bookingStatusLabel } from "@/features/payments/lib/cashier"
 import { useServiceCategoriesQuery } from "@/features/services/api/services.hooks"
@@ -36,6 +37,8 @@ type Filters = {
 	status: string
 	channel: string
 	actor: string
+	/** RON-290: "" includes demo payments, or "exclude" / "only". */
+	simulated: string
 }
 
 const EMPTY_FILTERS: Filters = {
@@ -47,6 +50,7 @@ const EMPTY_FILTERS: Filters = {
 	status: "",
 	channel: "",
 	actor: "",
+	simulated: "",
 }
 
 type TransactionRow = {
@@ -63,6 +67,10 @@ type TransactionRow = {
 	latestPaymentStatus: string | null
 	latestChannel: string | null
 	latestReceiptNumber: string | null
+	/** RON-285: the latest payment's gateway transaction number. */
+	latestTransactionNumber?: string | null
+	/** RON-290: the latest payment is simulated (demo). */
+	latestIsSimulated?: boolean
 	lastActivityAt: string | null
 	lastActor: string | null
 }
@@ -96,6 +104,8 @@ type TransactionDetail = {
 		channelCode: string
 		providerCode: string
 		providerReference: string | null
+		/** RON-290: a simulated (demo) payment. */
+		isSimulated?: boolean
 		amountCentavos: number
 		convenienceFeeCentavos: number
 		needsReview: boolean
@@ -236,6 +246,7 @@ export function TransactionMonitor() {
 		status: filters.status || undefined,
 		channel: filters.channel.trim() || undefined,
 		actor: filters.actor.trim() || undefined,
+		simulated: filters.simulated || undefined,
 	}
 
 	const listQuery = useQuery({
@@ -436,6 +447,18 @@ export function TransactionMonitor() {
 									onChange={event => updateFilter("actor", event.target.value)}
 								/>
 							</label>
+							<label className={LABEL}>
+								Demo payments
+								<select
+									className={FIELD}
+									value={filters.simulated}
+									onChange={event => updateFilter("simulated", event.target.value)}
+								>
+									<option value="">Include demo payments</option>
+									<option value="exclude">Exclude demo payments</option>
+									<option value="only">Only demo payments</option>
+								</select>
+							</label>
 							<div className="flex items-end">
 								<Button
 									type="button"
@@ -482,7 +505,7 @@ export function TransactionMonitor() {
 											}`}
 											onClick={() => setSelectedBookingId(row.bookingId)}
 										>
-											<td className="px-3 py-2 font-medium whitespace-nowrap">
+											<td className="whitespace-nowrap px-3 py-2 font-medium">
 												{row.referenceNumber}
 												{row.source === "legacy" ? (
 													<Badge variant="outline" className="ml-2">
@@ -502,7 +525,15 @@ export function TransactionMonitor() {
 											<td className="px-3 py-2">
 												{row.latestPaymentStatus ? (
 													<>
-														<div>{titleCase(row.latestPaymentStatus)}</div>
+														<div>
+															{titleCase(row.latestPaymentStatus)}
+															{row.latestIsSimulated ? <DemoMarker className="ml-2" /> : null}
+														</div>
+														{row.latestTransactionNumber ? (
+															<div className="text-muted-foreground font-mono text-xs">
+																Txn {row.latestTransactionNumber}
+															</div>
+														) : null}
 														{row.latestReceiptNumber ? (
 															<div className="text-muted-foreground text-xs">
 																{row.latestReceiptNumber}
@@ -513,10 +544,10 @@ export function TransactionMonitor() {
 													<span className="text-muted-foreground">{DASH}</span>
 												)}
 											</td>
-											<td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
+											<td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">
 												{formatMoney(row.totalCentavos)}
 											</td>
-											<td className="text-muted-foreground px-3 py-2 whitespace-nowrap">
+											<td className="text-muted-foreground whitespace-nowrap px-3 py-2">
 												{formatDate(row.createdAt)}
 											</td>
 											<td className="px-3 py-2 text-right">
@@ -715,10 +746,18 @@ function DetailView({ detail }: { detail: TransactionDetail }) {
 								<div>
 									<div className="font-medium">
 										{payment.receiptNumber ??
-											(payment.providerReference
+											(payment.providerReference && payment.providerCode === "legacy"
 												? `Old system ref ${payment.providerReference}`
 												: "No receipt")}
+										{payment.isSimulated ? <DemoMarker className="ml-2" /> : null}
 									</div>
+									{payment.providerReference &&
+									payment.providerCode !== "legacy" &&
+									payment.providerCode !== "onsite" ? (
+										<div className="text-muted-foreground font-mono text-xs">
+											Txn {payment.providerReference}
+										</div>
+									) : null}
 									<div className="text-muted-foreground text-xs">
 										{titleCase(payment.channelCode)}
 										{DOT}
@@ -771,7 +810,7 @@ function DetailView({ detail }: { detail: TransactionDetail }) {
 					<ol className="border-muted ml-2 space-y-4 border-l pl-4">
 						{detail.timeline.map(event => (
 							<li key={event.id} className="relative text-sm">
-								<span className="bg-primary absolute top-1.5 -left-[21px] size-2.5 rounded-full" />
+								<span className="bg-primary absolute -left-[21px] top-1.5 size-2.5 rounded-full" />
 								<div className="flex flex-wrap items-center gap-2">
 									<span className="font-medium">{titleCase(event.action)}</span>
 									<StatusBadge
@@ -791,11 +830,11 @@ function DetailView({ detail }: { detail: TransactionDetail }) {
 										Change details
 									</summary>
 									<div className="mt-2 grid gap-2 sm:grid-cols-2">
-										<pre className="bg-muted/40 overflow-x-auto rounded-md p-2 text-xs whitespace-pre-wrap">
+										<pre className="bg-muted/40 overflow-x-auto whitespace-pre-wrap rounded-md p-2 text-xs">
 											<span className="text-muted-foreground">Before{"\n"}</span>
 											{displayJson(event.oldValue)}
 										</pre>
-										<pre className="bg-muted/40 overflow-x-auto rounded-md p-2 text-xs whitespace-pre-wrap">
+										<pre className="bg-muted/40 overflow-x-auto whitespace-pre-wrap rounded-md p-2 text-xs">
 											<span className="text-muted-foreground">After{"\n"}</span>
 											{displayJson(event.newValue)}
 										</pre>

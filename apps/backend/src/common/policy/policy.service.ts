@@ -307,38 +307,51 @@ export class PolicyService implements OnModuleInit, OnModuleDestroy {
 		required: boolean,
 		actorId: string
 	): Promise<void> {
+		await db.transaction(tx => this.writeChangeApprovalRequired(type, required, actorId, tx))
+		await this.invalidate()
+	}
+
+	/**
+	 * RON-253: the write behind {@link setChangeApprovalRequired}, inside the
+	 * caller's transaction, so an approved "switch approval off" request is
+	 * applied in the same transaction that marks it approved. The caller
+	 * calls {@link invalidate} once the transaction commits.
+	 */
+	async writeChangeApprovalRequired(
+		type: ChangeRequestType,
+		required: boolean,
+		actorId: string,
+		tx: TransactionLike
+	): Promise<void> {
 		const key = changeApprovalKey(type)
 		const now = new Date()
-		await db.transaction(async tx => {
-			await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`qsps.policy:${key}`}))`)
-			const [current] = await tx
-				.select({ value: policies.value })
-				.from(policies)
-				.where(eq(policies.key, key))
-			const old = current?.value !== false
+		await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`qsps.policy:${key}`}))`)
+		const [current] = await tx
+			.select({ value: policies.value })
+			.from(policies)
+			.where(eq(policies.key, key))
+		const old = current?.value !== false
 
-			await tx
-				.insert(policies)
-				.values({ key, value: required, updatedBy: actorId, updatedAt: now })
-				.onConflictDoUpdate({
-					target: policies.key,
-					set: { value: required, updatedBy: actorId, updatedAt: now },
-				})
+		await tx
+			.insert(policies)
+			.values({ key, value: required, updatedBy: actorId, updatedAt: now })
+			.onConflictDoUpdate({
+				target: policies.key,
+				set: { value: required, updatedBy: actorId, updatedAt: now },
+			})
 
-			await this.auditService.record(
-				{
-					domain: AUDIT_DOMAIN_SETTINGS,
-					action: "change_approval.setting.update",
-					actorId,
-					targetType: "change_approval",
-					targetId: type,
-					oldValue: { required: old },
-					newValue: { required },
-				},
-				tx
-			)
-		})
-		await this.invalidate()
+		await this.auditService.record(
+			{
+				domain: AUDIT_DOMAIN_SETTINGS,
+				action: "change_approval.setting.update",
+				actorId,
+				targetType: "change_approval",
+				targetId: type,
+				oldValue: { required: old },
+				newValue: { required },
+			},
+			tx
+		)
 	}
 
 	private toPolicy(definition: RegisteredDefinition, row: StoredRow | undefined): Policy {

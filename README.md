@@ -352,6 +352,8 @@ ON CONFLICT DO NOTHING;
 
 From then on, the Super Admin grants every other role from User Management.
 
+**Assign a second Super Admin straight away (R209, RON-254).** Major configuration changes (fees, policy values, roles, payment channels, and switching approval off) wait in Change approvals until someone _other than the requester_ approves them. With only one approver nothing held can ever be approved. Repeat step 2 for a second person, or give another account `settings.changes:approve`. Until then the admin dashboard shows a warning. Requests made while there was one approver can be approved once the second exists. See `apps/backend/README.md`, "Change approvals (ADM-10)".
+
 ## Web e2e (Playwright)
 
 Authenticated projects stay off until `E2E_AUTH_API_URL` is set. Leave
@@ -954,6 +956,15 @@ actually terminates, because `max-age` cannot be withdrawn quickly.
 ### TLS on the deployed hosts
 
 Production terminates TLS on the load balancer (AWS ACM). Neither deploy compose file runs nginx.
+
+### Encryption at rest
+
+TOR R177 also needs the database, uploaded files and backups encrypted at rest.
+[`docs/ops/encryption-at-rest.md`](docs/ops/encryption-at-rest.md) covers each
+hosting option (AWS KMS for RDS, EBS and S3; LUKS on a self-managed host;
+Azure, GCP and DICT GovCloud), key custody and rotation, and how to collect
+evidence with `scripts/security/check-encryption-at-rest.sh`. Backups
+themselves are in the backups runbook, `docs/ops/backups.md`.
 
 ### First-Time Staging SSL
 

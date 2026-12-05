@@ -305,8 +305,7 @@ describe("StepResultsService (PRC-4)", () => {
 				44,
 				"staff-1",
 				"step_result.print",
-				SCOPE,
-				{ requireStation: false }
+				SCOPE
 			)
 			expect(file).toEqual({
 				fileName: "QSPS-261124-AB12CD-physician-evaluation-v2-2026-11-24.pdf",

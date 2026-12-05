@@ -79,6 +79,7 @@ dependencies:
   # FirebaseConstants); pinned to versions that support Dart 3.11.
   firebase_core: 5.1.0
   firebase_messaging: 17.0.1
+  printing: ^5.15.1
 
   # Realtime notifications over Socket.IO while the app is open (see
   # RealtimeConstants and the backend README).

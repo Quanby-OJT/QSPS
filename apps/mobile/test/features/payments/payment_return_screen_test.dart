@@ -111,8 +111,8 @@ void main() {
     repository.onStatus = (_) async => statusOf(status: 'failed');
     await pump(tester, repository);
 
-    expect(find.text('Payment not completed'), findsOneWidget);
-    expect(find.text('Pay again'), findsOneWidget);
+    expect(find.text('Not paid yet'), findsOneWidget);
+    expect(find.text('Retry payment'), findsOneWidget);
     expect(find.text('Payment received'), findsNothing);
   });
 
@@ -123,9 +123,9 @@ void main() {
         statusOf(status: 'expired', bookingStatus: 'cancelled');
     await pump(tester, repository);
 
-    expect(find.text('Payment not completed'), findsOneWidget);
+    expect(find.text('Not paid yet'), findsOneWidget);
     expect(find.textContaining('can no longer be paid'), findsOneWidget);
-    expect(find.text('Pay again'), findsNothing);
+    expect(find.text('Retry payment'), findsNothing);
   });
 
   testWidgets('money that arrived for a closed booking is not "secured"', (
