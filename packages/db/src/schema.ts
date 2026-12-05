@@ -1730,6 +1730,8 @@ export type ChangeRequestType =
 	| "policy_value"
 	| "role_permissions"
 	| "payment_channel"
+	/** RON-253: switching approval off for one of the types above; always held. */
+	| "approval_setting"
 
 /**
  * A major configuration change held until a holder of `settings.changes:approve`

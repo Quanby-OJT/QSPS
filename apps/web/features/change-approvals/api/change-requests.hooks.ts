@@ -95,14 +95,16 @@ export function useSetChangeApprovalSettingMutation() {
 	const queryClient = useQueryClient()
 	return useMutation({
 		mutationFn: async (input: SetChangeApprovalSetting): Promise<ChangeApprovalSetting[]> =>
-			z
-				.array(ChangeApprovalSettingSchema)
-				.parse(
-					await apiFetch("/settings/change-approval", {
-						method: "PUT",
-						body: JSON.stringify(input),
-					})
-				),
-		onSuccess: settings => queryClient.setQueryData(changeRequestKeys.settings, settings),
+			z.array(ChangeApprovalSettingSchema).parse(
+				await apiFetch("/settings/change-approval", {
+					method: "PUT",
+					body: JSON.stringify(input),
+				})
+			),
+		onSuccess: settings => {
+			queryClient.setQueryData(changeRequestKeys.settings, settings)
+			// RON-253: switching approval off adds a waiting request to the list.
+			void queryClient.invalidateQueries({ queryKey: ["change-requests", "list"] })
+		},
 	})
 }

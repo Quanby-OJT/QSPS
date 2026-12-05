@@ -956,9 +956,12 @@ export {
 // ADM-10: major configuration changes held for Super Admin approval.
 export { changeRequestsContract } from "./modules/v1/change-requests/change-requests.contract.js"
 export {
+	APPROVAL_SETTING_CHANGE_TYPE,
 	CHANGE_REQUEST_STATUSES,
 	CHANGE_REQUEST_TYPES,
 	CHANGE_REQUEST_TYPE_LABELS,
+	HELD_CHANGE_REQUEST_TYPES,
+	HeldChangeRequestTypeSchema,
 	MAX_CHANGE_REJECTION_REASON_LENGTH,
 	ChangeApprovalSettingSchema,
 	ChangeRequestIdParamSchema,
@@ -973,6 +976,7 @@ export {
 	type ChangeRequest,
 	type ChangeRequestStatus,
 	type ChangeRequestType,
+	type HeldChangeRequestType,
 	type ListChangeRequestsRequest,
 	type RejectChangeRequest,
 	type SetChangeApprovalSetting,

@@ -11,11 +11,25 @@ export const CHANGE_REQUEST_TYPES = [
 	"payment_channel",
 ] as const
 
-export const CHANGE_REQUEST_TYPE_LABELS: Record<ChangeRequestType, string> = {
+/**
+ * RON-253: turning approval off for a type is itself a change that a second
+ * approver must approve. It is always held, so it is not one of the
+ * switchable {@link CHANGE_REQUEST_TYPES}.
+ */
+export const APPROVAL_SETTING_CHANGE_TYPE = "approval_setting" as const
+
+/** Every type a change request can have: the switchable ones plus the approval switch itself. */
+export const HELD_CHANGE_REQUEST_TYPES = [
+	...CHANGE_REQUEST_TYPES,
+	APPROVAL_SETTING_CHANGE_TYPE,
+] as const
+
+export const CHANGE_REQUEST_TYPE_LABELS: Record<HeldChangeRequestType, string> = {
 	service_fee: "Service fees",
 	policy_value: "Policy values",
 	role_permissions: "Roles and permissions",
 	payment_channel: "Payment channels and convenience fees",
+	approval_setting: "Approval switch",
 }
 
 export const CHANGE_REQUEST_STATUSES = ["pending", "approved", "rejected"] as const
@@ -28,12 +42,13 @@ const dateField = z
 	.transform(value => (typeof value === "string" ? new Date(value) : value))
 
 export const ChangeRequestTypeSchema = z.enum(CHANGE_REQUEST_TYPES)
+export const HeldChangeRequestTypeSchema = z.enum(HELD_CHANGE_REQUEST_TYPES)
 export const ChangeRequestStatusSchema = z.enum(CHANGE_REQUEST_STATUSES)
 
 /** One held change, with the before and after values the approver decides on. */
 export const ChangeRequestSchema = z.object({
 	id: z.number().int(),
-	type: ChangeRequestTypeSchema,
+	type: HeldChangeRequestTypeSchema,
 	targetId: z.string(),
 	targetLabel: z.string(),
 	oldValue: z.record(z.string(), z.unknown()),
@@ -65,6 +80,11 @@ export const ChangeApprovalSettingSchema = z.object({
 	type: ChangeRequestTypeSchema,
 	label: z.string(),
 	required: z.boolean(),
+	/**
+	 * RON-253: the waiting request to switch approval off for this type, if
+	 * any. Missing from responses sent before RON-253.
+	 */
+	pendingChangeRequestId: z.number().int().nullable().optional(),
 })
 
 export const SetChangeApprovalSettingSchema = z.object({
@@ -82,6 +102,7 @@ export const pendingChangeRequestField = {
 }
 
 export type ChangeRequestType = (typeof CHANGE_REQUEST_TYPES)[number]
+export type HeldChangeRequestType = (typeof HELD_CHANGE_REQUEST_TYPES)[number]
 export type ChangeRequestStatus = (typeof CHANGE_REQUEST_STATUSES)[number]
 export type ChangeRequest = z.infer<typeof ChangeRequestSchema>
 export type ListChangeRequestsRequest = z.infer<typeof ListChangeRequestsRequestSchema>
