@@ -1,0 +1,12 @@
+{
+	"note": "Load order for `pnpm -F @repo/legacy-migration rehearse -- --run ../../docs/migration/samples`. Made-up data (RON-284).",
+	"files": [
+		{ "entity": "locations", "file": "locations.sample.csv" },
+		{ "entity": "services", "file": "services.sample.jsonl" },
+		{ "entity": "users", "file": "users.sample.csv" },
+		{ "entity": "code_mappings", "file": "code-mappings.sample.csv" },
+		{ "entity": "bookings", "file": "bookings.sample.csv" },
+		{ "entity": "payments", "file": "payments.sample.csv" },
+		{ "entity": "documents", "file": "documents.sample.csv" }
+	]
+}

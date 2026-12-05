@@ -4,3 +4,10 @@ DOC-9002,icv-record,BOQ/ICV/2019/0002,2019-03-14 10:15,L-MNL,revoked,,Sample Hol
 DOC-9003,sanitary-permit,SP-CRK-2021-077,2021-07-01,L-CRK,valid,2022-06-30,Sample Eatery,
 DOC-9004,icv-record,BOQ/ICV/2019/0001,2019-04-02,L-MNL,valid,,Sample Holder Three,1979-11-02
 DOC-9005,old-health-card,HC-0005,2018-05-05,L-MNL,valid,,Sample Holder Four,1988-08-08
+DOC-9006,pe-medical-certificate,BOQ/PEM/2023/0006,2023-08-01,L-CEB,valid,2024-07-31,Sample Holder Five,1991-09-09
+DOC-9007,icv-record,BOQ/ICV/2023/0007,2023-05-05,L-MNL,valid,2022-01-01,Sample Holder Six,1984-04-04
+DOC-9008,icv-record,BOQ/ICV/2099/0008,2099-01-01,L-MNL,valid,,Sample Holder Seven,1983-03-03
+DOC-9009,icv-record,BOQ/ICV/2020/0009,2020-02-30,L-MNL,valid,,Sample Holder Eight,1982-02-02
+DOC-9010,icv-record,BOQ/ICV/2020/0010,2020-06-01,L-ZZZ,valid,,Sample Holder Nine,1981-01-01
+DOC-9011,icv-record,BOQ/ICV/2020/0011,2020-06-01,L-MNL,valid,,,1980-12-12
+DOC-9001,icv-record,BOQ/ICV/2020/0012,2020-06-01,L-MNL,valid,,Sample Holder Ten,1979-10-10

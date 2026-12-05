@@ -47,6 +47,13 @@ export class ChangeApprovalController {
 		)
 	}
 
+	/** RON-254: the dashboard warns approvers while fewer than two exist. */
+	@RequirePermissions("settings.changes:approve")
+	@Implement(v1.changeRequests.approvers)
+	async approvers() {
+		return implement(v1.changeRequests.approvers).handler(() => this.changeApproval.approvers())
+	}
+
 	@RequirePermissions("settings.changes:approve")
 	@Implement(v1.changeRequests.settings)
 	async settings() {

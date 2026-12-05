@@ -67,7 +67,8 @@ export const locationsContract = {
 			method: "DELETE",
 			path: "/locations/{code}",
 			summary: "Delete BOQ location",
-			description: "Locations are retained; disable a location instead of deleting it.",
+			description:
+				"Deletes a location only when nothing references it (bookings, slots, staff scopes, kiosks, documents, reports). A referenced location is refused with CONFLICT listing why; disable it instead.",
 			tags: ["Locations"],
 		})
 		.input(LocationCodeParamSchema)

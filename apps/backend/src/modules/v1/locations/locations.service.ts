@@ -1,9 +1,20 @@
 import { Injectable } from "@nestjs/common"
 import { ORPCError } from "@orpc/server"
-import { eq } from "drizzle-orm"
+import { eq, sql } from "drizzle-orm"
 
 import type { CreateLocationInput, Location, UpdateLocationRequest } from "@repo/contracts"
-import { locations } from "@repo/db/schema"
+import {
+	bookingItems,
+	collectionReports,
+	documents,
+	documentSequences,
+	expediteRequests,
+	kioskDevices,
+	legacyCodeMappings,
+	locations,
+	scheduleSlots,
+	userScopes,
+} from "@repo/db/schema"
 
 import { AuditService } from "@/common/audit/audit.service"
 import { db } from "@/common/database/database.client"
@@ -22,6 +33,37 @@ import type {
 } from "@/modules/v1/migration/import-rules"
 
 const AUDIT_DOMAIN_LOCATIONS = "locations"
+
+/** RON-251: what can hold a Location, with the words used in the refusal. */
+const LOCATION_REFERENCE_LABELS = {
+	bookings: ["booking", "bookings"],
+	slots: ["schedule slot", "schedule slots"],
+	scopes: ["staff scope", "staff scopes"],
+	kiosks: ["kiosk", "kiosks"],
+	collectionReports: ["collection report", "collection reports"],
+	documents: ["issued document", "issued documents"],
+	documentSequences: ["document number sequence", "document number sequences"],
+	expediteRequests: ["expedite request", "expedite requests"],
+	legacyCodes: ["legacy code mapping", "legacy code mappings"],
+} as const
+
+type LocationReferenceKey = keyof typeof LOCATION_REFERENCE_LABELS
+type LocationReference = { key: LocationReferenceKey; count: number }
+
+const LOCATION_REFERENCE_KEYS = Object.keys(LOCATION_REFERENCE_LABELS) as LocationReferenceKey[]
+
+/** `Location "MNL" cannot be deleted: it has 3 bookings and 1 staff scope. Disable ...` */
+export function locationInUseMessage(code: string, references: LocationReference[]): string {
+	const parts = references.map(({ key, count }) => {
+		const [singular, plural] = LOCATION_REFERENCE_LABELS[key]
+		return `${count} ${count === 1 ? singular : plural}`
+	})
+	const list =
+		parts.length <= 1
+			? parts.join("")
+			: `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`
+	return `Location "${code}" cannot be deleted: it has ${list}. Disable the location instead.`
+}
 
 @Injectable()
 export class LocationsService {
@@ -185,31 +227,84 @@ export class LocationsService {
 		})
 	}
 
+	/**
+	 * RON-251 (R103): a Location is deleted only when nothing points at it.
+	 * Every table with a foreign key to locations (and the legacy code
+	 * mappings, which hold the id without one) is counted inside the delete
+	 * transaction; any reference refuses the delete with the reasons listed
+	 * and a pointer to Disable. Both outcomes are audited as `location.delete`.
+	 */
 	async delete(
 		code: string,
 		actorId: string | null,
 		scope: ResolvedScope = NATIONWIDE_SCOPE
-	): Promise<never> {
+	): Promise<{ success: true; code: string }> {
 		const [location] = await db.select().from(locations).where(eq(locations.code, code))
 		if (!location) {
 			throw new ORPCError("NOT_FOUND", { message: `Location "${code}" was not found` })
 		}
 		await this.requireInScope(location, actorId, scope)
 
-		const reason =
-			"Locations cannot be safely deleted because booking references cannot yet be checked. Disable the location instead."
-		await this.auditService.record({
-			domain: AUDIT_DOMAIN_LOCATIONS,
-			action: "location.delete",
-			outcome: "denied",
-			actorId,
-			targetType: "location",
-			targetId: code,
-			oldValue: this.auditValue(location),
-			newValue: null,
-			reason,
+		const refusal = await db.transaction(async tx => {
+			// Lock the row so no booking, slot or scope can be added while we count.
+			await tx.execute(
+				sql`SELECT 1 FROM ${locations} WHERE ${locations.id} = ${location.id} FOR UPDATE`
+			)
+			const references = await this.countReferences(tx, location.id)
+			if (references.length > 0) return locationInUseMessage(location.code, references)
+
+			await tx.delete(locations).where(eq(locations.id, location.id))
+			await this.auditService.record(
+				{
+					domain: AUDIT_DOMAIN_LOCATIONS,
+					action: "location.delete",
+					actorId,
+					targetType: "location",
+					targetId: location.code,
+					oldValue: this.auditValue(location),
+					newValue: null,
+				},
+				tx
+			)
+			return null
 		})
-		throw new ORPCError("CONFLICT", { message: reason })
+
+		if (refusal) {
+			await this.auditService.record({
+				domain: AUDIT_DOMAIN_LOCATIONS,
+				action: "location.delete",
+				outcome: "denied",
+				actorId,
+				targetType: "location",
+				targetId: location.code,
+				oldValue: this.auditValue(location),
+				newValue: null,
+				reason: refusal,
+			})
+			throw new ORPCError("CONFLICT", { message: refusal })
+		}
+		return { success: true, code: location.code }
+	}
+
+	/** Non-zero reference counts for one Location, in a fixed, readable order. */
+	private async countReferences(tx: DbTx, locationId: number): Promise<LocationReference[]> {
+		const result = await tx.execute<Record<LocationReferenceKey, number>>(sql`
+			SELECT
+				(SELECT count(*)::int FROM ${bookingItems} WHERE ${bookingItems.locationId} = ${locationId}) AS "bookings",
+				(SELECT count(*)::int FROM ${scheduleSlots} WHERE ${scheduleSlots.locationId} = ${locationId}) AS "slots",
+				(SELECT count(*)::int FROM ${userScopes} WHERE ${userScopes.locationId} = ${locationId}) AS "scopes",
+				(SELECT count(*)::int FROM ${kioskDevices} WHERE ${kioskDevices.locationId} = ${locationId}) AS "kiosks",
+				(SELECT count(*)::int FROM ${collectionReports} WHERE ${collectionReports.locationId} = ${locationId}) AS "collectionReports",
+				(SELECT count(*)::int FROM ${documents} WHERE ${documents.issuingLocationId} = ${locationId}) AS "documents",
+				(SELECT count(*)::int FROM ${documentSequences} WHERE ${documentSequences.locationId} = ${locationId}) AS "documentSequences",
+				(SELECT count(*)::int FROM ${expediteRequests} WHERE ${expediteRequests.locationId} = ${locationId}) AS "expediteRequests",
+				(SELECT count(*)::int FROM ${legacyCodeMappings} WHERE ${legacyCodeMappings.kind} = 'location' AND ${legacyCodeMappings.targetId} = ${locationId}) AS "legacyCodes"
+		`)
+		const row = result.rows[0]
+		if (!row) return []
+		return LOCATION_REFERENCE_KEYS.map(key => ({ key, count: Number(row[key] ?? 0) })).filter(
+			reference => reference.count > 0
+		)
 	}
 
 	/**

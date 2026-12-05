@@ -956,11 +956,16 @@ export {
 // ADM-10: major configuration changes held for Super Admin approval.
 export { changeRequestsContract } from "./modules/v1/change-requests/change-requests.contract.js"
 export {
+	APPROVAL_SETTING_CHANGE_TYPE,
 	CHANGE_REQUEST_STATUSES,
 	CHANGE_REQUEST_TYPES,
 	CHANGE_REQUEST_TYPE_LABELS,
+	HELD_CHANGE_REQUEST_TYPES,
+	HeldChangeRequestTypeSchema,
 	MAX_CHANGE_REJECTION_REASON_LENGTH,
+	MIN_CHANGE_APPROVERS,
 	ChangeApprovalSettingSchema,
+	ChangeApproversSchema,
 	ChangeRequestIdParamSchema,
 	ChangeRequestSchema,
 	ChangeRequestStatusSchema,
@@ -970,9 +975,11 @@ export {
 	SetChangeApprovalSettingSchema,
 	pendingChangeRequestField,
 	type ChangeApprovalSetting,
+	type ChangeApprovers,
 	type ChangeRequest,
 	type ChangeRequestStatus,
 	type ChangeRequestType,
+	type HeldChangeRequestType,
 	type ListChangeRequestsRequest,
 	type RejectChangeRequest,
 	type SetChangeApprovalSetting,
@@ -994,3 +1001,39 @@ export {
 } from "./modules/v1/payments/payment-exceptions.schema.js"
 export { settlementContract } from "./modules/v1/payments/settlement.contract.js"
 export * from "./modules/v1/payments/settlement.schema.js"
+
+// RON-244: archived notification and payment event retrieval.
+export { archiveContract } from "./modules/v1/archive/archive.contract.js"
+export {
+	ARCHIVE_RETRIEVAL_CLASSES,
+	MAX_ARCHIVE_RETRIEVAL_RESULTS,
+	ArchivedNotificationSchema,
+	ArchivedNotificationsResponseSchema,
+	ArchivedPaymentEventSchema,
+	ArchivedPaymentEventsResponseSchema,
+	ArchiveExportRequestSchema,
+	ArchiveExportResponseSchema,
+	ArchiveRetrievalClassSchema,
+	ArchiveSearchRequestSchema,
+	type ArchivedNotification,
+	type ArchivedNotificationsResponse,
+	type ArchivedPaymentEvent,
+	type ArchivedPaymentEventsResponse,
+	type ArchiveExportRequest,
+	type ArchiveExportResponse,
+	type ArchiveRetrievalClass,
+	type ArchiveSearchRequest,
+} from "./modules/v1/archive/archive.schema.js"
+
+// RON-289: Demo SMS inbox (DEMO_MODE only).
+export { demoSmsContract } from "./modules/v1/demo-sms/demo-sms.contract.js"
+export {
+	DEMO_SMS_LABEL,
+	MAX_DEMO_SMS_MESSAGES,
+	DemoSmsInboxSchema,
+	DemoSmsMessageSchema,
+	ListDemoSmsRequestSchema,
+	type DemoSmsInbox,
+	type DemoSmsMessage,
+	type ListDemoSmsRequest,
+} from "./modules/v1/demo-sms/demo-sms.schema.js"

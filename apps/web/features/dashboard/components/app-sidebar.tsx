@@ -48,6 +48,7 @@ import {
 import { cn } from "@/core/lib/utils"
 import { useSignOutMutation } from "@/features/auth/api/session.hooks"
 import { getAccessibleNavItems, getActiveNavHref } from "@/features/dashboard/lib/nav-items"
+import { DemoSmsNav } from "@/features/demo-sms/components/demo-sms-nav"
 
 interface SidebarUser {
 	name: string | null
@@ -207,6 +208,8 @@ export function AppSidebar({ user, access }: AppSidebarProps) {
 						</SidebarGroup>
 					</Collapsible>
 				) : null}
+				{/* RON-289: demo tools, a separate block shown only in demo mode. */}
+				<DemoSmsNav access={access} pathname={pathname} onSelect={closeMobileSidebarOnSelect} />
 			</SidebarContent>
 			<SidebarFooter>
 				<SidebarMenu>

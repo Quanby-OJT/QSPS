@@ -28,7 +28,6 @@ import {
 	scheduleSlots,
 	services,
 	users,
-	userScopes,
 } from "@repo/db/schema"
 
 import { AuditService } from "@/common/audit/audit.service"
@@ -103,6 +102,17 @@ interface StaffLocation {
 	name: string
 }
 
+/** RON-252: whether the Scope reaches any Location at all. */
+function hasAnyStation(scope: ResolvedScope): boolean {
+	return scope.nationwide || scope.entries.length > 0
+}
+
+/** RON-252: the Location ids a Scope names, or null when it covers every Location. */
+function scopedLocationIds(scope: ResolvedScope): number[] | null {
+	if (scope.nationwide || scope.entries.some(entry => entry.locationId === null)) return null
+	return [...new Set(scope.entries.map(entry => entry.locationId as number))]
+}
+
 /**
  * BOQ staff assessment (PRC-1, TOR §VIII.3).
  *
@@ -130,11 +140,17 @@ export class ProcessingService {
 		now: Date = new Date(),
 		scope: ResolvedScope = NATIONWIDE_SCOPE
 	): Promise<ProcessingQueue> {
-		const staffId = requireActor(actorId)
+		requireActor(actorId)
 		const date = input.date ?? manilaDateOf(now)
-		const location = await this.staffLocation(staffId)
+		// RON-252: every Location in the caller's Scope is a station; the UI
+		// picks the active one (`locationId`), else the first by name.
+		const stations = await this.stationLocations(scope)
+		const location =
+			input.locationId === undefined
+				? (stations[0] ?? null)
+				: (stations.find(station => station.id === input.locationId) ?? null)
 		if (!location) {
-			return { location: null, date, items: [] }
+			return { location: null, locations: stations, date, items: [] }
 		}
 
 		const dayStart = manilaDateTimeToUtc(date, "00:00")
@@ -172,6 +188,7 @@ export class ProcessingService {
 
 		return {
 			location,
+			locations: stations,
 			date,
 			items: rows.map(row => ({
 				...row,
@@ -187,11 +204,9 @@ export class ProcessingService {
 		scope: ResolvedScope = NATIONWIDE_SCOPE
 	): Promise<ProcessingItem> {
 		const staffId = requireActor(actorId)
-		// PRC-3: reading needs only Scope, not a station, so a head whose Scope
-		// covers several Locations can open an item to approve it.
-		await this.requireItemInScope(input.bookingItemId, staffId, "booking_item.read", scope, {
-			requireStation: false,
-		})
+		// PRC-3: reading needs only Scope, so a head whose Scope covers several
+		// Locations can open an item to approve it.
+		await this.requireItemInScope(input.bookingItemId, staffId, "booking_item.read", scope)
 		return this.loadItem(input.bookingItemId)
 	}
 
@@ -199,9 +214,12 @@ export class ProcessingService {
 	 * Check a client in by Reference Number (from the QR code or typed).
 	 * Refused with "Payment required" unless the Booking is paid (Annex B).
 	 */
-	async checkIn(input: CheckInInput, actorId: string | null): Promise<CheckInResponse> {
+	async checkIn(
+		input: CheckInInput,
+		actorId: string | null,
+		scope: ResolvedScope = NATIONWIDE_SCOPE
+	): Promise<CheckInResponse> {
 		const staffId = requireActor(actorId)
-		const location = await this.staffLocation(staffId)
 
 		const [booking] = await db
 			.select({ id: bookings.id })
@@ -213,7 +231,8 @@ export class ProcessingService {
 				message: `No booking has the reference number ${input.referenceNumber}`,
 			})
 		}
-		if (!location) {
+		// RON-252: a staff user with no Location in Scope has no station at all.
+		if (!hasAnyStation(scope)) {
 			await this.recordDenial(
 				staffId,
 				"booking_item.check_in",
@@ -226,8 +245,22 @@ export class ProcessingService {
 			})
 		}
 
+		const locationId = await this.checkInLocation(booking.id, input, scope)
+		if (locationId === null) {
+			await this.recordDenial(
+				staffId,
+				"booking_item.check_in",
+				"booking",
+				booking.id,
+				"outside_scope"
+			)
+			throw new ORPCError("NOT_FOUND", {
+				message: `No booking ${input.referenceNumber} at your location`,
+			})
+		}
+
 		const result = await db.transaction(tx =>
-			this.bookingService.checkInItems(tx, booking.id, location.id, staffId)
+			this.bookingService.checkInItems(tx, booking.id, locationId, staffId)
 		)
 
 		if (!result.ok && result.reason === "no_items_here") {
@@ -458,9 +491,7 @@ export class ProcessingService {
 	): Promise<ProcessingItem> {
 		const approverId = requireActor(actorId)
 		const action = input.decision === "approve" ? "assessment.approve" : "assessment.send_back"
-		await this.requireItemInScope(input.bookingItemId, approverId, action, scope, {
-			requireStation: false,
-		})
+		await this.requireItemInScope(input.bookingItemId, approverId, action, scope)
 
 		const [cleared] = await db
 			.select({ staffId: assessments.staffId })
@@ -547,9 +578,7 @@ export class ProcessingService {
 		scope: ResolvedScope = NATIONWIDE_SCOPE
 	): Promise<ProcessingItem> {
 		const approverId = requireActor(actorId)
-		await this.requireItemInScope(input.bookingItemId, approverId, "assessment.override", scope, {
-			requireStation: false,
-		})
+		await this.requireItemInScope(input.bookingItemId, approverId, "assessment.override", scope)
 
 		await this.documentService.assertPeClearancePermission(input.bookingItemId, approverId)
 		await db.transaction(async tx => {
@@ -670,34 +699,57 @@ export class ProcessingService {
 	}
 
 	/**
-	 * The staff user's Location from `user_scopes`, or null when they have none.
-	 *
-	 * PRC-1 supports one Location per staff user: the first scope row that names
-	 * a Location. A row with a null `location_id` ("all Locations") and several
-	 * Locations per user are handled by ADM-2's `ScopeService`.
+	 * RON-252: the Locations a staff user can work at, from their Scope (ADM-2).
+	 * Nationwide roles and a Scope row with no Location mean every active
+	 * Location; otherwise each Location named in a Scope row. Sorted by name.
+	 * Replaces PRC-1's "first scope row" lookup, which ignored every other row.
 	 */
-	private async staffLocation(staffId: string): Promise<StaffLocation | null> {
-		const [row] = await db
+	async stationLocations(scope: ResolvedScope): Promise<StaffLocation[]> {
+		if (!hasAnyStation(scope)) return []
+		const ids = scopedLocationIds(scope)
+		return db
 			.select({ id: locations.id, name: locations.name })
-			.from(userScopes)
-			.innerJoin(locations, eq(locations.id, userScopes.locationId))
-			.where(eq(userScopes.userId, staffId))
-			.orderBy(asc(userScopes.id))
-			.limit(1)
-		return row ?? null
+			.from(locations)
+			.where(ids === null ? eq(locations.isActive, true) : inArray(locations.id, ids))
+			.orderBy(asc(locations.name))
 	}
 
 	/**
-	 * 404 unless the item exists, is at the caller's Location, and its Service
-	 * Category is in the caller's Scope (ADM-2). A refused attempt on an item
-	 * that does exist is audited as denied.
+	 * RON-252: where to check a booking in. The active Location the UI sent,
+	 * when the caller's Scope covers it; otherwise the booking's own Locations
+	 * that the Scope covers, earliest item first. Null when none is covered.
+	 */
+	private async checkInLocation(
+		bookingId: number,
+		input: CheckInInput,
+		scope: ResolvedScope
+	): Promise<number | null> {
+		if (input.locationId !== undefined) {
+			return inScope(scope, { locationId: input.locationId }) ? input.locationId : null
+		}
+		const rows = await db
+			.select({ locationId: bookingItems.locationId })
+			.from(bookingItems)
+			.where(eq(bookingItems.bookingId, bookingId))
+			.orderBy(asc(bookingItems.id))
+		const covered = rows.find(row => inScope(scope, { locationId: row.locationId }))
+		return covered?.locationId ?? null
+	}
+
+	/**
+	 * 404 unless the item exists and its Location and Service Category are in
+	 * the caller's Scope (ADM-2). A refused attempt on an item that does exist
+	 * is audited as denied.
+	 *
+	 * RON-252: a station is any Location in the caller's Scope, so the Scope
+	 * check is also the station check; officers scoped to several Locations
+	 * can work at each of them, and nationwide roles at all of them.
 	 */
 	async requireItemInScope(
 		bookingItemId: number,
 		staffId: string,
 		action: string,
-		scope: ResolvedScope = NATIONWIDE_SCOPE,
-		options: { requireStation: boolean } = { requireStation: true }
+		scope: ResolvedScope = NATIONWIDE_SCOPE
 	): Promise<void> {
 		const [item] = await db
 			.select({
@@ -714,21 +766,12 @@ export class ProcessingService {
 		if (
 			!inScope(scope, { serviceCategoryId: item.serviceCategoryId, locationId: item.locationId })
 		) {
-			await this.recordDenial(staffId, action, "booking_item", bookingItemId, "outside_scope")
-			throw itemNotFound()
-		}
-		// Approvers and readers act on any item in Scope; officers' changes also
-		// need the item to be at their station (PRC-1).
-		if (!options.requireStation) return
-
-		const location = await this.staffLocation(staffId)
-		if (!location || location.id !== item.locationId) {
 			await this.recordDenial(
 				staffId,
 				action,
 				"booking_item",
 				bookingItemId,
-				location ? "outside_scope" : "no_location"
+				hasAnyStation(scope) ? "outside_scope" : "no_location"
 			)
 			throw itemNotFound()
 		}
@@ -863,9 +906,7 @@ export class ProcessingService {
 		scope: ResolvedScope = NATIONWIDE_SCOPE
 	): Promise<AnswerFile> {
 		const staffId = requireActor(actorId)
-		await this.requireItemInScope(bookingItemId, staffId, "form_upload.read", scope, {
-			requireStation: false,
-		})
+		await this.requireItemInScope(bookingItemId, staffId, "form_upload.read", scope)
 
 		const [submission] = await db
 			.select({

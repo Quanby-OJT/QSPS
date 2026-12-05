@@ -102,3 +102,15 @@ export function useSetLocationActiveMutation() {
 		onSuccess: refresh,
 	})
 }
+
+/** RON-251: deletes an unreferenced location; a referenced one is refused (409) with the reasons. */
+export function useDeleteLocationMutation() {
+	const refresh = useRefreshLocationQueries()
+	return useMutation({
+		mutationFn: (code: string) =>
+			apiFetch<{ success: boolean; code: string }>(`/locations/${encodeURIComponent(code)}`, {
+				method: "DELETE",
+			}),
+		onSuccess: refresh,
+	})
+}
