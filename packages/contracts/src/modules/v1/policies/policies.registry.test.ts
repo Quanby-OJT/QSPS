@@ -20,6 +20,7 @@ describe("policy registry (ADM-6, ADM-8)", () => {
 				"booking.max_reschedules",
 				"booking.reschedule_min_hours_before",
 				"booking.expedite_enabled",
+				"booking.client_reschedule_enabled",
 				"booking.vip_daily_limit",
 				"payment.forfeit_on_no_show",
 				"payment.refund_window_days",
@@ -45,6 +46,17 @@ describe("policy registry (ADM-6, ADM-8)", () => {
 			expect(policyValueSchema(definition).safeParse(definition.defaultValue).success).toBe(true)
 		}
 	)
+
+	// RON-291 (R113): self-reschedule stays on unless an admin turns it off.
+	it("registers booking.client_reschedule_enabled as a boolean that defaults to on", () => {
+		expect(getPolicyDefinition("booking.client_reschedule_enabled")).toMatchObject({
+			area: "booking",
+			type: "boolean",
+			defaultValue: true,
+		})
+		expect(validatePolicyValue("booking.client_reschedule_enabled", false).ok).toBe(true)
+		expect(validatePolicyValue("booking.client_reschedule_enabled", "no").ok).toBe(false)
+	})
 
 	it("keeps the AUTH-3 env defaults", () => {
 		expect(getPolicyDefinition("auth.lockout_threshold")?.defaultValue).toBe(5)

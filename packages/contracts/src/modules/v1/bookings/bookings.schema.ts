@@ -131,6 +131,8 @@ export const BookingSchema = z.object({
 	createdAt: dateField,
 	/** BKG-5: booking.max_reschedules, so the client hides Reschedule once an item has used them all. */
 	rescheduleLimit: z.number().int().min(0).optional(),
+	/** RON-291: booking.client_reschedule_enabled; when false the client hides Reschedule. */
+	clientRescheduleEnabled: z.boolean().optional(),
 	items: z.array(BookingItemSchema).min(1),
 })
 

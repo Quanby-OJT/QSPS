@@ -268,6 +268,7 @@ export function BookingDetailContent({
 											: itemStatusLabel(item.status)}
 									</Badge>
 									{onReschedule &&
+									booking.clientRescheduleEnabled !== false &&
 									item.status === "booked" &&
 									(booking.rescheduleLimit === undefined ||
 										item.rescheduleCount < booking.rescheduleLimit) &&

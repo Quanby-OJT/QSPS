@@ -176,6 +176,8 @@ export function UnpaidBookingDetails({
 								</p>
 							</div>
 							{item.status === "booked" &&
+							// RON-291: hidden while admins have turned client self-reschedule off.
+							booking.clientRescheduleEnabled !== false &&
 							(booking.rescheduleLimit === undefined ||
 								item.rescheduleCount < booking.rescheduleLimit) ? (
 								<Button

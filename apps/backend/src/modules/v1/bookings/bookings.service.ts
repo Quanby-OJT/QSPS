@@ -1202,6 +1202,7 @@ export class BookingService {
 	 * BKG-5: moves one `booked` item in a `pending_payment` or `paid` Booking
 	 * to another active, non-full Schedule Slot for the same Service and Location.
 	 *
+	 * Refused (409) when the Policy `booking.client_reschedule_enabled` is off (RON-291).
 	 * Enforces `booking.max_reschedules` and `booking.reschedule_min_hours_before`,
 	 * locks both slots in ascending `id` order (`Flow B`), adjusts both `booked_count`
 	 * values, increments `booking_items.reschedule_count`, records an audit entry,
@@ -1217,10 +1218,19 @@ export class BookingService {
 			throw new ORPCError("UNAUTHORIZED", { message: "Sign in to reschedule an appointment" })
 		}
 
-		const [maxReschedules, minHoursBefore] = await Promise.all([
+		const [clientRescheduleEnabled, maxReschedules, minHoursBefore] = await Promise.all([
+			this.policyService.get("booking.client_reschedule_enabled"),
 			this.policyService.get("booking.max_reschedules"),
 			this.policyService.get("booking.reschedule_min_hours_before"),
 		])
+
+		// RON-291 (R113): admins can turn self-reschedule off. Staff reschedule
+		// (staffRescheduleItem, bookings.all:reschedule) does not read this policy.
+		if (!clientRescheduleEnabled) {
+			throw new ORPCError("CONFLICT", {
+				message: "Rescheduling online is turned off. Contact BOQ to move your appointment.",
+			})
+		}
 
 		const denied = await db.transaction(async tx => {
 			const [owned] = await tx
@@ -2724,6 +2734,18 @@ export class BookingService {
 		})
 	}
 
+	/**
+	 * RON-291 (R113): whether clients may reschedule their own bookings, so the
+	 * client hides Reschedule when it is off. Left out when the policy cannot be read.
+	 */
+	private async clientRescheduleEnabled(): Promise<boolean | undefined> {
+		try {
+			return await this.policyService.get("booking.client_reschedule_enabled")
+		} catch {
+			return undefined
+		}
+	}
+
 	/** One Booking with its items, as the API returns it. */
 	/** BKG-5: the reschedule limit shown to the client; left out when the policy cannot be read. */
 	private async rescheduleLimit(): Promise<number | undefined> {
@@ -2778,6 +2800,7 @@ export class BookingService {
 			cancelledAt: booking.cancelledAt,
 			createdAt: booking.createdAt,
 			rescheduleLimit: await this.rescheduleLimit(),
+			clientRescheduleEnabled: await this.clientRescheduleEnabled(),
 			items,
 		}
 	}
