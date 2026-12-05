@@ -1,7 +1,6 @@
 /* eslint-disable no-console -- CLI entrypoint: stdout/stderr is this script's only UI. */
 import "dotenv/config"
 
-import { randomBytes, scryptSync } from "node:crypto"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { eq, inArray } from "drizzle-orm"
@@ -22,11 +21,14 @@ import {
 import {
 	ALLOW_REMOTE_SEED_ENV,
 	assertSeedAllowed,
+	DEFAULT_SEED_PASSWORD_NOTICE,
 	FORCE_PASSWORD_FLAG,
 	hasForcePasswordFlag,
 	resolveSeedPassword,
 	SeedRefusedError,
 } from "./seed-guard.js"
+import { SEED_DEFAULT_PASSWORD_ENV } from "./seed/demo-env.js"
+import { hashSeedPassword } from "./seed/password.js"
 
 /**
  * RON-257 (R036, R048): development-only fixtures, opt-in.
@@ -38,7 +40,8 @@ import {
  * Refused for NODE_ENV=production and NODE_ENV=staging, and for any non-local
  * database (same rule as db:seed). Idempotent: re-running leaves one role,
  * one user and one Scope row. An existing password is kept unless
- * --force-password is passed.
+ * --force-password is passed. The password follows the demo seed's rule for
+ * non-admin accounts (RON-282): SEED_DEFAULT_PASSWORD, else "password123".
  */
 
 export const RPT4_SCOPE_TEST_ROLE = "RPT-4 Scope Test Staff"
@@ -57,7 +60,8 @@ const REFUSED_NODE_ENVS = new Set(["production", "staging"])
 export interface DevFixturesPlan {
 	databaseUrl: string
 	password: string
-	passwordGenerated: boolean
+	/** True when SEED_DEFAULT_PASSWORD is unset and DEFAULT_SEED_PASSWORD is used. */
+	passwordIsDefault: boolean
 	forcePassword: boolean
 }
 
@@ -88,25 +92,13 @@ export function prepareDevFixtures(
 		allowRemote: env[ALLOW_REMOTE_SEED_ENV] === "true",
 	})
 
-	const { password, generated } = resolveSeedPassword(env.SEED_ADMIN_PASSWORD)
+	const { password, usedDefault } = resolveSeedPassword(env[SEED_DEFAULT_PASSWORD_ENV])
 	return {
 		databaseUrl,
 		password,
-		passwordGenerated: generated,
+		passwordIsDefault: usedDefault,
 		forcePassword: hasForcePasswordFlag(argv),
 	}
-}
-
-/** Same scrypt encoding as `hashPassword` in seed.ts (and Better Auth). */
-function hashPassword(password: string): string {
-	const saltHex = randomBytes(16).toString("hex")
-	const key = scryptSync(password.normalize("NFKC"), saltHex, 64, {
-		N: 16384,
-		r: 16,
-		p: 1,
-		maxmem: 128 * 16384 * 16 * 2,
-	})
-	return `${saltHex}:${key.toString("hex")}`
 }
 
 async function seedDevFixtures() {
@@ -164,13 +156,13 @@ async function seedDevFixtures() {
 						providerId: "credential",
 						accountId: RPT4_SCOPE_TEST_USER_ID,
 						userId: RPT4_SCOPE_TEST_USER_ID,
-						password: hashPassword(plan.password),
+						password: hashSeedPassword(plan.password),
 						createdAt: now,
 						updatedAt: now,
 					})
 					.onConflictDoUpdate({
 						target: [accounts.providerId, accounts.accountId],
-						set: { password: hashPassword(plan.password), updatedAt: now },
+						set: { password: hashSeedPassword(plan.password), updatedAt: now },
 					})
 				passwordWritten = true
 			}
@@ -228,9 +220,9 @@ async function seedDevFixtures() {
 
 		const credentialNote = !passwordWritten
 			? `Existing password left untouched (re-run with ${FORCE_PASSWORD_FLAG} to reset it).`
-			: plan.passwordGenerated
-				? `Generated password (shown once, not stored anywhere): ${plan.password}`
-				: "Password taken from SEED_ADMIN_PASSWORD (not printed)."
+			: plan.passwordIsDefault
+				? DEFAULT_SEED_PASSWORD_NOTICE
+				: `Password taken from ${SEED_DEFAULT_PASSWORD_ENV} (not printed).`
 		console.log(
 			`Dev fixtures ready: role "${RPT4_SCOPE_TEST_ROLE}" and ${RPT4_SCOPE_TEST_EMAIL} scoped to ${RPT4_SCOPE_LOCATION_CODE}.\n${credentialNote}`
 		)

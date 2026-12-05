@@ -7,7 +7,7 @@ import {
 	RPT4_SCOPE_TEST_EMAIL,
 	RPT4_SCOPE_TEST_ROLE,
 } from "./seed-dev-fixtures.js"
-import { SeedRefusedError } from "./seed-guard.js"
+import { DEFAULT_SEED_PASSWORD, SeedRefusedError } from "./seed-guard.js"
 
 // RON-257 (R036, R048): the RPT-4 test account is opt-in and local only.
 
@@ -18,7 +18,7 @@ function env(overrides: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
 	return {
 		NODE_ENV: "development",
 		DATABASE_URL: LOCAL_URL,
-		SEED_ADMIN_PASSWORD: "fixture-plan-password",
+		SEED_DEFAULT_PASSWORD: "fixture-plan-password",
 		...overrides,
 	}
 }
@@ -41,9 +41,18 @@ describe("prepareDevFixtures", () => {
 		expect(prepareDevFixtures(env(), ["--force-password"])).toEqual({
 			databaseUrl: LOCAL_URL,
 			password: "fixture-plan-password",
-			passwordGenerated: false,
+			passwordIsDefault: false,
 			forcePassword: true,
 		})
+	})
+
+	it("falls back to the shared default seed password like the demo seed (RON-282)", () => {
+		const plan = prepareDevFixtures(
+			env({ SEED_DEFAULT_PASSWORD: undefined, SEED_ADMIN_PASSWORD: "admin-only" }),
+			[]
+		)
+		expect(plan.password).toBe(DEFAULT_SEED_PASSWORD)
+		expect(plan.passwordIsDefault).toBe(true)
 	})
 })
 
