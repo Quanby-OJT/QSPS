@@ -283,13 +283,15 @@ add it to `appErrorMessage`, rather than formatting errors in a screen.
   the app. Screens pushed above the shell use go_router's normal back and the
   iOS edge swipe.
 - The Bookings tab has a "Book" button (extended FAB) for one-tap booking.
-- Routes the shell adds live in `lib/features/home/home_routes.dart`
-  (`/profile`), spread into the router with one line.
+- The Account tab lists WT-E's Account screens (`AccountActions`: Edit
+  profile, Change password, Mobile number and SMS, Two-step verification),
+  which live in `lib/features/profile/account_routes.dart`. The old
+  `/profile` page is gone (it repeated the tab's header).
 - Home shows, in order: the booking awaiting payment (if any), the next
   visit with its QR code, quick actions, and the current announcement.
 - "Reset onboarding" is shown only when `!kReleaseMode`
-  (`showResetOnboarding`). The template feature tour is gone; `TourItem` is a
-  pass-through kept only until the last screens stop using it.
+  (`showResetOnboarding`). The template feature tour is gone (no `TourItem`,
+  no `showcaseview`).
 
 ## Demo mode banner
 
@@ -304,6 +306,9 @@ add it to `appErrorMessage`, rather than formatting errors in a screen.
 - Text: the server's `demoBannerText`, else
   "DEMO MODE: simulated payments and messages". Colours:
   `AppColors.warningContainer` / `onWarningContainer`.
+- `DemoSmsHint` ("Demo: codes appear in the demo SMS inbox.") goes next to a
+  texted code (mobile-number OTP, two-factor one-time code); it shows only
+  while demo mode is on.
 
 ## Page transitions
 
@@ -316,13 +321,24 @@ GoRoute(
 )
 ```
 
-- Every route uses `appPage(...)` (`AppPage` + `AppPageTransitionsBuilder`):
+- Every route uses `appPage(...)` (`AppPage` + `AppPageTransitionsBuilder`);
+  a route whose screen is picked in a block uses
+  `pageBuilder: appPageBuilder((context, state) { ... })`. A test fails on
+  any plain `builder:` in `app_router.dart` or a `*_routes.dart` file.
   Android and others fade and rise slightly (`AppMotion.durationStandard`,
   `enterCurve`); iOS keeps the native slide so the edge swipe goes back.
 - Reduced motion (`MediaQuery.disableAnimations`): no animation on Android, a
   plain fade on iOS.
 - Pages are named after the route path, like go_router's own pages, so
   analytics and breadcrumbs do not change.
+- Motion widgets (`lib/shared/widgets/app_motion.dart`), all still with
+  reduced motion:
+  - `AppStepSwitcher(step: index, child: ...)`: wizard steps fade and slide
+    in from the side the user is going.
+  - `SuccessCheck()`: a check that pops in once (booking done, payment
+    received).
+  - `AppHero(tag: AppHeroTags.bookingQr(ref), child: ...)`: shared elements
+    (booking QR Home <-> details, document number list -> document).
 - Press feedback: `AppCard(onTap:)` ripples, sinks to 98 % while pressed
   (not with reduced motion), can take keyboard focus and gives a selection
   haptic; `AppButton` gives a light haptic.
@@ -375,6 +391,10 @@ class _State extends ConsumerState<MyScreen> with SubmitGuard {
   `.name` (`lib/features/auth/presentation/utils/auth_validation.dart`).
 - Scrolling forms use
   `keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag`.
+- Forms that check answers themselves (the booking questions) call
+  `revealFirstQuestionError(context)`, built on `AppForm.reveal`. Their
+  inputs use `questionInputDecoration` (red border only) and the message is
+  drawn once, as a live region, by `QuestionScaffold`.
 
 ## Layout and orientation
 
@@ -387,6 +407,9 @@ class _State extends ConsumerState<MyScreen> with SubmitGuard {
 | `MaxWidthBox(child)` | Centres a child at most `AppSizes.maxContentWidth` (560) wide |
 | `contentPadding(context)` | List padding: 24 on a phone, wider on a tablet so content stays 560 wide and still scrolls edge to edge |
 | `centeredPadding(context)` | Same, with no side padding on a phone, for rows that bring their own margins (settings groups) |
+| `MinTapHeight(child)` | At least 48 dp tall, for long-pressable widgets such as `SelectableText` |
+
+- `AppRefreshList` uses `contentPadding` by default.
 
 - Decide layout from the space available (`LayoutBuilder`), never from the
   device type. Cards that put two things side by side stack them when narrow
@@ -409,7 +432,28 @@ class _State extends ConsumerState<MyScreen> with SubmitGuard {
   `iOSTapTargetGuideline`, `labeledTapTargetGuideline` and
   `textContrastGuideline`, in light and dark, plus no-overflow runs at
   360 x 640, 800 x 1280, 1280 x 800 and at 200 % text
-  (`test/features/home/layout_a11y_test.dart`). Add new key screens there.
+  (`test/features/home/layout_a11y_test.dart` for the shell and sign-in,
+  `test/a11y/phase2_screens_test.dart` for booking, payment, history,
+  verification, expedite and account screens). Add new key screens there.
 - A tappable card that holds several texts can pass `semanticLabel` to be
   read as one short button label.
 - Headings on a page use `Semantics(header: true)`.
+
+## Strings and formats (localization readiness)
+
+- English only for now (no `fil` ARB). Strings live in
+  `lib/l10n/app_en.arb`; `flutter gen-l10n` (also run by `flutter pub get`,
+  see `l10n.yaml`) writes `lib/l10n/gen/`. The app registers
+  `AppLocalizations.localizationsDelegates`.
+- A plain string: `const AppText(AppString.key)` (`AppString` in
+  `lib/l10n/app_string.dart`; add the key there and to the ARB). A string
+  with values: `Text(context.l10n.key(value))` with ARB placeholders.
+  `context.l10n` falls back to English when no delegate is above (bare
+  `MaterialApp` in tests).
+- `test/l10n/no_hard_coded_strings_test.dart` fails on a string literal
+  passed to `Text(` in `lib/features` (small allow-list for value-only text).
+- Dates and amounts: `formatPesos` (`₱1,234.00`) and `manila_time.dart`
+  (Manila clock, "Wednesday, December 2, 2026", "8:00 AM") only;
+  `test/l10n/ph_formats_test.dart` checks them against `intl` and fails on
+  ad-hoc `DateFormat`, `NumberFormat`, `toStringAsFixed`, `toLocal()` or a
+  `'₱` literal in `lib/features`.
