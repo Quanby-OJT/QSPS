@@ -523,4 +523,58 @@ describe("ChangeApprovalService", () => {
 			expect(policy.writeChangeApprovalRequired).not.toHaveBeenCalled()
 		})
 	})
+
+	// RON-254 (R209): one Super Admin cannot approve their own requests.
+	describe("approvers", () => {
+		it("warns while fewer than two active approvers exist", async () => {
+			fakeDatabase([], ["super-1"])
+
+			await expect(service.approvers()).resolves.toEqual({
+				approverCount: 1,
+				minimum: 2,
+				belowMinimum: true,
+			})
+		})
+
+		it("clears the warning once a second approver exists", async () => {
+			fakeDatabase([], ["super-1", "super-2"])
+
+			await expect(service.approvers()).resolves.toMatchObject({
+				approverCount: 2,
+				belowMinimum: false,
+			})
+		})
+
+		it("lets a second approver, added later, approve a request made while only one existed", async () => {
+			service.register("service_fee", jest.fn().mockResolvedValue(undefined))
+			// Made by the only approver: nobody else was told about it.
+			const made = fakeDatabase([[]], ["super-1"])
+			await service.submit("service_fee", change, "super-1")
+			expect(made.inserts).toHaveLength(1)
+			expect(enqueue).not.toHaveBeenCalled()
+
+			// admin2 is added later and approves it.
+			const later = fakeDatabase(
+				[
+					[requestRow({ requestedBy: "super-1" })],
+					[
+						{
+							request: requestRow({
+								requestedBy: "super-1",
+								status: "approved",
+								decidedBy: "super-2",
+								decidedAt: NOW,
+							}),
+							requestedByEmail: "admin@qsps.local",
+							decidedByEmail: "admin2@qsps.local",
+						},
+					],
+				],
+				["super-1", "super-2"]
+			)
+
+			await expect(service.approve(5, "super-2")).resolves.toMatchObject({ status: "approved" })
+			expect(later.updates[0]).toMatchObject({ status: "approved", decidedBy: "super-2" })
+		})
+	})
 })

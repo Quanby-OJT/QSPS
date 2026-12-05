@@ -8,7 +8,9 @@ import {
 	APPROVAL_SETTING_CHANGE_TYPE,
 	CHANGE_REQUEST_TYPE_LABELS,
 	CHANGE_REQUEST_TYPES,
+	MIN_CHANGE_APPROVERS,
 	type ChangeApprovalSetting,
+	type ChangeApprovers,
 	type ChangeRequest,
 	type ChangeRequestStatus,
 	type ChangeRequestType,
@@ -394,6 +396,23 @@ export class ChangeApprovalService {
 		return this.settings()
 	}
 
+	/**
+	 * RON-254 (R209): how many active staff can approve. Nobody may approve
+	 * their own request, so with fewer than two approvers a held change can
+	 * never be approved; the admin dashboard warns while that is the case.
+	 * Approval is checked when a request is decided, not when it was made,
+	 * so requests made while only one approver existed can be approved once a
+	 * second approver is added.
+	 */
+	async approvers(): Promise<ChangeApprovers> {
+		const approverCount = (await this.approverIds(db)).length
+		return {
+			approverCount,
+			minimum: MIN_CHANGE_APPROVERS,
+			belowMinimum: approverCount < MIN_CHANGE_APPROVERS,
+		}
+	}
+
 	/** One change request, with the emails of who asked and who decided. */
 	async get(id: number): Promise<ChangeRequest> {
 		const requester = alias(users, "requester")
@@ -491,7 +510,7 @@ export class ChangeApprovalService {
 	 * Active staff who can approve: Super Admin, and any role granted
 	 * `settings.changes:approve` or `settings:*`.
 	 */
-	private async approverIds(tx: ChangeTransaction): Promise<string[]> {
+	private async approverIds(tx: ChangeTransaction | typeof db): Promise<string[]> {
 		const rows = await tx
 			.selectDistinct({ id: users.id })
 			.from(users)

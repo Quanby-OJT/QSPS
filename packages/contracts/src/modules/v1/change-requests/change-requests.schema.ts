@@ -87,6 +87,17 @@ export const ChangeApprovalSettingSchema = z.object({
 	pendingChangeRequestId: z.number().int().nullable().optional(),
 })
 
+/** RON-254: change approval needs two people, so it needs at least two approvers. */
+export const MIN_CHANGE_APPROVERS = 2
+
+/** RON-254 (R209): how many active staff can approve held changes. */
+export const ChangeApproversSchema = z.object({
+	approverCount: z.number().int().nonnegative(),
+	minimum: z.number().int().positive(),
+	/** True while fewer than `minimum` approvers exist: held changes cannot be approved. */
+	belowMinimum: z.boolean(),
+})
+
 export const SetChangeApprovalSettingSchema = z.object({
 	type: ChangeRequestTypeSchema,
 	required: z.boolean(),
@@ -109,3 +120,4 @@ export type ListChangeRequestsRequest = z.infer<typeof ListChangeRequestsRequest
 export type RejectChangeRequest = z.infer<typeof RejectChangeRequestSchema>
 export type ChangeApprovalSetting = z.infer<typeof ChangeApprovalSettingSchema>
 export type SetChangeApprovalSetting = z.infer<typeof SetChangeApprovalSettingSchema>
+export type ChangeApprovers = z.infer<typeof ChangeApproversSchema>

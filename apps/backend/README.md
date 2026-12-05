@@ -212,6 +212,14 @@ From the repo root: `pnpm -F @repo/backend test:e2e`.
 | `pnpm test:e2e` | Run e2e tests (needs `pnpm db:seed` and `SEED_ADMIN_PASSWORD`; see above)  |
 | `pnpm test:cov` | Run tests with coverage                                                     |
 
+## Change approvals (ADM-10)
+
+Major configuration changes (service fees, policy values, role permissions, payment channels) are held in `change_requests` until a holder of `settings.changes:approve` approves them. Routes are under `/v1/settings/change-requests` and `/v1/settings/change-approval`; every route needs `settings.changes:approve`.
+
+**Two approvers are required (R209, RON-254).** Nobody may approve their own request (403, audited as `own_request`), so every environment needs **at least two active approvers**, normally two Super Admins. With one, held changes can never be approved. `GET /v1/settings/change-approval/approvers` returns `{ approverCount, minimum: 2, belowMinimum }`, and the admin dashboard shows a warning while `belowMinimum` is true. Approval is checked when a request is decided, so requests made while only one approver existed can be approved once a second approver is added. To add one, see "First Super Admin" in the root README.
+
+**Switching approval off is itself held (R209, R047, RON-253).** `PUT /v1/settings/change-approval` with `required: false` creates an `approval_setting` change request; approval stays on until a different approver approves it. Switching approval back on (`required: true`) applies at once, because it only makes changes stricter.
+
 ## Payments (PAY-1)
 
 Every payment gateway sits behind the `PaymentProvider` interface in

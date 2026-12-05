@@ -14,7 +14,7 @@ jest.mock("./change-approval.service", () => ({ ChangeApprovalService: jest.fn()
 describe("ChangeApprovalController", () => {
 	// RbacGuard reads this metadata and answers 403 plus a denied Audit Entry
 	// when the caller lacks the key: a System Admin, or any role but Super Admin.
-	it.each(["list", "approve", "reject", "settings", "setSetting"] as const)(
+	it.each(["list", "approve", "reject", "settings", "setSetting", "approvers"] as const)(
 		"requires settings.changes:approve on %s",
 		handler => {
 			expect(
