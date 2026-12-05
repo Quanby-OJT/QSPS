@@ -1,3 +1,5 @@
+import "dotenv/config"
+
 import { execSync } from "node:child_process"
 import path from "node:path"
 import { Pool } from "pg"
@@ -78,5 +80,32 @@ describe.skipIf(!enabled)("db:seed:demo against a throwaway database", () => {
 			`select count(*)::text as count from payments where provider_code = 'onsite' and is_simulated`
 		)
 		expect(Number(onsiteFlagged.rows[0]?.count)).toBe(0)
+	}, 600_000)
+
+	// Integration item 5 (RON-254 R209): the dashboard's "fewer than two approvers"
+	// warning must not show, and a pending fee change by one Super Admin can be
+	// approved by the other. Same approver rule as ChangeApprovalService.approverIds.
+	it("leaves two active approvers and a pending fee change the other one can approve", async () => {
+		if (!lastOutput) runSeedDemo()
+		const approvers = await pool.query<{ id: string }>(
+			`select distinct u.id from users u
+			 join user_roles ur on ur.user_id = u.id
+			 join roles r on r.id = ur.role_id
+			 left join role_permissions rp on rp.role_id = r.id
+			 left join permissions p on p.id = rp.permission_id
+			 where u.disabled_at is null and u.deleted_at is null
+			   and (r.name = 'Super Admin' or p.name = 'settings.changes:approve' or p.name = 'settings:*')`
+		)
+		const approverIds = approvers.rows.map(row => row.id)
+		expect(approverIds).toEqual(expect.arrayContaining(["seed-user-admin", "demo-staff-admin2"]))
+		expect(approverIds.length).toBeGreaterThanOrEqual(2)
+
+		const pending = await pool.query<{ requested_by: string }>(
+			`select requested_by from change_requests where type = 'service_fee' and status = 'pending'`
+		)
+		expect(pending.rows.length).toBeGreaterThan(0)
+		for (const row of pending.rows) {
+			expect(approverIds.filter(id => id !== row.requested_by).length).toBeGreaterThan(0)
+		}
 	}, 600_000)
 })
