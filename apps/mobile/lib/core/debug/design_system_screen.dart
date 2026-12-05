@@ -5,6 +5,7 @@ import 'package:mobile/core/theme/flex_theme_config.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
 import 'package:mobile/shared/widgets/app_dialog.dart';
+import 'package:mobile/shared/widgets/app_states.dart';
 import 'package:mobile/shared/widgets/app_text_field.dart';
 import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:mobile/shared/widgets/section_header.dart';
@@ -183,6 +184,23 @@ List<Widget> designSystemSections(BuildContext context) {
         TextButton(onPressed: () {}, child: const Text('Cancel')),
         FilledButton(onPressed: () {}, child: const Text('Sign out')),
       ],
+    ),
+    const SectionHeader(title: 'Loading, empty and error'),
+    const SkeletonCard(),
+    const SizedBox(height: AppSpacing.s8),
+    EmptyState(
+      icon: Icons.receipt_long_outlined,
+      title: 'No bookings yet',
+      message: 'EmptyState: always with an action.',
+      actionLabel: 'Book a service',
+      onAction: () {},
+    ),
+    ErrorState(message: 'ErrorState: a specific reason.', onRetry: () {}),
+    const SizedBox(height: AppSpacing.s8),
+    ErrorState(
+      message: 'ErrorState(compact: true) inside a card.',
+      onRetry: () {},
+      compact: true,
     ),
     const SectionHeader(title: 'Text field'),
     const AppTextField(

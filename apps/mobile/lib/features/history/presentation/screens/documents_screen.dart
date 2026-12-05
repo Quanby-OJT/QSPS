@@ -11,6 +11,7 @@ import 'package:mobile/features/history/presentation/providers/history_providers
 import 'package:mobile/features/history/presentation/screens/document_screen.dart';
 import 'package:mobile/features/history/presentation/widgets/history_widgets.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
+import 'package:mobile/shared/widgets/app_states.dart';
 
 /// "My Documents": every document issued to the client, newest first.
 class DocumentsScreen extends ConsumerWidget {
@@ -39,7 +40,10 @@ class DocumentsScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('My Documents')),
       body: SafeArea(
         child: documents.when(
-          loading: () => const LoadingView(label: 'Loading your documents'),
+          loading: () => const AppSkeletonList(
+            semanticLabel: 'Loading your documents',
+            itemBuilder: _documentSkeleton,
+          ),
           error: (_, _) => failed('Something went wrong. Please try again.'),
           data: (lookup) {
             final result = lookup.data;
@@ -57,7 +61,17 @@ class DocumentsScreen extends ConsumerWidget {
                   const SizedBox(height: AppSpacing.s12),
                 ],
                 if (items.isEmpty)
-                  const _EmptyDocuments()
+                  EmptyState(
+                    icon: Icons.description_outlined,
+                    title: 'No documents yet',
+                    message:
+                        'Certificates and permits issued to you after your '
+                        'visit appear here.',
+                    actionLabel: 'View my bookings',
+                    onAction: () => context.push(AppRoutes.transactions),
+                    secondaryActionLabel: 'Check again',
+                    onSecondaryAction: refresh,
+                  )
                 else
                   for (final document in items)
                     Padding(
@@ -73,40 +87,9 @@ class DocumentsScreen extends ConsumerWidget {
   }
 }
 
-class _EmptyDocuments extends StatelessWidget {
-  const _EmptyDocuments();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.s32),
-      child: Column(
-        children: [
-          Icon(
-            Icons.description_outlined,
-            size: 48,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-          const SizedBox(height: AppSpacing.s12),
-          Text(
-            'No documents yet',
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.s8),
-          Text(
-            'Certificates and permits issued to you after your visit appear '
-            'here.',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium,
-          ),
-        ],
-      ),
-    );
-  }
-}
+/// A document card has a type, a number and four short lines.
+Widget _documentSkeleton(BuildContext context, int index) =>
+    const SkeletonCard(lines: 5);
 
 class _DocumentCard extends StatelessWidget {
   const _DocumentCard({required this.document});

@@ -175,7 +175,8 @@ class _Availability extends ConsumerWidget {
     final availability = ref.watch(slotAvailabilityProvider(query));
 
     return availability.when(
-      loading: () => const LoadingView(label: 'Loading available times'),
+      loading: () =>
+          const StepSkeleton(label: 'Loading available times', count: 4),
       error: (_, _) => LoadFailedView(
         message: 'The available times could not be loaded.',
         onRetry: () => ref.invalidate(slotAvailabilityProvider(query)),

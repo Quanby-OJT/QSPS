@@ -12,6 +12,7 @@ import 'package:mobile/features/verification/data/verification_models.dart';
 import 'package:mobile/features/verification/presentation/providers/verification_providers.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
+import 'package:mobile/shared/widgets/app_states.dart';
 
 /// What the verification screen needs to open.
 class VerificationArgs {
@@ -42,7 +43,22 @@ class VerificationScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('Verification')),
       body: SafeArea(
         child: result.when(
-          loading: () => const LoadingView(label: 'Checking the document'),
+          // Laid out like the answer: a status banner, then a detail card.
+          loading: () => AppSkeletonList(
+            semanticLabel: 'Checking the document',
+            itemCount: 1,
+            header: const SkeletonCardFrame(
+              child: Row(
+                children: [
+                  AppSkeleton.circle(size: 40),
+                  SizedBox(width: AppSpacing.s12),
+                  Expanded(child: AppSkeleton(height: 18)),
+                ],
+              ),
+            ),
+            itemBuilder: (_, _) =>
+                const SkeletonCard(lines: 5, showChip: false),
+          ),
           error: (_, _) => failed('Something went wrong. Please try again.'),
           data: (lookup) {
             final outcome = lookup.data;

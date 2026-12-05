@@ -3,6 +3,7 @@ import 'package:mobile/core/theme/app_styles.dart';
 import 'package:mobile/features/bookings/data/booking_format.dart';
 import 'package:mobile/features/bookings/data/booking_models.dart';
 import 'package:mobile/shared/widgets/status_chip.dart';
+import 'package:mobile/shared/widgets/app_states.dart';
 
 export 'package:mobile/shared/widgets/status_chip.dart';
 
@@ -154,6 +155,8 @@ class DetailRow extends StatelessWidget {
 }
 
 /// A scrolling page that can always be pulled down to refresh.
+///
+/// Kept for the history screens; it is the shared [AppRefreshList].
 class RefreshableList extends StatelessWidget {
   const RefreshableList({
     super.key,
@@ -166,13 +169,6 @@ class RefreshableList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return RefreshIndicator(
-      onRefresh: onRefresh,
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(AppSpacing.s24),
-        children: children,
-      ),
-    );
+    return AppRefreshList(onRefresh: onRefresh, children: children);
   }
 }

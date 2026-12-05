@@ -6,6 +6,7 @@ import 'package:mobile/features/payments/data/payment_models.dart';
 import 'package:mobile/features/payments/presentation/providers/receipt_providers.dart';
 import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
+import 'package:mobile/shared/widgets/app_states.dart';
 
 /// What the receipt screen needs to open.
 class ReceiptArgs {
@@ -88,8 +89,9 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
             ),
             Expanded(
               child: receipt.when(
-                loading: () =>
-                    const LoadingView(label: 'Loading your e-Receipt'),
+                loading: () => const SkeletonDocumentPage(
+                  semanticLabel: 'Loading your e-Receipt',
+                ),
                 error: (_, _) =>
                     _failed('Something went wrong. Please try again.'),
                 data: (lookup) {

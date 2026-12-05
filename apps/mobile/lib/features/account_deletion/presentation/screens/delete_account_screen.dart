@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile/features/account_deletion/data/account_deletion_repository.dart';
 import 'package:mobile/features/auth/presentation/providers/auth_provider.dart';
 import 'package:mobile/shared/widgets/app_toast.dart';
+import 'package:mobile/shared/widgets/app_states.dart';
+import 'package:mobile/core/theme/app_styles.dart';
 
 /// AUTH-5: a client deletes their own account. Sign-in is disabled and
 /// personal details are removed; bookings, payments, receipts and documents
@@ -77,15 +79,22 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Delete account')),
       body: info.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) => const Center(
-          child: Padding(
-            padding: EdgeInsets.all(24),
-            child: Text(
-              "Couldn't load this page. Check your connection and try again.",
-              textAlign: TextAlign.center,
+        loading: () => AppSkeletonList(
+          semanticLabel: 'Loading',
+          itemCount: 2,
+          padding: const EdgeInsets.all(AppSpacing.s16),
+          itemBuilder: (_, _) => const SkeletonCard(lines: 2, showChip: false),
+        ),
+        error: (_, _) => ListView(
+          padding: const EdgeInsets.all(AppSpacing.s24),
+          children: [
+            ErrorState(
+              message:
+                  "Couldn't load this page. Check your connection and try "
+                  'again.',
+              onRetry: () => ref.invalidate(accountDeletionInfoProvider),
             ),
-          ),
+          ],
         ),
         data: (data) {
           if (!data.allowed) {

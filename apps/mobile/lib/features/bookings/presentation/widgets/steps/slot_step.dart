@@ -61,7 +61,8 @@ class SlotStep extends ConsumerWidget {
         ),
         const SizedBox(height: AppSpacing.s16),
         availability.when(
-          loading: () => const LoadingView(label: 'Loading available times'),
+          loading: () =>
+              const StepSkeleton(label: 'Loading available times', count: 4),
           error: (_, _) => LoadFailedView(
             message: 'The available times could not be loaded.',
             onRetry: () => ref.invalidate(slotAvailabilityProvider(query)),

@@ -6,6 +6,7 @@ import 'package:mobile/features/history/presentation/providers/history_providers
 import 'package:mobile/features/payments/data/payment_models.dart';
 import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
+import 'package:mobile/shared/widgets/app_states.dart';
 
 /// What the document screen needs to open.
 class DocumentArgs {
@@ -88,8 +89,9 @@ class _DocumentScreenState extends ConsumerState<DocumentScreen> {
             ),
             Expanded(
               child: document.when(
-                loading: () =>
-                    const LoadingView(label: 'Loading your document'),
+                loading: () => const SkeletonDocumentPage(
+                  semanticLabel: 'Loading your document',
+                ),
                 error: (_, _) =>
                     _failed('Something went wrong. Please try again.'),
                 data: (lookup) {

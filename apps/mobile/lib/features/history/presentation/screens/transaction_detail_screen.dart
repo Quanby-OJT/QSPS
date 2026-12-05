@@ -17,6 +17,7 @@ import 'package:mobile/features/payments/presentation/providers/pay_controller.d
 import 'package:mobile/features/payments/presentation/screens/receipt_screen.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
+import 'package:mobile/shared/widgets/app_states.dart';
 
 /// One booking: its QR code, Services, payment, e-Receipt and documents.
 class TransactionDetailScreen extends ConsumerStatefulWidget {
@@ -70,7 +71,14 @@ class _TransactionDetailScreenState
       appBar: AppBar(title: const Text('Booking')),
       body: SafeArea(
         child: detail.when(
-          loading: () => const LoadingView(label: 'Loading your booking'),
+          // Laid out like the loaded page: QR card, then detail cards.
+          loading: () => AppSkeletonList(
+            semanticLabel: 'Loading your booking',
+            itemCount: 2,
+            header: const _QrCardSkeleton(),
+            itemBuilder: (_, _) =>
+                const SkeletonCard(lines: 4, showChip: false),
+          ),
           error: (_, _) => failed('Something went wrong. Please try again.'),
           data: (lookup) {
             final result = lookup.data;
@@ -296,6 +304,26 @@ class _DocumentRow extends StatelessWidget {
             label: documentStatusLabel(document.status),
             tone: documentTone(document.status),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The QR card while the booking loads: a square code and two lines.
+class _QrCardSkeleton extends StatelessWidget {
+  const _QrCardSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return const SkeletonCardFrame(
+      child: Column(
+        children: [
+          AppSkeleton(width: 200, height: 200),
+          SizedBox(height: AppSpacing.s16),
+          AppSkeleton(width: 180, height: 18),
+          SizedBox(height: AppSpacing.s8),
+          AppSkeleton(width: 120),
         ],
       ),
     );

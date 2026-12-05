@@ -6,6 +6,7 @@ import 'package:mobile/features/announcements/presentation/providers/announcemen
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:video_player/video_player.dart';
 import 'package:mobile/core/theme/app_colors.dart';
+import 'package:mobile/shared/widgets/app_states.dart';
 
 /// The Gender and Development announcement, shown before sign-in (MOB-1,
 /// AUTH-4) when the app is opened signed out and an announcement is active.
@@ -81,7 +82,7 @@ class _AnnouncementScreenState extends ConsumerState<AnnouncementScreen> {
     final video = _video;
     if (_videoFailed) return _mediaProblem(theme);
     if (video == null || !video.value.isInitialized) {
-      return const Center(child: CircularProgressIndicator());
+      return const _MediaSkeleton();
     }
 
     return GestureDetector(
@@ -115,7 +116,7 @@ class _AnnouncementScreenState extends ConsumerState<AnnouncementScreen> {
       fit: BoxFit.contain,
       loadingBuilder: (context, child, progress) {
         if (progress == null) return child;
-        return const Center(child: CircularProgressIndicator());
+        return const _MediaSkeleton();
       },
       errorBuilder: (context, error, stackTrace) => _mediaProblem(theme),
     );
@@ -161,6 +162,26 @@ class _AnnouncementScreenState extends ConsumerState<AnnouncementScreen> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The picture or video area while it loads (RON-270): a placeholder of the
+/// same 16:9 shape instead of a spinner.
+class _MediaSkeleton extends StatelessWidget {
+  const _MediaSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Loading the announcement',
+      liveRegion: true,
+      child: const Center(
+        child: AspectRatio(
+          aspectRatio: 16 / 9,
+          child: AppSkeleton(height: double.infinity),
         ),
       ),
     );
