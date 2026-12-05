@@ -44,8 +44,11 @@
 		"seed": "pnpm --filter @repo/contracts build && pnpm migrate && tsx src/seed.ts",
 		"seed:e2e": "tsx src/seed-e2e-users.ts",
 		"seed:dev-fixtures": "tsx src/seed-dev-fixtures.ts",
+		"seed:demo": "tsx src/seed/guard-check.ts && pnpm migrate && tsx src/seed.ts && tsx src/seed/demo-seed.ts",
+		"reset:demo": "tsx src/seed/guard-check.ts && tsx src/seed/reset-demo.ts && pnpm seed:demo",
 		"test": "vitest run",
-		"test:watch": "vitest"
+		"test:watch": "vitest",
+		"test:seed-db": "vitest run src/seed/demo-seed.db.spec.ts"
 	},
 	"dependencies": {
 		"@repo/contracts": "workspace:*",

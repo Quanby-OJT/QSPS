@@ -1,0 +1,5 @@
+# Contents of the printable codes in docs/migration/demo-qr/ that must verify.
+DEMO-DOC-00001
+https://legacy-boq.example/verify.php?id=DEMO-DOC-00002
+https://legacy-boq.example/certificates/DEMO-DOC-00003
+https://legacy-boq.example/verify.php?id=DEMO-DOC-00004
