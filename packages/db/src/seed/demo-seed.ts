@@ -9,6 +9,7 @@ import { describeDatabase, exitWithSeedError } from "./cli.js"
 import type { SeedContext, SeedModule } from "./context.js"
 import { countDemoTables } from "./counts.js"
 import { prepareDemoSeed } from "./demo-env.js"
+import { referenceModule } from "./reference.js"
 import { manilaDayOf } from "./time.js"
 
 /**
@@ -23,8 +24,8 @@ import { manilaDayOf } from "./time.js"
  * printed.
  */
 
-/** Modules in run order; each later ticket adds its own. */
-export const DEMO_SEED_MODULES: SeedModule[] = []
+/** Modules in run order. */
+const DEMO_SEED_MODULES: SeedModule[] = [referenceModule]
 
 async function seedDemo(): Promise<void> {
 	const plan = prepareDemoSeed(process.env, process.argv.slice(2))
