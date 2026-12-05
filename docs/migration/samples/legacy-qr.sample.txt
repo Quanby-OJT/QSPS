@@ -1,0 +1,6 @@
+# Legacy QR contents that must verify (one per line, as a scanner reads them).
+# Run: QSPS_API_URL=http://localhost:3000/api/v1 pnpm -F @repo/legacy-migration check-qr -- ../../docs/migration/samples/legacy-qr.sample.txt
+DOC-9001
+https://legacy-boq.example/verify.php?id=DOC-9002
+https://legacy-boq.example/verify/DOC-9003
+/certificates/view?document_id=DOC-9006

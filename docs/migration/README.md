@@ -94,9 +94,9 @@ administrators recreate them through User Management (ADM-1).
   their profile and accept the Privacy Notice. Announce the claim process to
   clients before cutover.
 
-Sample: `samples/users.sample.csv` (rows U-1004 and U-1005 share an email and
-are held for review; U-1006 has an impossible date; the `password_hash` column
-is dropped).
+Sample: `samples/users.sample.csv` (U-1004 and U-1005 share an email and are
+held for review, U-1009 and U-1010 match existing QSPS accounts and are held,
+U-1006 has an impossible date; the `password_hash` column is dropped).
 
 ## Code mappings (`entity = code_mappings`)
 
@@ -190,8 +190,15 @@ resolves through them. Only the record is imported: no PDF is drawn again.
 - Staff can revoke an imported document; verification shows that at once. A
   legacy document is never reissued.
 
-Sample (made-up data): `samples/documents.sample.csv`. Its last two rows are
-invalid on purpose (a number used twice, an unknown type) to show the dry-run.
+Sample (made-up data): `samples/documents.sample.csv`. Several rows are
+invalid on purpose to show the dry-run; `samples/legacy-qr.sample.txt` holds old
+QR contents that verify after the commit.
+
+## Sample files and expected counts
+
+`samples/README.md` lists every sample file, the counts and reasons a dry-run
+and a commit produce, and what to check afterwards (RON-284). `demo/` holds a
+larger made-up set and the demo script (RON-288).
 
 ## Order of a full import
 
