@@ -1,0 +1,20 @@
+# QSPS backups (RON-243): ALTERNATIVE to the always-on compose service.
+# Use this on a host where the `backup` container should not run all the
+# time: systemd starts a one-shot container on the timer, and a failure shows
+# in `systemctl status`, the journal, and OnFailure= if you wire one.
+#
+# Install:
+#   sudo cp qsps-backup.service qsps-backup.timer /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now qsps-backup.timer
+# Adjust WorkingDirectory to the directory holding the compose file and .env.
+[Unit]
+Description=QSPS encrypted backup (database, uploaded files, setup files)
+Wants=network-online.target docker.service
+After=network-online.target docker.service
+# OnFailure=qsps-backup-alert@%n.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/production
+ExecStart=/usr/bin/docker compose -f docker-compose.yml --profile backup run --rm backup backup
+TimeoutStartSec=6h

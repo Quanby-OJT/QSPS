@@ -125,6 +125,17 @@ jobs:
       SENTRY_ENVIRONMENT: ${{ vars.SENTRY_ENVIRONMENT }}
       SENTRY_TRACES_SAMPLE_RATE: ${{ vars.SENTRY_TRACES_SAMPLE_RATE }}
 
+      # Upload storage and application encryption keys (RON-243, RON-246).
+      # All optional. Written to the SSM env payload only when set, because
+      # the backend rejects an empty S3_ENDPOINT or an empty key.
+      # Unset STORAGE_DRIVER keeps "local" (the backend-storage volume).
+      STORAGE_DRIVER: ${{ vars.STORAGE_DRIVER }}
+      S3_BUCKET: ${{ vars.S3_BUCKET }}
+      S3_REGION: ${{ vars.S3_REGION }}
+      DOCUMENT_PAYLOAD_KEY: ${{ secrets.DOCUMENT_PAYLOAD_KEY }}
+      PE_RESULTS_ENCRYPTION_KEY: ${{ secrets.PE_RESULTS_ENCRYPTION_KEY }}
+      TURNOVER_EXPORT_KEY: ${{ secrets.TURNOVER_EXPORT_KEY }}
+
     steps:
       - name: Checkout code
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -334,6 +345,16 @@ jobs:
               printf 'BACKEND_SENTRY_DSN=%s\n' "$BACKEND_SENTRY_DSN"
               printf 'SENTRY_ENVIRONMENT=%s\n' "$SENTRY_ENVIRONMENT"
               printf 'SENTRY_TRACES_SAMPLE_RATE=%s\n' "$SENTRY_TRACES_SAMPLE_RATE"
+              # RON-243: optional, so only written when set. Compose passes
+              # these by bare name; a line with an empty value would reach the
+              # backend as "" and fail its env validation. `if` rather than
+              # `&&` so an unset value does not fail this pipefail block.
+              for name in STORAGE_DRIVER S3_BUCKET S3_REGION \
+                DOCUMENT_PAYLOAD_KEY PE_RESULTS_ENCRYPTION_KEY TURNOVER_EXPORT_KEY; do
+                if [ -n "${!name:-}" ]; then
+                  printf '%s=%s\n' "$name" "${!name}"
+                fi
+              done
             } | base64 -w0
           )
 
