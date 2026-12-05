@@ -5,6 +5,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:mobile/core/constants/posthog_constants.dart';
 import 'package:mobile/core/constants/sentry_constants.dart';
 import 'package:mobile/core/debug/design_system_screen.dart';
+import 'package:mobile/core/navigation/app_page.dart';
 import 'package:mobile/core/widgets/startup_screen.dart';
 import 'package:mobile/features/announcements/presentation/providers/announcement_flow_provider.dart';
 import 'package:mobile/features/announcements/presentation/screens/announcement_screen.dart';
@@ -349,38 +350,43 @@ GoRouter appRouter(Ref ref) {
     routes: [
       GoRoute(
         path: AppRoutes.startup,
-        builder: (context, state) => const StartupScreen(),
+        pageBuilder: (context, state) => appPage(state, const StartupScreen()),
       ),
       GoRoute(
         path: AppRoutes.onboarding,
-        builder: (context, state) => const OnboardingScreen(),
+        pageBuilder: (context, state) =>
+            appPage(state, const OnboardingScreen()),
       ),
       GoRoute(
         path: AppRoutes.login,
-        builder: (context, state) => const LoginScreen(),
+        pageBuilder: (context, state) => appPage(state, const LoginScreen()),
       ),
       GoRoute(
         path: AppRoutes.register,
-        builder: (context, state) => const RegisterScreen(),
+        pageBuilder: (context, state) => appPage(state, const RegisterScreen()),
       ),
       GoRoute(
         path: AppRoutes.checkEmail,
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final email = state.extra;
-          return CheckEmailScreen(email: email is String ? email : null);
+          return appPage(
+            state,
+            CheckEmailScreen(email: email is String ? email : null),
+          );
         },
       ),
       GoRoute(
         path: AppRoutes.unlock,
-        builder: (context, state) => const UnlockScreen(),
+        pageBuilder: (context, state) => appPage(state, const UnlockScreen()),
       ),
       GoRoute(
         path: AppRoutes.deleteAccount,
-        builder: (context, state) => const DeleteAccountScreen(),
+        pageBuilder: (context, state) =>
+            appPage(state, const DeleteAccountScreen()),
       ),
       GoRoute(
         path: AppRoutes.help,
-        builder: (context, state) => const HelpScreen(),
+        pageBuilder: (context, state) => appPage(state, const HelpScreen()),
       ),
       GoRoute(
         path: AppRoutes.book,
@@ -492,11 +498,13 @@ GoRouter appRouter(Ref ref) {
       ),
       GoRoute(
         path: AppRoutes.announcement,
-        builder: (context, state) => const AnnouncementScreen(),
+        pageBuilder: (context, state) =>
+            appPage(state, const AnnouncementScreen()),
       ),
       GoRoute(
         path: AppRoutes.updateRequired,
-        builder: (context, state) => const UpdateRequiredScreen(),
+        pageBuilder: (context, state) =>
+            appPage(state, const UpdateRequiredScreen()),
       ),
       GoRoute(
         path: AppRoutes.completeProfile,
@@ -512,16 +520,18 @@ GoRouter appRouter(Ref ref) {
       ),
       GoRoute(
         path: AppRoutes.forgotPassword,
-        builder: (context, state) => const ForgotPasswordScreen(),
+        pageBuilder: (context, state) =>
+            appPage(state, const ForgotPasswordScreen()),
       ),
       GoRoute(
         path: AppRoutes.home,
-        builder: (context, state) => const HomeScreen(),
+        pageBuilder: (context, state) => appPage(state, const HomeScreen()),
       ),
       if (kDebugMode)
         GoRoute(
           path: AppRoutes.designSystem,
-          builder: (context, state) => const DesignSystemScreen(),
+          pageBuilder: (context, state) =>
+              appPage(state, const DesignSystemScreen()),
         ),
     ],
     errorBuilder: (context, state) =>
