@@ -198,7 +198,9 @@ QR contents that verify after the commit.
 
 `samples/README.md` lists every sample file, the counts and reasons a dry-run
 and a commit produce, and what to check afterwards (RON-284). `demo/` holds a
-larger made-up set and the demo script (RON-288).
+larger made-up set built on them (RON-288), `demo-qr/` its printable QR codes,
+`tools/generate-demo-legacy.mjs` the generator, and `LEGACY-DEMO-SCRIPT.md` the
+step-by-step demo.
 
 ## Order of a full import
 
