@@ -12,6 +12,7 @@ import 'package:mobile/shared/widgets/app_card.dart';
 import 'package:mobile/shared/widgets/app_dialog.dart';
 import 'package:mobile/shared/widgets/app_states.dart';
 import 'package:mobile/shared/widgets/app_toast.dart';
+import 'package:mobile/shared/widgets/app_form.dart';
 
 /// The profile as the server has it now, for the edit form.
 ///
@@ -87,7 +88,7 @@ class _EditProfileFormState extends ConsumerState<_EditProfileForm> {
   Future<void> _save() async {
     if (_saving) return;
     FocusScope.of(context).unfocus();
-    if (!_formKey.currentState!.validate()) return;
+    if (!AppForm.validateAndReveal(_formKey)) return;
     if (!_dirty) {
       AppToast.info(context, 'Nothing to save: your profile is unchanged.');
       return;
@@ -164,8 +165,8 @@ class _EditProfileFormState extends ConsumerState<_EditProfileForm> {
               ),
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(AppSpacing.screen),
-                child: Form(
-                  key: _formKey,
+                child: AppForm(
+                  formKey: _formKey,
                   onChanged: () => setState(() {}),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,

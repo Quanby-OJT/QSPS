@@ -18,6 +18,7 @@ import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:mobile/shared/widgets/section_header.dart';
 import 'package:mobile/shared/widgets/settings_group.dart';
 import 'package:mobile/shared/widgets/status_chip.dart';
+import 'package:mobile/shared/widgets/app_form.dart';
 
 /// Wrong codes the server accepts for one texted code before it needs a new
 /// one.
@@ -118,7 +119,7 @@ class _MobileNumberFormState extends ConsumerState<_MobileNumberForm> {
   Future<void> _send() async {
     if (_sending || _resendIn > 0) return;
     FocusScope.of(context).unfocus();
-    if (!_numberFormKey.currentState!.validate()) return;
+    if (!AppForm.validateAndReveal(_numberFormKey)) return;
     final mobile = MobileNumber.normalize(_number.text)!;
 
     final saved = MobileNumber.normalize(_settings.mobile);
@@ -159,7 +160,7 @@ class _MobileNumberFormState extends ConsumerState<_MobileNumberForm> {
   Future<void> _verify() async {
     if (_verifying) return;
     setState(() => _codeError = null);
-    if (!_codeFormKey.currentState!.validate()) return;
+    if (!AppForm.validateAndReveal(_codeFormKey)) return;
 
     setState(() => _verifying = true);
     try {
@@ -331,8 +332,8 @@ class _MobileNumberFormState extends ConsumerState<_MobileNumberForm> {
 
     return [
       const SizedBox(height: AppSpacing.s16),
-      Form(
-        key: _numberFormKey,
+      AppForm(
+        formKey: _numberFormKey,
         child: AppTextField(
           controller: _number,
           labelText: 'Mobile number',
@@ -370,8 +371,8 @@ class _MobileNumberFormState extends ConsumerState<_MobileNumberForm> {
           style: theme.textTheme.bodyMedium,
         ),
         const SizedBox(height: AppSpacing.s8),
-        Form(
-          key: _codeFormKey,
+        AppForm(
+          formKey: _codeFormKey,
           child: AppTextField(
             controller: _code,
             labelText: 'Verification code',

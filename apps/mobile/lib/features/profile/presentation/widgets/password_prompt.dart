@@ -3,6 +3,7 @@ import 'package:mobile/core/theme/app_styles.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_dialog.dart';
 import 'package:mobile/shared/widgets/app_text_field.dart';
+import 'package:mobile/shared/widgets/app_form.dart';
 
 /// Asks for the account password again before a security change, in the
 /// app's one dialog style. Resolves to the password, or null when the user
@@ -65,15 +66,15 @@ class _PasswordPromptFormState extends State<PasswordPromptForm> {
   }
 
   void _submit() {
-    if (!_formKey.currentState!.validate()) return;
+    if (!AppForm.validateAndReveal(_formKey)) return;
     widget.onConfirmed(_controller.text);
     Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Form(
-      key: _formKey,
+    return AppForm(
+      formKey: _formKey,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

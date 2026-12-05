@@ -16,10 +16,18 @@ import 'package:mobile/core/theme/app_styles.dart';
 /// if (!AppForm.validateAndReveal(_formKey)) return;
 /// ```
 class AppForm extends StatelessWidget {
-  const AppForm({super.key, required this.formKey, required this.child});
+  const AppForm({
+    super.key,
+    required this.formKey,
+    required this.child,
+    this.onChanged,
+  });
 
   final GlobalKey<FormState> formKey;
   final Widget child;
+
+  /// Called whenever any field in the form changes (see [Form.onChanged]).
+  final VoidCallback? onChanged;
 
   /// Checks every field. When one or more are wrong, the one nearest the top
   /// of the screen is scrolled into view and focused. True when all are fine.
@@ -30,19 +38,23 @@ class AppForm extends StatelessWidget {
     if (invalid.isEmpty) return true;
 
     final first = _topmost(invalid);
-    if (first != null) {
-      final context = first.context;
-      Scrollable.ensureVisible(
-        context,
-        alignment: 0.1,
-        duration: MediaQuery.maybeDisableAnimationsOf(context) ?? false
-            ? Duration.zero
-            : AppMotion.durationStandard,
-        curve: AppMotion.enterCurve,
-      );
-      _focusField(context);
-    }
+    if (first != null) reveal(first.context);
     return false;
+  }
+
+  /// Scrolls the field at [fieldContext] into view and puts the cursor in its
+  /// text input, if it has one. For forms that check their answers
+  /// themselves (the booking questions) rather than through a [Form].
+  static void reveal(BuildContext fieldContext) {
+    Scrollable.ensureVisible(
+      fieldContext,
+      alignment: 0.1,
+      duration: MediaQuery.maybeDisableAnimationsOf(fieldContext) ?? false
+          ? Duration.zero
+          : AppMotion.durationStandard,
+      curve: AppMotion.enterCurve,
+    );
+    _focusField(fieldContext);
   }
 
   /// Tells the system the form was sent, so a password manager offers to
@@ -87,6 +99,7 @@ class AppForm extends StatelessWidget {
   Widget build(BuildContext context) {
     return Form(
       key: formKey,
+      onChanged: onChanged,
       child: AutofillGroup(child: child),
     );
   }

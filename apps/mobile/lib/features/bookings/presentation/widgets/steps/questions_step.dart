@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile/core/theme/app_styles.dart';
 import 'package:mobile/features/bookings/presentation/providers/booking_wizard_controller.dart';
+import 'package:mobile/features/bookings/presentation/widgets/questions/question_scaffold.dart';
 import 'package:mobile/features/bookings/presentation/widgets/questions/questionnaire_fields.dart';
 import 'package:mobile/features/bookings/presentation/widgets/wizard_common.dart';
 import 'package:mobile/shared/widgets/app_toast.dart';
@@ -86,7 +87,7 @@ class QuestionsStep extends ConsumerWidget {
             fontWeight: FontWeight.w700,
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: AppSpacing.s4),
         Text(
           'BOQ staff use your answers to prepare for your visit. Questions '
           'marked * are required. You can change your answers until you pay.',
@@ -109,6 +110,11 @@ class QuestionsStep extends ConsumerWidget {
               ? () async {
                   final moved = await controller.continueFromQuestions();
                   if (!moved && context.mounted) {
+                    // Show the first answer that needs fixing, once the
+                    // errors are drawn.
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (context.mounted) revealFirstQuestionError(context);
+                    });
                     AppToast.show(
                       context,
                       title: 'Check your answers',

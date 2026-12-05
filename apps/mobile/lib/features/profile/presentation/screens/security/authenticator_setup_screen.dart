@@ -16,6 +16,7 @@ import 'package:mobile/shared/widgets/app_text_field.dart';
 import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:mobile/shared/widgets/app_form.dart';
 
 /// Opens an `otpauth://` link in an authenticator app. Returns whether one
 /// opened it. Replaceable in tests.
@@ -119,7 +120,7 @@ class _AuthenticatorSetupScreenState
   }
 
   Future<void> _confirm() async {
-    if (_busy || !_codeFormKey.currentState!.validate()) return;
+    if (_busy || !AppForm.validateAndReveal(_codeFormKey)) return;
 
     setState(() => _busy = true);
     try {
@@ -316,8 +317,8 @@ class _AuthenticatorSetupScreenState
         ),
       ),
       const SizedBox(height: AppSpacing.s24),
-      Form(
-        key: _codeFormKey,
+      AppForm(
+        formKey: _codeFormKey,
         child: AppTextField(
           controller: _codeController,
           labelText: 'Code from the app',

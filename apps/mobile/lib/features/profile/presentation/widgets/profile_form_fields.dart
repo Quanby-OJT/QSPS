@@ -116,7 +116,6 @@ class _ProfileFormFieldsState extends State<ProfileFormFields> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final nationality = _c.nationality.text.trim();
     final gender = _c.gender.text.trim();
 
@@ -129,6 +128,7 @@ class _ProfileFormFieldsState extends State<ProfileFormFields> {
           keyboardType: TextInputType.name,
           textInputAction: TextInputAction.next,
           autofillHints: const [AutofillHints.name],
+          textCapitalization: TextCapitalization.words,
           labelText: 'Full name',
           prefixIcon: const Icon(Icons.person_outline),
           validator: ProfileValidation.name,
@@ -151,22 +151,19 @@ class _ProfileFormFieldsState extends State<ProfileFormFields> {
           labelText: 'Mobile number',
           hintText: '0917 123 4567',
           prefixIcon: const Icon(Icons.phone_outlined),
+          helperText: 'Philippine or international number.',
           validator: ProfileValidation.mobile,
-        ),
-        Padding(
-          padding: const EdgeInsets.only(top: AppSpacing.s4),
-          child: Text(
-            'Philippine or international number.',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
         ),
         const SizedBox(height: AppSpacing.s12),
         AppTextField(
           controller: _c.birthDate,
           keyboardType: TextInputType.datetime,
-          textInputAction: TextInputAction.next,
+          // The next two answers are drop-downs the keyboard cannot reach, so
+          // the keyboard's action here sends the form; a missing answer is
+          // then scrolled into view.
+          textInputAction: TextInputAction.done,
+          autofillHints: const [AutofillHints.birthday],
+          onFieldSubmitted: (_) => widget.onSubmitted?.call(),
           labelText: 'Birth date',
           hintText: 'YYYY-MM-DD',
           prefixIcon: const Icon(Icons.cake_outlined),
