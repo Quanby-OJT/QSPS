@@ -32,8 +32,13 @@ export const MAX_CORRECTIONS = 50
 export const QueuePaymentStatusSchema = z.enum(["paid", "unpaid"])
 
 /** The day's queue at the staff user's Location. Defaults to today in Manila. */
+/** RON-252: the Location a multi-location staff user is working at, picked in the Processing screen. */
+const ActiveLocationIdSchema = z.coerce.number().int().positive()
+
 export const ProcessingQueueRequestSchema = z.object({
 	date: BusinessDateSchema.optional(),
+	/** RON-252: the active Location; defaults to the first Location in the caller's Scope. */
+	locationId: ActiveLocationIdSchema.optional(),
 })
 
 export const QueueItemSchema = z.object({
@@ -48,9 +53,13 @@ export const QueueItemSchema = z.object({
 	paymentStatus: QueuePaymentStatusSchema,
 })
 
+const StationSchema = z.object({ id: z.number().int().positive(), name: z.string() })
+
 export const ProcessingQueueSchema = z.object({
-	/** The staff user's Location; null when they have none, so the queue is empty. */
-	location: z.object({ id: z.number().int().positive(), name: z.string() }).nullable(),
+	/** The active Location; null when the staff user has none, so the queue is empty. */
+	location: StationSchema.nullable(),
+	/** RON-252: every Location in the caller's Scope, for the active-location picker. */
+	locations: z.array(StationSchema),
 	date: BusinessDateSchema,
 	items: z.array(QueueItemSchema),
 })
@@ -62,6 +71,11 @@ export const CheckInSchema = z.object({
 		.trim()
 		.transform(value => value.toUpperCase())
 		.pipe(ReferenceNumberSchema),
+	/**
+	 * RON-252: the active Location. Left out, the booking is checked in at
+	 * its first Location that the caller's Scope covers.
+	 */
+	locationId: ActiveLocationIdSchema.optional(),
 })
 
 export const BookingItemIdParamSchema = z.object({

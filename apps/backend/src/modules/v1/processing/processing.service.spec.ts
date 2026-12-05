@@ -43,6 +43,20 @@ const MANILA_SCOPE = {
 	entries: [{ serviceCategoryId: null, locationId: 2 }],
 }
 
+const CEBU = { id: 3, name: "BOQ Cebu" }
+
+/** RON-252: a Processing Officer scoped to Manila and Cebu. */
+const MANILA_CEBU_SCOPE = {
+	nationwide: false as const,
+	entries: [
+		{ serviceCategoryId: null, locationId: 2 },
+		{ serviceCategoryId: null, locationId: 3 },
+	],
+}
+
+/** A staff user with no Scope rows: no station anywhere. */
+const NO_STATION_SCOPE = { nationwide: false as const, entries: [] }
+
 /** A query that resolves to `rows` however it is finished. */
 function query(rows: unknown[]) {
 	const chain: Record<string, unknown> = {
@@ -122,15 +136,14 @@ describe("ProcessingService", () => {
 	})
 
 	describe("queue", () => {
-		it("is empty, with no location, for a staff user who has no Location claim", async () => {
-			selects([])
-
-			await expect(processingService.queue({}, "staff-1", NOW)).resolves.toEqual({
+		it("is empty, with no location, for a staff user who has no Scope rows", async () => {
+			await expect(processingService.queue({}, "staff-1", NOW, NO_STATION_SCOPE)).resolves.toEqual({
 				location: null,
+				locations: [],
 				date: "2026-11-18",
 				items: [],
 			})
-			expect(db.select).toHaveBeenCalledTimes(1)
+			expect(db.select).not.toHaveBeenCalled()
 		})
 
 		it("lists today's items at the staff user's Location with their payment status", async () => {
@@ -160,14 +173,38 @@ describe("ProcessingService", () => {
 				]
 			)
 
-			const queue = await processingService.queue({}, "staff-1", NOW)
+			const queue = await processingService.queue({}, "staff-1", NOW, MANILA_SCOPE)
 
 			expect(queue.location).toEqual(MANILA)
+			expect(queue.locations).toEqual([MANILA])
 			expect(queue.date).toBe("2026-11-18")
 			expect(queue.items.map(item => [item.bookingItemId, item.paymentStatus])).toEqual([
 				[44, "paid"],
 				[45, "unpaid"],
 			])
+		})
+
+		it("uses the active Location picked by a multi-location officer (RON-252)", async () => {
+			selects([CEBU, MANILA], [])
+
+			const queue = await processingService.queue(
+				{ locationId: 2 },
+				"staff-1",
+				NOW,
+				MANILA_CEBU_SCOPE
+			)
+
+			expect(queue.location).toEqual(MANILA)
+			expect(queue.locations).toEqual([CEBU, MANILA])
+		})
+
+		it("ignores an active Location outside the caller's Scope", async () => {
+			selects([MANILA])
+
+			const queue = await processingService.queue({ locationId: 3 }, "staff-1", NOW, MANILA_SCOPE)
+
+			expect(queue).toMatchObject({ location: null, items: [] })
+			expect(db.select).toHaveBeenCalledTimes(1)
 		})
 
 		it("refuses a request with no signed-in user", async () => {
@@ -181,22 +218,100 @@ describe("ProcessingService", () => {
 		const input = { referenceNumber: "QSPS-261117-AB12CD" }
 
 		it("checks a paid booking in and returns its items", async () => {
-			selects([MANILA], [{ id: 31 }], [detailRow], [])
+			selects([{ id: 31 }], [{ locationId: 2 }], [detailRow], [])
 			bookingService.checkInItems.mockResolvedValue({
 				ok: true,
 				bookingItemIds: [44],
 				checkedInIds: [44],
 			})
 
-			const result = await processingService.checkIn(input, "staff-1")
+			const result = await processingService.checkIn(input, "staff-1", MANILA_SCOPE)
 
 			expect(bookingService.checkInItems).toHaveBeenCalledWith(tx, 31, 2, "staff-1")
 			expect(result.items).toHaveLength(1)
 			expect(result.items[0]).toMatchObject({ bookingItemId: 44, paymentStatus: "paid" })
 		})
 
+		it("lets a Super Admin (nationwide, no Scope rows) check in at any Location (RON-252 AC1)", async () => {
+			selects([{ id: 31 }], [{ locationId: 9 }], [detailRow], [])
+			bookingService.checkInItems.mockResolvedValue({
+				ok: true,
+				bookingItemIds: [44],
+				checkedInIds: [44],
+			})
+
+			await processingService.checkIn(input, "admin-1", { nationwide: true })
+
+			expect(bookingService.checkInItems).toHaveBeenCalledWith(tx, 31, 9, "admin-1")
+			expect(auditService.record).not.toHaveBeenCalledWith(
+				expect.objectContaining({ outcome: "denied" })
+			)
+		})
+
+		it.each([
+			["Manila", 2],
+			["Cebu", 3],
+		])(
+			"lets an officer scoped to Manila and Cebu check in a booking at %s (RON-252 AC2)",
+			async (_name, locationId) => {
+				selects([{ id: 31 }], [{ locationId }], [detailRow], [])
+				bookingService.checkInItems.mockResolvedValue({
+					ok: true,
+					bookingItemIds: [44],
+					checkedInIds: [44],
+				})
+
+				await processingService.checkIn(input, "staff-1", MANILA_CEBU_SCOPE)
+
+				expect(bookingService.checkInItems).toHaveBeenCalledWith(tx, 31, locationId, "staff-1")
+			}
+		)
+
+		it("uses the active Location the Processing screen sent", async () => {
+			selects([{ id: 31 }], [detailRow], [])
+			bookingService.checkInItems.mockResolvedValue({
+				ok: true,
+				bookingItemIds: [44],
+				checkedInIds: [44],
+			})
+
+			await processingService.checkIn({ ...input, locationId: 3 }, "staff-1", MANILA_CEBU_SCOPE)
+
+			expect(bookingService.checkInItems).toHaveBeenCalledWith(tx, 31, 3, "staff-1")
+		})
+
+		it("refuses a Manila-only officer at Cebu and audits the denial (RON-252 AC3)", async () => {
+			selects([{ id: 31 }], [{ locationId: 3 }])
+
+			await expect(processingService.checkIn(input, "staff-1", MANILA_SCOPE)).rejects.toMatchObject(
+				{ code: "NOT_FOUND" }
+			)
+			expect(db.transaction).not.toHaveBeenCalled()
+			expect(auditService.record).toHaveBeenCalledWith(
+				expect.objectContaining({
+					action: "booking_item.check_in",
+					outcome: "denied",
+					targetType: "booking",
+					targetId: "31",
+					reason: "outside_scope",
+				})
+			)
+		})
+
+		it("refuses a Manila-only officer who picks Cebu as the active Location", async () => {
+			selects([{ id: 31 }])
+
+			await expect(
+				processingService.checkIn({ ...input, locationId: 3 }, "staff-1", MANILA_SCOPE)
+			).rejects.toMatchObject({ code: "NOT_FOUND" })
+			expect(db.transaction).not.toHaveBeenCalled()
+			expect(auditService.record).toHaveBeenCalledWith(
+				expect.objectContaining({ outcome: "denied", reason: "outside_scope" })
+			)
+		})
+
 		it("refuses an unpaid booking with 'Payment required' and audits the denial", async () => {
-			selects([MANILA], [{ id: 31 }])
+			selects([{ id: 31 }], [{ locationId: 2 }])
 			bookingService.checkInItems.mockResolvedValue({
 				ok: false,
 				reason: "payment_required",
@@ -204,7 +319,7 @@ describe("ProcessingService", () => {
 			})
 
 			const error = (await processingService
-				.checkIn(input, "staff-1")
+				.checkIn(input, "staff-1", MANILA_SCOPE)
 				.catch((reason: unknown) => reason)) as { code: string; message: string }
 			expect(error.code).toBe("CONFLICT")
 			expect(error.message).toContain("Payment required")
@@ -221,11 +336,13 @@ describe("ProcessingService", () => {
 			)
 		})
 
-		it("answers 404 for a booking at another Location and audits the denial", async () => {
-			selects([MANILA], [{ id: 31 }])
+		it("answers 404 when the active Location has none of the booking's items", async () => {
+			selects([{ id: 31 }])
 			bookingService.checkInItems.mockResolvedValue({ ok: false, reason: "no_items_here" })
 
-			await expect(processingService.checkIn(input, "staff-1")).rejects.toMatchObject({
+			await expect(
+				processingService.checkIn({ ...input, locationId: 2 }, "staff-1", MANILA_SCOPE)
+			).rejects.toMatchObject({
 				code: "NOT_FOUND",
 			})
 			expect(auditService.record).toHaveBeenCalledWith(
@@ -234,18 +351,20 @@ describe("ProcessingService", () => {
 		})
 
 		it("answers 404 for an unknown Reference Number", async () => {
-			selects([MANILA], [])
+			selects([])
 
-			await expect(processingService.checkIn(input, "staff-1")).rejects.toMatchObject({
-				code: "NOT_FOUND",
-			})
+			await expect(processingService.checkIn(input, "staff-1", MANILA_SCOPE)).rejects.toMatchObject(
+				{ code: "NOT_FOUND" }
+			)
 			expect(bookingService.checkInItems).not.toHaveBeenCalled()
 		})
 
-		it("refuses a staff user with no Location claim without touching the booking", async () => {
-			selects([], [{ id: 31 }])
+		it("refuses a staff user with no Scope rows without touching the booking", async () => {
+			selects([{ id: 31 }])
 
-			await expect(processingService.checkIn(input, "staff-1")).rejects.toMatchObject({
+			await expect(
+				processingService.checkIn(input, "staff-1", NO_STATION_SCOPE)
+			).rejects.toMatchObject({
 				code: "NOT_FOUND",
 			})
 			expect(db.transaction).not.toHaveBeenCalled()
@@ -285,12 +404,41 @@ describe("ProcessingService", () => {
 		})
 
 		it("refuses to open an item at another Location before any change", async () => {
-			selects([{ id: 44, locationId: 9 }], [MANILA])
+			selects([{ id: 44, locationId: 9, serviceCategoryId: 1 }])
 
-			await expect(processingService.open({ bookingItemId: 44 }, "staff-1")).rejects.toMatchObject({
+			await expect(
+				processingService.open({ bookingItemId: 44 }, "staff-1", MANILA_SCOPE)
+			).rejects.toMatchObject({
 				code: "NOT_FOUND",
 			})
 			expect(bookingService.transitionItem).not.toHaveBeenCalled()
+			expect(auditService.record).toHaveBeenCalledWith(
+				expect.objectContaining({ outcome: "denied", reason: "outside_scope" })
+			)
+		})
+
+		it("lets an officer scoped to Manila and Cebu open an item at Cebu (RON-252)", async () => {
+			selects([{ id: 44, locationId: 3, serviceCategoryId: 1 }])
+			bookingService.transitionItem.mockResolvedValue("in_assessment")
+			const loadItem = jest
+				.spyOn(processingService, "loadItem")
+				.mockResolvedValue({ bookingItemId: 44 } as never)
+
+			await processingService.open({ bookingItemId: 44 }, "staff-1", MANILA_CEBU_SCOPE)
+
+			expect(bookingService.transitionItem).toHaveBeenCalled()
+			loadItem.mockRestore()
+		})
+
+		it("audits no_location for a staff user with no Scope rows", async () => {
+			selects([{ id: 44, locationId: 2, serviceCategoryId: 1 }])
+
+			await expect(
+				processingService.open({ bookingItemId: 44 }, "staff-1", NO_STATION_SCOPE)
+			).rejects.toMatchObject({ code: "NOT_FOUND" })
+			expect(auditService.record).toHaveBeenCalledWith(
+				expect.objectContaining({ outcome: "denied", reason: "no_location" })
+			)
 		})
 
 		it("shows the client's profile and assessment history for an item in scope", async () => {
@@ -358,7 +506,7 @@ describe("ProcessingService", () => {
 
 	describe("open", () => {
 		it("moves a checked_in or returned item to in_assessment through BookingService", async () => {
-			selects([{ id: 44, locationId: 2 }], [MANILA], [detailRow], [])
+			selects([{ id: 44, locationId: 2 }], [detailRow], [])
 			bookingService.transitionItem.mockResolvedValue({
 				from: "checked_in",
 				to: "in_assessment",
@@ -373,7 +521,7 @@ describe("ProcessingService", () => {
 		})
 
 		it("uses a caller transaction for offline replay", async () => {
-			selects([{ id: 44, locationId: 2, serviceCategoryId: 1 }], [MANILA])
+			selects([{ id: 44, locationId: 2, serviceCategoryId: 1 }])
 			bookingService.transitionItem.mockResolvedValue({
 				from: "returned",
 				to: "in_assessment",
@@ -406,7 +554,7 @@ describe("ProcessingService", () => {
 		}
 
 		it("adds an Assessment, moves the item and audits both in one transaction", async () => {
-			selects([{ id: 44, locationId: 2 }], [MANILA], [{ ...detailRow, status: "returned" }], [])
+			selects([{ id: 44, locationId: 2 }], [{ ...detailRow, status: "returned" }], [])
 			bookingService.transitionItem.mockResolvedValue({ from: "in_assessment", to: "returned" })
 			const values = mockInsert()
 
@@ -446,7 +594,7 @@ describe("ProcessingService", () => {
 		})
 
 		it("uses the caller transaction for an offline assessment replay", async () => {
-			selects([{ id: 44, locationId: 2, serviceCategoryId: 1 }], [MANILA])
+			selects([{ id: 44, locationId: 2, serviceCategoryId: 1 }])
 			bookingService.transitionItem.mockResolvedValue({ from: "in_assessment", to: "returned" })
 			const values = mockInsert()
 			const loadItem = jest
@@ -471,7 +619,7 @@ describe("ProcessingService", () => {
 		})
 
 		it("refuses to clear while a required step has no result, saving nothing (PRC-4)", async () => {
-			selects([{ id: 44, locationId: 2 }], [MANILA])
+			selects([{ id: 44, locationId: 2 }])
 			jest.mocked(missingRequiredSteps).mockResolvedValueOnce(["Laboratory", "X-ray"])
 			const values = mockInsert()
 
@@ -516,7 +664,7 @@ describe("ProcessingService", () => {
 			expect(bookingService.overrideItem).not.toHaveBeenCalled()
 		})
 		it("still returns an item whose steps are not done (PRC-4)", async () => {
-			selects([{ id: 44, locationId: 2 }], [MANILA], [{ ...detailRow, status: "returned" }], [])
+			selects([{ id: 44, locationId: 2 }], [{ ...detailRow, status: "returned" }], [])
 			bookingService.transitionItem.mockResolvedValue({ from: "in_assessment", to: "returned" })
 			mockInsert()
 
@@ -530,7 +678,7 @@ describe("ProcessingService", () => {
 		})
 
 		it("clears as before when every required step is done or the Service has none (PRC-4)", async () => {
-			selects([{ id: 44, locationId: 2 }], [MANILA], [{ ...detailRow, status: "cleared" }], [])
+			selects([{ id: 44, locationId: 2 }], [{ ...detailRow, status: "cleared" }], [])
 			bookingService.transitionItem.mockResolvedValue({ from: "in_assessment", to: "cleared" })
 			mockInsert()
 
@@ -549,7 +697,7 @@ describe("ProcessingService", () => {
 		})
 
 		it("lists the item's steps on the assessment screen (PRC-4)", async () => {
-			selects([{ id: 44, locationId: 2 }], [MANILA], [{ ...detailRow, status: "returned" }], [])
+			selects([{ id: 44, locationId: 2 }], [{ ...detailRow, status: "returned" }], [])
 			bookingService.transitionItem.mockResolvedValue({ from: "in_assessment", to: "returned" })
 			mockInsert()
 			const steps = [
@@ -577,7 +725,7 @@ describe("ProcessingService", () => {
 		})
 
 		it("stores an empty note as null", async () => {
-			selects([{ id: 44, locationId: 2 }], [MANILA], [{ ...detailRow, status: "cleared" }], [])
+			selects([{ id: 44, locationId: 2 }], [{ ...detailRow, status: "cleared" }], [])
 			bookingService.transitionItem.mockResolvedValue({ from: "in_assessment", to: "cleared" })
 			const values = mockInsert()
 
@@ -590,7 +738,7 @@ describe("ProcessingService", () => {
 		})
 
 		it("issues the document in the same transaction when the item is cleared (CRT-1)", async () => {
-			selects([{ id: 44, locationId: 2 }], [MANILA], [{ ...detailRow, status: "issued" }], [])
+			selects([{ id: 44, locationId: 2 }], [{ ...detailRow, status: "issued" }], [])
 			bookingService.transitionItem.mockResolvedValue({ from: "in_assessment", to: "cleared" })
 			mockInsert()
 			const document = {
@@ -615,7 +763,7 @@ describe("ProcessingService", () => {
 		})
 
 		it("passes a medical exemption to the clearing transaction instead (CRT-3)", async () => {
-			selects([{ id: 44, locationId: 2 }], [MANILA], [{ ...detailRow, status: "issued" }], [])
+			selects([{ id: 44, locationId: 2 }], [{ ...detailRow, status: "issued" }], [])
 			bookingService.transitionItem.mockResolvedValue({ from: "in_assessment", to: "cleared" })
 			mockInsert()
 			const exemption = {
@@ -640,7 +788,7 @@ describe("ProcessingService", () => {
 		})
 
 		it("refuses an exemption on an item that goes to head approval, saving nothing (CRT-3)", async () => {
-			selects([{ id: 44, locationId: 2 }], [MANILA])
+			selects([{ id: 44, locationId: 2 }])
 			bookingService.transitionItem.mockResolvedValue({
 				from: "in_assessment",
 				to: "pending_head_approval",
@@ -670,7 +818,7 @@ describe("ProcessingService", () => {
 		})
 
 		it("does not try to issue a document for a returned item", async () => {
-			selects([{ id: 44, locationId: 2 }], [MANILA], [{ ...detailRow, status: "returned" }], [])
+			selects([{ id: 44, locationId: 2 }], [{ ...detailRow, status: "returned" }], [])
 			bookingService.transitionItem.mockResolvedValue({ from: "in_assessment", to: "returned" })
 			mockInsert()
 
@@ -683,7 +831,7 @@ describe("ProcessingService", () => {
 		})
 
 		it("saves no assessment when the document cannot be issued", async () => {
-			selects([{ id: 44, locationId: 2 }], [MANILA])
+			selects([{ id: 44, locationId: 2 }])
 			bookingService.transitionItem.mockResolvedValue({ from: "in_assessment", to: "cleared" })
 			documentService.issueOnClearance.mockRejectedValue(
 				Object.assign(new Error("details required"), { code: "BAD_REQUEST" })
@@ -700,7 +848,7 @@ describe("ProcessingService", () => {
 		})
 
 		it("saves nothing when the item cannot move", async () => {
-			selects([{ id: 44, locationId: 2 }], [MANILA])
+			selects([{ id: 44, locationId: 2 }])
 			const conflict = Object.assign(new Error("cannot be moved"), { code: "CONFLICT" })
 			bookingService.transitionItem.mockRejectedValue(conflict)
 			const values = mockInsert()

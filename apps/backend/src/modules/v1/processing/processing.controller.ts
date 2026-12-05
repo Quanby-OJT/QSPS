@@ -134,8 +134,8 @@ export class ProcessingController {
 	@UseInterceptors(IdempotencyInterceptor)
 	@Implement(v1.processing.checkIn)
 	async checkIn(@Session() session?: UserSession) {
-		return implement(v1.processing.checkIn).handler(({ input }) =>
-			this.processingService.checkIn(input, actorId(session))
+		return implement(v1.processing.checkIn).handler(async ({ input }) =>
+			this.processingService.checkIn(input, actorId(session), await this.scopeOf(session))
 		)
 	}
 
