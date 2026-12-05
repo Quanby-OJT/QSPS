@@ -166,3 +166,23 @@ export function useOverrideCancelMutation() {
 		onSuccess: onChanged,
 	})
 }
+
+/** RON-292 (R210): mark a Booking still waiting for payment as paid by hand (manual payment). */
+export function useMarkPaidMutation() {
+	const onChanged = useOnChanged()
+	const queryClient = useQueryClient()
+	return useMutation({
+		mutationFn: ({ idempotencyKey, ...input }: WithKey<StaffOverrideInput>) =>
+			postBooking(
+				`/staff/bookings/${String(input.bookingId)}/mark-paid`,
+				{ reason: input.reason },
+				idempotencyKey
+			),
+		onSuccess: booking => {
+			onChanged(booking)
+			// A new payment and receipt exist: payment lists and reports are out of date.
+			void queryClient.invalidateQueries({ queryKey: ["payments"] })
+			void queryClient.invalidateQueries({ queryKey: ["reports"] })
+		},
+	})
+}

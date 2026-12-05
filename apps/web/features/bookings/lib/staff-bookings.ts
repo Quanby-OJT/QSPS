@@ -51,6 +51,14 @@ export function canOverrideCancel(booking: Pick<StaffBooking, "status" | "items"
 	return booking.status === "paid" && booking.items.every(item => item.status === "booked")
 }
 
+/**
+ * Override (RON-292): only a Booking still waiting for payment can be marked
+ * paid by hand. The API refuses anything else (an already paid Booking gets 409).
+ */
+export function canMarkPaid(booking: Pick<StaffBooking, "status">): boolean {
+	return booking.status === "pending_payment"
+}
+
 /** Whether a typed reason is long enough to send. */
 export function reasonReady(reason: string): boolean {
 	return reason.trim().length >= MIN_STAFF_REASON_LENGTH

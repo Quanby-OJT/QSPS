@@ -40,6 +40,7 @@ import { chargeFor } from "./convenience-fee"
 import { PaymentChannelService } from "./payment-channels.service"
 import { canTransitionPayment } from "./payment-state"
 import {
+	MANUAL_PROVIDER_CODE,
 	ONSITE_PROVIDER_CODE,
 	type ParsedNotification,
 	type RawNotification,
@@ -103,6 +104,15 @@ const TENDER_LABELS: Record<CollectOnsiteInput["tenderType"], string> = {
 /** The receipt's channel name for a payment taken at the cashier, e.g. "Onsite cashier - Cash". */
 export function onsiteChannelName(tenderType: CollectOnsiteInput["tenderType"] | null): string {
 	return tenderType ? `Onsite cashier - ${TENDER_LABELS[tenderType]}` : "Onsite cashier"
+}
+
+/** RON-292: how a payment staff marked paid by hand reads on the e-Receipt's "Payment channel" line. */
+export const MANUAL_CHANNEL_NAME = "Manual payment (staff override)"
+
+/** RON-292: what a staff "mark paid" override returns. */
+export interface MarkPaidManuallyResult {
+	paymentId: number
+	receiptNumber: string
 }
 
 function sha256(text: string): string {
@@ -664,7 +674,9 @@ export class PaymentService {
 						names.channelName ??
 						(payment.providerCode === ONSITE_PROVIDER_CODE
 							? onsiteChannelName(payment.tenderType)
-							: payment.channelCode),
+							: payment.providerCode === MANUAL_PROVIDER_CODE
+								? MANUAL_CHANNEL_NAME
+								: payment.channelCode),
 					serviceLines,
 					issuedAt: now,
 				})
@@ -1009,6 +1021,121 @@ export class PaymentService {
 				bookingStatus: "paid",
 			}
 		})
+	}
+
+	/**
+	 * RON-292 (TOR R210): staff with `bookings.all:override` mark a Booking that
+	 * is still waiting for payment as paid, with a reason (e.g. the money
+	 * reached BOQ outside QSPS). A `manual` Payment for the Booking total is
+	 * created and confirmed through the normal path (`confirmInTx`), so the
+	 * Booking becomes paid, the e-Receipt is issued and the client is notified
+	 * exactly as for any payment. Not simulated. One transaction: either all of
+	 * it happens or nothing does.
+	 *
+	 * Refused (409, nothing written) when the Booking is already paid, so a
+	 * double click or a second staff user never posts a second payment, and
+	 * when it is in any other state that cannot be paid. The override is
+	 * audited with the actor, the reason and the old and new status; refusals
+	 * are audited as denied. Scope is checked by the caller.
+	 */
+	async markPaidManually(
+		bookingId: number,
+		reason: string,
+		staffId: string,
+		now: Date = new Date()
+	): Promise<MarkPaidManuallyResult> {
+		const outcome = await db.transaction(
+			async (tx): Promise<MarkPaidManuallyResult | { refused: string; status: string }> => {
+				const [booking] = await tx
+					.select({
+						id: bookings.id,
+						status: bookings.status,
+						referenceNumber: bookings.referenceNumber,
+						totalCentavos: bookings.totalCentavos,
+					})
+					.from(bookings)
+					.where(eq(bookings.id, bookingId))
+					.for("update")
+				if (!booking) {
+					throw new ORPCError("NOT_FOUND", { message: "Booking not found" })
+				}
+				if (booking.status !== "pending_payment") {
+					return { refused: booking.referenceNumber, status: booking.status }
+				}
+
+				const [row] = await tx
+					.insert(payments)
+					.values({
+						bookingId: booking.id,
+						channelCode: MANUAL_PROVIDER_CODE,
+						providerCode: MANUAL_PROVIDER_CODE,
+						amountCentavos: booking.totalCentavos,
+						convenienceFeeCentavos: 0,
+						status: "pending",
+						isSimulated: false,
+						createdAt: now,
+						updatedAt: now,
+					})
+					.returning({ id: payments.id })
+				if (!row) {
+					throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "Payment could not be created" })
+				}
+
+				const confirmed = await this.confirmInTx(tx, row.id, { actorId: staffId }, now)
+				if (confirmed.needsReview || !confirmed.receiptNumber) {
+					// The Booking was locked as pending_payment above, so this cannot
+					// happen; refuse rather than leave a half-done override.
+					throw new ORPCError("CONFLICT", {
+						message: `Booking ${booking.referenceNumber} could not be marked paid`,
+					})
+				}
+
+				await this.auditService.record(
+					{
+						domain: AUDIT_DOMAIN_PAYMENTS,
+						action: "payment.mark_paid_override",
+						actorId: staffId,
+						targetType: "booking",
+						targetId: String(booking.id),
+						reason,
+						oldValue: { bookingStatus: booking.status, paymentStatus: null },
+						newValue: {
+							bookingStatus: "paid",
+							paymentStatus: "succeeded",
+							paymentId: row.id,
+							providerCode: MANUAL_PROVIDER_CODE,
+							amountCentavos: booking.totalCentavos,
+							receiptNumber: confirmed.receiptNumber,
+						},
+					},
+					tx
+				)
+				return { paymentId: row.id, receiptNumber: confirmed.receiptNumber }
+			}
+		)
+
+		if ("refused" in outcome) {
+			await this.auditService.record({
+				domain: AUDIT_DOMAIN_PAYMENTS,
+				action: "payment.mark_paid_override",
+				outcome: "denied",
+				actorId: staffId,
+				targetType: "booking",
+				targetId: String(bookingId),
+				reason:
+					outcome.status === "paid" || outcome.status === "completed"
+						? "already_paid"
+						: `booking_${outcome.status}`,
+			})
+			throw new ORPCError("CONFLICT", {
+				message:
+					outcome.status === "paid" || outcome.status === "completed"
+						? `Booking ${outcome.refused} is already paid`
+						: `Booking ${outcome.refused} cannot be marked paid: it is ${outcome.status.replace(/_/g, " ")}`,
+				data: { status: outcome.status },
+			})
+		}
+		return outcome
 	}
 
 	/**

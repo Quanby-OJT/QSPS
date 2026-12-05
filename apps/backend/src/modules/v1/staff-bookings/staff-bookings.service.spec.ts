@@ -3,6 +3,7 @@ import { db } from "@/common/database/database.client"
 import { denyOutsideScope } from "@/common/scope/scope-denial"
 
 import type { BookingService } from "../bookings/bookings.service"
+import type { PaymentService } from "../payments/payments.service"
 import { StaffBookingsService } from "./staff-bookings.service"
 
 jest.mock("@orpc/server", () => ({
@@ -19,6 +20,7 @@ jest.mock("@/common/database/database.client", () => ({
 	db: { select: jest.fn() },
 }))
 jest.mock("../bookings/bookings.service", () => ({ BookingService: jest.fn() }))
+jest.mock("../payments/payments.service", () => ({ PaymentService: jest.fn() }))
 // ADM-2: outside the Scope answers like a missing record, after a denied audit.
 jest.mock("@/common/scope/scope-denial", () => ({
 	denyOutsideScope: jest.fn(() => {
@@ -109,6 +111,7 @@ describe("StaffBookingsService (BKG-8)", () => {
 		overrideReinstate: jest.Mock
 		overrideCancel: jest.Mock
 	}
+	let paymentService: { markPaidManually: jest.Mock }
 
 	beforeEach(() => {
 		jest.clearAllMocks()
@@ -118,9 +121,13 @@ describe("StaffBookingsService (BKG-8)", () => {
 			overrideReinstate: jest.fn().mockResolvedValue(undefined),
 			overrideCancel: jest.fn().mockResolvedValue(undefined),
 		}
+		paymentService = {
+			markPaidManually: jest.fn().mockResolvedValue({ paymentId: 501, receiptNumber: "QSPS-R-1" }),
+		}
 		service = new StaffBookingsService(
 			bookingService as unknown as BookingService,
-			audit as unknown as AuditService
+			audit as unknown as AuditService,
+			paymentService as unknown as PaymentService
 		)
 	})
 
@@ -233,6 +240,33 @@ describe("StaffBookingsService (BKG-8)", () => {
 			selects([BOOKING], [item()], [BOOKING], [item()])
 			await service.cancel(31, reason, "officer-7", MANILA_SCOPE, NOW)
 			expect(bookingService.overrideCancel).toHaveBeenCalledWith(31, reason, "officer-7", NOW)
+		})
+
+		// RON-292 (R210): the "mark paid" override goes through PaymentService.
+		it("marks a booking paid through PaymentService and returns the Booking", async () => {
+			selects([BOOKING], [item()], [{ ...BOOKING, status: "paid" }], [item()])
+
+			const booking = await service.markPaid(31, reason, "officer-7", MANILA_SCOPE, NOW)
+
+			expect(paymentService.markPaidManually).toHaveBeenCalledWith(31, reason, "officer-7", NOW)
+			expect(booking.status).toBe("paid")
+		})
+
+		it("does not mark a booking outside the Scope paid (404, denial audited)", async () => {
+			selects([BOOKING], [item({ locationId: 9 })])
+
+			await expect(
+				service.markPaid(31, reason, "officer-7", MANILA_SCOPE, NOW)
+			).rejects.toMatchObject({ code: "NOT_FOUND" })
+			expect(denyOutsideScope).toHaveBeenCalledTimes(1)
+			expect(paymentService.markPaidManually).not.toHaveBeenCalled()
+		})
+
+		it("needs a signed-in staff member to mark paid", async () => {
+			await expect(service.markPaid(31, reason, null, MANILA_SCOPE, NOW)).rejects.toMatchObject({
+				code: "UNAUTHORIZED",
+			})
+			expect(paymentService.markPaidManually).not.toHaveBeenCalled()
 		})
 
 		it("changes nothing outside the Scope (404, denial audited)", async () => {

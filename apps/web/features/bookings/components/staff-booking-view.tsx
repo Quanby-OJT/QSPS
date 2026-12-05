@@ -14,6 +14,7 @@ import { Label } from "@/core/components/ui/label"
 import { Textarea } from "@/core/components/ui/textarea"
 import { ApiError } from "@/core/lib/api-error"
 import {
+	useMarkPaidMutation,
 	useOverrideCancelMutation,
 	useReinstateBookingMutation,
 	useStaffBookingLookupQuery,
@@ -22,6 +23,7 @@ import {
 } from "@/features/bookings/api/staff-bookings.hooks"
 import { itemStatusLabel, manilaDateTimeLabel } from "@/features/bookings/lib/booking-display"
 import {
+	canMarkPaid,
 	canOverrideCancel,
 	canReinstate,
 	canStaffReschedule,
@@ -153,6 +155,14 @@ function BookingDetail({
 	const cancelReason = staffCancelReasonLabel(booking.cancelReason)
 	const showReinstate = canOverride && canReinstate(booking)
 	const showCancel = canOverride && canOverrideCancel(booking)
+	const showMarkPaid = canOverride && canMarkPaid(booking)
+	const overrideAction: OverrideAction | null = showReinstate
+		? "reinstate"
+		: showCancel
+			? "cancel"
+			: showMarkPaid
+				? "markPaid"
+				: null
 
 	return (
 		<article className="bg-card flex flex-col gap-4 rounded-xl border p-4">
@@ -208,11 +218,11 @@ function BookingDetail({
 				))}
 			</div>
 
-			{showReinstate || showCancel ? (
-				<OverridePanel booking={booking} action={showReinstate ? "reinstate" : "cancel"} />
+			{overrideAction ? (
+				<OverridePanel booking={booking} action={overrideAction} />
 			) : canOverride ? null : (
 				<p className="text-muted-foreground text-xs">
-					Your account cannot reinstate or cancel bookings (bookings.all:override).
+					Your account cannot reinstate, cancel or mark bookings paid (bookings.all:override).
 				</p>
 			)}
 		</article>
@@ -370,19 +380,31 @@ function ReschedulePanel({
 	)
 }
 
-function OverridePanel({
-	booking,
-	action,
-}: {
-	booking: StaffBooking
-	action: "reinstate" | "cancel"
-}) {
+type OverrideAction = "reinstate" | "cancel" | "markPaid"
+
+const OVERRIDE_TITLES: Record<OverrideAction, string> = {
+	reinstate: "Reinstate booking",
+	cancel: "Cancel paid booking",
+	markPaid: "Mark as paid",
+}
+
+const OVERRIDE_EXPLANATIONS: Record<OverrideAction, string> = {
+	reinstate:
+		"The booking goes back to awaiting payment with a new hold, and each service takes its place back (a slot may go over capacity).",
+	cancel:
+		"The booking is cancelled and its places are released. This does not refund the payment; file a refund in Refunds if one is due.",
+	markPaid:
+		"Records a manual payment for the booking total, marks the booking paid, issues the e-Receipt and notifies the client. Use it only when the money reached BOQ outside QSPS. Manual payments are reported apart from gateway and cashier payments.",
+}
+
+function OverridePanel({ booking, action }: { booking: StaffBooking; action: OverrideAction }) {
 	const [open, setOpen] = useState(false)
 	const [reason, setReason] = useState("")
 	const [idempotencyKey, setIdempotencyKey] = useState(newIdempotencyKey)
 	const reinstate = useReinstateBookingMutation()
 	const cancel = useOverrideCancelMutation()
-	const pending = reinstate.isPending || cancel.isPending
+	const markPaid = useMarkPaidMutation()
+	const pending = reinstate.isPending || cancel.isPending || markPaid.isPending
 
 	async function confirm() {
 		const input = { bookingId: booking.id, reason: reason.trim(), idempotencyKey }
@@ -391,6 +413,11 @@ function OverridePanel({
 				await reinstate.mutateAsync(input)
 				toast.success(
 					`${booking.referenceNumber} reinstated. The client was notified to pay before the new deadline.`
+				)
+			} else if (action === "markPaid") {
+				await markPaid.mutateAsync(input)
+				toast.success(
+					`${booking.referenceNumber} marked as paid. The e-Receipt was issued and the client was notified.`
 				)
 			} else {
 				await cancel.mutateAsync(input)
@@ -407,11 +434,8 @@ function OverridePanel({
 		}
 	}
 
-	const title = action === "reinstate" ? "Reinstate booking" : "Cancel paid booking"
-	const explanation =
-		action === "reinstate"
-			? "The booking goes back to awaiting payment with a new hold, and each service takes its place back (a slot may go over capacity)."
-			: "The booking is cancelled and its places are released. This does not refund the payment; file a refund in Refunds if one is due."
+	const title = OVERRIDE_TITLES[action]
+	const explanation = OVERRIDE_EXPLANATIONS[action]
 
 	if (!open) {
 		return (
