@@ -194,6 +194,7 @@ See `.env.example` for reference.
 
 Set `PUSH_PROVIDER=socket` to deliver push notifications over Socket.IO instead of Firebase.
 
+- **Mobile build:** build the app with `--dart-define=REALTIME_NOTIFICATIONS=true` (off by default, like the Firebase, Sentry and PostHog defines).
 - **Endpoint:** namespace `/realtime`, transport path `/api/socket.io` (inside `/api/`, so the existing proxy rule serves it). Browser origins are limited to `CORS_ORIGINS`; the phone app sends no Origin.
 - **Authentication:** the handshake must carry a valid Better Auth session: the session cookie the mobile app already sends to the API (an `Authorization` header also works). Without one the connection is refused with `unauthorized`. A socket is disconnected when its session expires.
 - **Rooms:** each socket joins `user:<userId>`. A notification goes to that room only, so it reaches every app the user has open and nobody else.
