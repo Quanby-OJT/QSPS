@@ -122,6 +122,22 @@ describe("demo SMS adapter", () => {
 		).toBe("QSPS")
 	})
 
+	// Integration item 6: an OTP for the seeded verified-mobile client (client.mobile@example.test,
+	// 0917 000 0104) lands in the demo inbox under the same E.164 number the seed's sample messages use,
+	// so filtering the inbox by that client's number shows both.
+	it("delivers a sign-in code for the seeded verified-mobile client to the demo inbox", async () => {
+		const { db, values } = fakeDb()
+		const mobile = normalizeSmsNumber("0917 000 0104")
+		expect(mobile).toBe("+639170000104")
+		await createSmsSender({ DEMO_MODE: "true" }, db).send(
+			mobile ?? "",
+			"Your QSPS sign-in code is 123456. Valid for 5 minutes. Do not share it."
+		)
+		expect(values).toHaveBeenCalledWith(
+			expect.objectContaining({ recipient: "+639170000104", sender: "QSPS" })
+		)
+	})
+
 	it("with DEMO_MODE off and no gateway, SMS stays disabled", () => {
 		const { db, insert } = fakeDb()
 		expect(() => createSmsSender({ DEMO_MODE: "false" }, db)).toThrow("not configured")

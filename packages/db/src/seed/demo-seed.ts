@@ -9,6 +9,7 @@ import { describeDatabase, exitWithSeedError } from "./cli.js"
 import type { SeedContext, SeedModule } from "./context.js"
 import { countDemoTables } from "./counts.js"
 import { prepareDemoSeed } from "./demo-env.js"
+import { demoSmsModule } from "./demo-sms.js"
 import { referenceModule } from "./reference.js"
 import { settlementModule } from "./settlement.js"
 import { manilaDayOf } from "./time.js"
@@ -33,6 +34,7 @@ const DEMO_SEED_MODULES: SeedModule[] = [
 	usersModule,
 	transactionsModule,
 	settlementModule,
+	demoSmsModule,
 ]
 
 async function seedDemo(): Promise<void> {

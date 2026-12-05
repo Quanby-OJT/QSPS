@@ -82,6 +82,19 @@ describe.skipIf(!enabled)("db:seed:demo against a throwaway database", () => {
 		expect(Number(onsiteFlagged.rows[0]?.count)).toBe(0)
 	}, 600_000)
 
+	// Integration item 6: the Demo SMS inbox is not empty at demo start (DEMO_MODE on).
+	it.skipIf(!isDemoModeValue(process.env.DEMO_MODE))(
+		"leaves sample messages in the demo SMS inbox for the verified-mobile client",
+		async () => {
+			if (!lastOutput) runSeedDemo()
+			const inbox = await pool.query<{ count: string }>(
+				`select count(*)::text as count from demo_sms_messages where recipient = '+639170000104'`
+			)
+			expect(Number(inbox.rows[0]?.count)).toBeGreaterThanOrEqual(2)
+		},
+		600_000
+	)
+
 	// Integration item 5 (RON-254 R209): the dashboard's "fewer than two approvers"
 	// warning must not show, and a pending fee change by one Super Admin can be
 	// approved by the other. Same approver rule as ChangeApprovalService.approverIds.
