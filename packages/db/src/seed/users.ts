@@ -349,7 +349,7 @@ export const usersModule: SeedModule = {
 		await tx.update(users).set({ twoFactorEnabled: true }).where(eq(users.id, BASE_ADMIN_ID))
 
 		// Credentials: everyone except the unclaimed legacy client.
-		const withPassword = allRows.filter(row => row.legacyId == null).map(row => row.id)
+		const withPassword = allRows.filter(row => !row.legacyId).map(row => row.id)
 		const existing = new Set(
 			(
 				await tx
