@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/l10n/gen/app_localizations.dart';
 import 'package:mobile/shared/widgets/app_text.dart';
 
-/// RON-279 AC1: user-facing words live in lib/l10n/app_en.arb, not in widget
+/// Localization readiness: user-facing words live in lib/l10n/app_en.arb, not in widget
 /// code. Runs from `apps/mobile`, where `flutter test` runs.
 ///
 /// The check covers the first argument of every `Text(` in lib/features: it

@@ -4,7 +4,7 @@ import 'package:mobile/core/theme/app_styles.dart';
 import 'package:mobile/core/theme/flex_theme_config.dart';
 import 'package:mobile/shared/widgets/app_motion.dart';
 
-/// RON-272: wizard steps, success moments and heroes animate, and stay still
+/// wizard steps, success moments and heroes animate, and stay still
 /// when the user asked for less motion.
 void main() {
   void reduceMotion(WidgetTester tester) {

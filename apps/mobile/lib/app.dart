@@ -33,7 +33,7 @@ class App extends ConsumerWidget {
       theme: light,
       darkTheme: dark,
       routerConfig: router,
-      // RON-279: English only for now (any phone language falls back to it);
+      // English only for now (any phone language falls back to it);
       // strings come from lib/l10n/app_en.arb. Dates and amounts use
       // Philippine formats whatever the phone's settings: Manila time
       // (manila_time.dart) and pesos (formatPesos).

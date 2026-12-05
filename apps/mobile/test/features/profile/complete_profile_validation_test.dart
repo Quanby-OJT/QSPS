@@ -11,7 +11,7 @@ import 'package:mobile/features/profile/presentation/screens/complete_profile_sc
 
 import 'account_fakes.dart';
 
-/// RON-273 AC1, AC4, AC5: "Complete your profile" checks every field on
+/// Forms: "Complete your profile" checks every field on
 /// submit, shows each error under its field, takes the user to the first
 /// wrong one, and sends one request however fast Save is tapped.
 /// Holds every save until [release] is called, like a slow network.

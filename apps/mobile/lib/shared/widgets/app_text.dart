@@ -4,7 +4,7 @@ import 'package:mobile/l10n/gen/app_localizations.dart';
 
 export 'package:mobile/l10n/app_string.dart';
 
-/// The app's strings in the current language (RON-279).
+/// The app's strings in the current language.
 ///
 /// Falls back to English when no [AppLocalizations] is above [context] (a
 /// widget test that pumps a bare `MaterialApp`), so a screen never fails for

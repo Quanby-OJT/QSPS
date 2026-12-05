@@ -46,7 +46,7 @@ import '../features/payments/fakes.dart';
 import '../features/profile/account_fakes.dart';
 import '../features/verification/fakes.dart';
 
-/// RON-277 / RON-278 phase 2: the booking, payment, history, verification,
+/// Accessibility and responsive layout, phase 2: the booking, payment, history, verification,
 /// expedite and account screens on a small phone with 200% text, on a
 /// tablet, and against the accessibility guidelines.
 
@@ -106,7 +106,7 @@ List<_Screen> _screens() {
       summaryJson(),
       summaryJson(
         id: 99,
-        reference: 'QSPS-261203-AB12CD',
+        reference: 'QSPS261203AB12CD',
         status: 'pending_payment',
         clientStatus: 'Pending',
       ),
@@ -124,7 +124,7 @@ List<_Screen> _screens() {
     ..onStatus = ((_) async => statusOf(
       status: 'succeeded',
       bookingStatus: 'paid',
-      receiptNumber: 'RCP-2026-0007',
+      receiptNumber: 'RCP20260007',
     ))
     ..onReceipt = ((_, _) async => receiptFileOf());
   final paymentOverrides = <Override>[
@@ -176,7 +176,7 @@ List<_Screen> _screens() {
     _Screen(
       'Pay online',
       () => const PaymentScreen(
-        args: PayArgs(bookingId: 41, referenceNumber: 'QSPS-261202-7YLJFX'),
+        args: PayArgs(bookingId: 41, referenceNumber: 'QSPS2612027YLJFX'),
       ),
       overrides: paymentOverrides,
     ),
@@ -188,7 +188,7 @@ List<_Screen> _screens() {
     _Screen(
       'e-Receipt',
       () => const ReceiptScreen(
-        args: ReceiptArgs(paymentId: 7, receiptNumber: 'RCP-2026-0007'),
+        args: ReceiptArgs(paymentId: 7, receiptNumber: 'RCP20260007'),
       ),
       overrides: paymentOverrides,
     ),

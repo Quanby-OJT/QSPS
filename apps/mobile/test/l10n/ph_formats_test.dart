@@ -6,7 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:mobile/features/bookings/data/booking_format.dart';
 import 'package:mobile/features/bookings/data/manila_time.dart';
 
-/// RON-279 AC2: amounts are pesos and dates are Manila dates, whatever the
+/// Localization readiness: amounts are pesos and dates are Manila dates, whatever the
 /// phone's own language or time zone.
 void main() {
   test('amounts are Philippine pesos, as intl writes them', () {

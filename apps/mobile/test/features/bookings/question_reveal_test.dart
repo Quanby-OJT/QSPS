@@ -6,7 +6,7 @@ import 'package:mobile/features/bookings/data/booking_models.dart';
 import 'package:mobile/features/bookings/presentation/widgets/questions/question_scaffold.dart';
 import 'package:mobile/features/bookings/presentation/widgets/questions/questionnaire_fields.dart';
 
-/// RON-273: a booking question with an error is shown once, announced, and
+/// a booking question with an error is shown once, announced, and
 /// scrolled to with the cursor in it.
 void main() {
   const form = BookingForm(
