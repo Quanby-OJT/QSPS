@@ -9,6 +9,7 @@ import 'package:mobile/features/auth/presentation/widgets/turnstile_captcha.dart
 import 'package:mobile/core/constants/captcha_constants.dart';
 import 'package:mobile/core/constants/privacy_notice_constants.dart';
 import 'package:mobile/core/navigation/app_router.dart';
+import 'package:mobile/shared/widgets/app_form.dart';
 import 'package:mobile/shared/widgets/app_text_field.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_dialog.dart';
@@ -21,14 +22,13 @@ class RegisterScreen extends ConsumerStatefulWidget {
   ConsumerState<RegisterScreen> createState() => _RegisterScreenState();
 }
 
-class _RegisterScreenState extends ConsumerState<RegisterScreen> {
+class _RegisterScreenState extends ConsumerState<RegisterScreen>
+    with SubmitGuard {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
-  bool _obscurePassword = true;
-  bool _obscureConfirmPassword = true;
 
   /// The Privacy Notice box. The backend refuses a sign-up without the
   /// notice version, so the form does not submit until it is ticked.
@@ -60,8 +60,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     super.dispose();
   }
 
-  Future<void> _handleSignUp() async {
-    final formValid = _formKey.currentState!.validate();
+  /// One request at a time, however often Sign Up or Done is pressed.
+  Future<void> _handleSignUp() => guardSubmit(_signUp);
+
+  Future<void> _signUp() async {
+    if (ref.read(authStateProvider).isLoading) return;
+    final formValid = AppForm.validateAndReveal(_formKey);
     if (!_acceptedPrivacy) setState(() => _showPrivacyError = true);
     if (!formValid || !_acceptedPrivacy) return;
     if (!_captchaReady) return;
@@ -92,10 +96,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       // The address travels as route data, not in the route's address, so
       // it never lands in navigation logs or analytics.
       if (!context.mounted) return;
+      AppForm.finishAutofill();
       context.push(AppRoutes.checkEmail, extra: _emailController.text.trim());
     } else if (authState.hasValue && authState.value != null) {
       // Sign up succeeded: go_router redirect will handle navigation.
       if (!context.mounted) return;
+      AppForm.finishAutofill();
       AppToast.success(
         context,
         'Welcome aboard. Your account is ready.',
@@ -116,7 +122,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authStateProvider);
-    final isLoading = authState.isLoading;
+    final isLoading = authState.isLoading || isSubmitting;
     final theme = Theme.of(context);
 
     return Scaffold(
@@ -125,8 +131,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         child: Center(
           child: SingleChildScrollView(
             padding: AuthStyles.padding(context),
-            child: Form(
-              key: _formKey,
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            child: AppForm(
+              formKey: _formKey,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -146,14 +153,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     controller: _nameController,
                     textInputAction: TextInputAction.next,
                     autofillHints: const [AutofillHints.name],
+                    textCapitalization: TextCapitalization.words,
                     labelText: 'Name',
                     prefixIcon: const Icon(Icons.person_outlined),
-                    validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
-                        return 'Name is required';
-                      }
-                      return null;
-                    },
+                    validator: AuthValidation.name,
                   ),
                   const SizedBox(height: 12),
                   AppTextField(
@@ -163,74 +166,31 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     autofillHints: const [AutofillHints.email],
                     labelText: 'Email',
                     prefixIcon: const Icon(Icons.email_outlined),
-                    validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
-                        return 'Email is required';
-                      }
-                      if (!value.contains('@')) {
-                        return 'Enter a valid email';
-                      }
-                      return null;
-                    },
+                    validator: AuthValidation.email,
                   ),
                   const SizedBox(height: 12),
                   AppTextField(
                     controller: _passwordController,
-                    obscureText: _obscurePassword,
+                    isPassword: true,
                     textInputAction: TextInputAction.next,
                     autofillHints: const [AutofillHints.newPassword],
                     labelText: 'Password',
+                    helperText: AuthValidation.passwordRules,
                     prefixIcon: const Icon(Icons.lock_outlined),
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _obscurePassword
-                            ? Icons.visibility_off
-                            : Icons.visibility,
-                      ),
-                      onPressed: () {
-                        setState(() {
-                          _obscurePassword = !_obscurePassword;
-                        });
-                      },
-                    ),
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return 'Password is required';
-                      }
-                      if (value.length < AuthValidation.passwordMinLength) {
-                        return AuthValidation.password(value);
-                      }
-                      return null;
-                    },
+                    validator: AuthValidation.password,
                   ),
                   const SizedBox(height: 12),
                   AppTextField(
                     controller: _confirmPasswordController,
-                    obscureText: _obscureConfirmPassword,
+                    isPassword: true,
                     textInputAction: TextInputAction.done,
+                    autofillHints: const [AutofillHints.newPassword],
                     labelText: 'Confirm Password',
                     prefixIcon: const Icon(Icons.lock_outlined),
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _obscureConfirmPassword
-                            ? Icons.visibility_off
-                            : Icons.visibility,
-                      ),
-                      onPressed: () {
-                        setState(() {
-                          _obscureConfirmPassword = !_obscureConfirmPassword;
-                        });
-                      },
+                    validator: (value) => AuthValidation.confirmPassword(
+                      value,
+                      _passwordController.text,
                     ),
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return 'Please confirm your password';
-                      }
-                      if (value != _passwordController.text) {
-                        return 'Passwords do not match';
-                      }
-                      return null;
-                    },
                     onFieldSubmitted: (_) => _handleSignUp(),
                   ),
                   const SizedBox(height: 16),

@@ -8,6 +8,8 @@ import 'package:mobile/features/auth/data/password_reset_repository.dart';
 import 'package:mobile/features/auth/presentation/utils/auth_error_message.dart';
 import 'package:mobile/features/auth/presentation/widgets/turnstile_captcha.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
+import 'package:mobile/features/auth/presentation/utils/auth_validation.dart';
+import 'package:mobile/shared/widgets/app_form.dart';
 import 'package:mobile/shared/widgets/app_text_field.dart';
 import 'package:mobile/features/auth/presentation/widgets/auth_layout.dart';
 
@@ -61,7 +63,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
 
   Future<void> _handleSend() async {
     if (_sending) return;
-    if (!_formKey.currentState!.validate()) return;
+    if (!AppForm.validateAndReveal(_formKey)) return;
     if (!_captchaReady) return;
 
     final email = _emailController.text.trim();
@@ -98,6 +100,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         child: Center(
           child: SingleChildScrollView(
             padding: AuthStyles.padding(context),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             child: sentTo == null
                 ? _buildForm(theme)
                 : _buildSent(theme, sentTo),
@@ -108,8 +111,8 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   }
 
   Widget _buildForm(ThemeData theme) {
-    return Form(
-      key: _formKey,
+    return AppForm(
+      formKey: _formKey,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -135,15 +138,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             autofillHints: const [AutofillHints.email],
             labelText: 'Email',
             prefixIcon: const Icon(Icons.email_outlined),
-            validator: (value) {
-              if (value == null || value.trim().isEmpty) {
-                return 'Email is required';
-              }
-              if (!value.contains('@')) {
-                return 'Enter a valid email';
-              }
-              return null;
-            },
+            validator: AuthValidation.email,
             onFieldSubmitted: (_) => _handleSend(),
           ),
           if (CaptchaConstants.isEnabled) ...[
