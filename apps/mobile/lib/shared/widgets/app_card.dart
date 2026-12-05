@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_styles.dart';
 
-/// A rounded surface for grouping content (RON-268). Pass [onTap] to make
+/// A rounded surface for grouping content. Pass [onTap] to make
 /// the whole card a button; it then dims its shadow while pressed.
 class AppCard extends StatefulWidget {
   final Widget child;

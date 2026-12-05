@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:mobile/core/theme/app_colors.dart';
 import 'package:mobile/core/theme/app_styles.dart';
 
-/// Builds the single BOQ-branded theme (RON-268) in light and dark.
+/// Builds the single BOQ-branded theme in light and dark.
 ///
 /// There is no colour picker: the brand is fixed. Users choose only System,
 /// Light or Dark (see [ThemeController]).

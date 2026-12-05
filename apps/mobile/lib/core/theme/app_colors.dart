@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-/// The Bureau of Quarantine (BOQ) brand palette (RON-268, TOR R076).
+/// The Bureau of Quarantine (BOQ) brand palette.
 ///
-/// The same colours the web app uses (UI-1): BOQ blue for actions, navy for
+/// The same colours the web app uses: BOQ blue for actions, navy for
 /// weight and gold from the BOQ wings as a thin accent. This file and the
 /// rest of `lib/core/theme/` are the only places a raw colour value may be
 /// written; every widget reads colours from [Theme.of] or [AppColors].

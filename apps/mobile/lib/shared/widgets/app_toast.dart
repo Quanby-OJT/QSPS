@@ -6,7 +6,7 @@ import 'package:mobile/shared/utils/app_error_message.dart';
 /// The kind of a toast; picks its colours, icon and how long it stays.
 enum AppToastType { success, error, warning, info }
 
-/// The app's one feedback API (RON-269). Do not call
+/// The app's one feedback API. Do not call
 /// `ScaffoldMessenger.showSnackBar` or add another toast package.
 ///
 /// A toast is a floating Material snack bar, so it sits above the bottom

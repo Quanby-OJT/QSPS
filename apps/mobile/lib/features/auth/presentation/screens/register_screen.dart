@@ -12,6 +12,7 @@ import 'package:mobile/core/navigation/app_router.dart';
 import 'package:mobile/shared/widgets/app_text_field.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_dialog.dart';
+import 'package:mobile/features/auth/presentation/widgets/auth_layout.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
@@ -123,7 +124,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
+            padding: AuthStyles.padding(context),
             child: Form(
               key: _formKey,
               child: Column(
@@ -131,21 +132,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 children: [
                   Text(
                     'Join QSPS',
-                    style: theme.textTheme.headlineLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.9),
-                      letterSpacing: -0.5,
-                      height: 1.1,
-                    ),
+                    style: AuthStyles.title(theme),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 8),
                   Text(
                     'Create an account to get started',
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                      height: 1.47,
-                    ),
+                    style: AuthStyles.subtitle(theme),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 48),
@@ -289,15 +282,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     child: const Text('Sign Up'),
                   ),
                   const SizedBox(height: 24),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(
                         'Already have an account?',
                         style: theme.textTheme.bodyLarge?.copyWith(
-                          color: theme.colorScheme.onSurface.withValues(
-                            alpha: 0.6,
-                          ),
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
                       AppTextButton(

@@ -19,7 +19,7 @@ class UnpaidBookingCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final unpaid = ref.watch(unpaidBookingProvider);
 
-    // RON-270 AC4: a failed check shows an inline error with Try again
+    // A failed check shows an inline error with Try again
     // instead of the card silently disappearing.
     Widget failed() => Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.s12),

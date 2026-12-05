@@ -8,6 +8,7 @@ import 'package:mobile/features/auth/presentation/providers/auth_provider.dart';
 import 'package:mobile/features/auth/presentation/utils/auth_error_message.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_text_field.dart';
+import 'package:mobile/features/auth/presentation/widgets/auth_layout.dart';
 
 /// The second step of sign-in for an account with MFA turned on (MOB-1).
 ///
@@ -143,36 +144,24 @@ class _TwoFactorScreenState extends ConsumerState<TwoFactorScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
+            padding: AuthStyles.padding(context),
             child: Form(
               key: _formKey,
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(
-                    Icons.shield_outlined,
-                    size: 64,
-                    color: theme.colorScheme.primary,
-                  ),
+                  AuthHeroIcon(icon: Icons.shield_outlined),
                   const SizedBox(height: 32),
                   Text(
                     'Two-step verification',
-                    style: theme.textTheme.headlineLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.9),
-                      letterSpacing: -0.5,
-                      height: 1.1,
-                    ),
+                    style: AuthStyles.title(theme),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 8),
                   Text(
                     _hint,
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                      height: 1.47,
-                    ),
+                    style: AuthStyles.subtitle(theme),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 48),

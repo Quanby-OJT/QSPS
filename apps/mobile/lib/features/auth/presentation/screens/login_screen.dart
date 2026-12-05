@@ -12,6 +12,7 @@ import 'package:mobile/core/constants/captcha_constants.dart';
 import 'package:mobile/shared/widgets/app_text_field.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/brand_logo.dart';
+import 'package:mobile/features/auth/presentation/widgets/auth_layout.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -98,7 +99,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
+            padding: AuthStyles.padding(context),
             child: Form(
               key: _formKey,
               child: Column(
@@ -109,21 +110,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   const SizedBox(height: 32),
                   Text(
                     'Welcome Back',
-                    style: theme.textTheme.headlineLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.9),
-                      letterSpacing: -0.5,
-                      height: 1.1,
-                    ),
+                    style: AuthStyles.title(theme),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 8),
                   Text(
                     'Sign in to continue',
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                      height: 1.47,
-                    ),
+                    style: AuthStyles.subtitle(theme),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 48),
@@ -198,15 +191,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     child: const Text('Sign In'),
                   ),
                   const SizedBox(height: 24),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(
                         "Don't have an account?",
                         style: theme.textTheme.bodyLarge?.copyWith(
-                          color: theme.colorScheme.onSurface.withValues(
-                            alpha: 0.6,
-                          ),
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
                       AppTextButton(

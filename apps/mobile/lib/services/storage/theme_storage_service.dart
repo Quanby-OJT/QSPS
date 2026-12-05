@@ -16,7 +16,7 @@ class ThemeStorageService {
 
   static const _themeModeKey = 'theme_mode';
 
-  /// Written by builds that still had a colour picker (removed in RON-268).
+  /// Written by builds that still had a colour picker.
   /// Only ever cleared now.
   static const _legacyColorSchemeKey = 'color_scheme';
 

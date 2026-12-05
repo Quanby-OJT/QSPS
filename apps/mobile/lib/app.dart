@@ -8,7 +8,7 @@ import 'package:mobile/shared/widgets/app_toast.dart';
 /// Root widget for the application.
 ///
 /// [AppToast.messengerKey] is the app-wide messenger, so a toast can show
-/// even after the screen that asked for it has gone (RON-269).
+/// even after the screen that asked for it has gone.
 /// Uses [GoRouter] for declarative routing with redirect logic based on
 /// onboarding completion and authentication state.
 class App extends ConsumerWidget {

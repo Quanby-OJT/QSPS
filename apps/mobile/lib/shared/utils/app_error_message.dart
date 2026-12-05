@@ -4,7 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:mobile/features/account_deletion/data/account_deletion_repository.dart';
 import 'package:mobile/features/bookings/data/booking_failures.dart';
 
-/// Central error → message mapping (RON-269 AC3).
+/// Central error → message mapping.
 ///
 /// Every screen that has to put an error in front of the user goes through
 /// [appErrorMessage] (directly, or through `AppToast.errorFrom`). It returns a

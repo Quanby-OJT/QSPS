@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mobile/core/theme/app_styles.dart';
 
-/// The app's one dialog style (RON-269 AC4). Do not build an `AlertDialog`
+/// The app's one dialog style. Do not build an `AlertDialog`
 /// by hand; use [AppDialog.confirm] for a yes/no question and
 /// [AppDialog.info] for something to read.
 ///

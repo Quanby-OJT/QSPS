@@ -7,6 +7,8 @@ import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:video_player/video_player.dart';
 import 'package:mobile/core/theme/app_colors.dart';
 import 'package:mobile/shared/widgets/app_states.dart';
+import 'package:mobile/shared/widgets/brand_logo.dart';
+import 'package:mobile/core/theme/app_styles.dart';
 
 /// The Gender and Development announcement, shown before sign-in (MOB-1,
 /// AUTH-4) when the app is opened signed out and an announcement is active.
@@ -63,13 +65,13 @@ class _AnnouncementScreenState extends ConsumerState<AnnouncementScreen> {
           Icon(
             Icons.broken_image_outlined,
             size: 48,
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+            color: theme.colorScheme.onSurfaceVariant,
           ),
           const SizedBox(height: 8),
           Text(
             'This announcement could not be loaded.',
             style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+              color: theme.colorScheme.onSurfaceVariant,
             ),
             textAlign: TextAlign.center,
           ),
@@ -135,11 +137,13 @@ class _AnnouncementScreenState extends ConsumerState<AnnouncementScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (announcement != null) ...[
+                const Center(child: BrandLogo(size: 48)),
+                const SizedBox(height: AppSpacing.s12),
                 Text(
                   announcement.title,
                   style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.9),
+                    fontWeight: FontWeight.w700,
+                    color: theme.colorScheme.onSurface,
                     height: 1.2,
                   ),
                   textAlign: TextAlign.center,
@@ -168,7 +172,7 @@ class _AnnouncementScreenState extends ConsumerState<AnnouncementScreen> {
   }
 }
 
-/// The picture or video area while it loads (RON-270): a placeholder of the
+/// The picture or video area while it loads: a placeholder of the
 /// same 16:9 shape instead of a spinner.
 class _MediaSkeleton extends StatelessWidget {
   const _MediaSkeleton();

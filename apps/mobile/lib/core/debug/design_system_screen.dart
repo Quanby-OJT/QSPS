@@ -11,8 +11,8 @@ import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:mobile/shared/widgets/section_header.dart';
 import 'package:mobile/shared/widgets/status_chip.dart';
 
-/// Debug-only gallery of every design-system component in light and dark
-/// (RON-268 AC4). Registered at `/design-system` in debug builds only.
+/// Debug-only gallery of every design-system component in light and dark.
+/// Registered at `/design-system` in debug builds only.
 ///
 /// Each section renders twice, once inside the light BOQ theme and once
 /// inside the dark one, so both can be compared on one screen.

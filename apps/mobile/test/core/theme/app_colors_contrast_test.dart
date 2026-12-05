@@ -14,7 +14,7 @@ double contrast(Color a, Color b) {
 }
 
 void main() {
-  // RON-268 AC2: status colours come from tokens and pass AA (4.5:1).
+  // Status colours come from tokens and pass AA (4.5:1).
   for (final (name, colors) in [
     ('light', AppColors.light),
     ('dark', AppColors.dark),

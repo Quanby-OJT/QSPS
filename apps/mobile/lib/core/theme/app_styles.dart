@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Spacing scale (RON-268). Use these for padding, gaps and margins.
+/// Spacing scale. Use these for padding, gaps and margins.
 class AppSpacing {
   AppSpacing._();
 

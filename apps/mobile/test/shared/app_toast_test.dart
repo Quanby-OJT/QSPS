@@ -40,7 +40,7 @@ Future<void> _show(WidgetTester tester, void Function(BuildContext) f) async {
 }
 
 void main() {
-  // RON-269 AC5: one widget test per toast variant.
+  // One widget test per toast variant.
   final variants = <AppToastType, StatusTone>{
     AppToastType.success: StatusTone.good,
     AppToastType.error: StatusTone.bad,

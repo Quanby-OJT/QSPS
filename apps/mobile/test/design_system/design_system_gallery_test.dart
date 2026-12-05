@@ -4,7 +4,7 @@ import 'package:mobile/core/debug/design_system_screen.dart';
 import 'package:mobile/core/theme/flex_theme_config.dart';
 
 void main() {
-  // RON-268 AC4: every component renders in light and dark without errors.
+  // Every component renders in light and dark without errors.
   for (final (name, theme) in [
     ('light', FlexThemeConfig.light()),
     ('dark', FlexThemeConfig.dark()),

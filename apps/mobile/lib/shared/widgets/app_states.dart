@@ -3,7 +3,7 @@ import 'package:mobile/core/theme/app_colors.dart';
 import 'package:mobile/core/theme/app_styles.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
 
-/// Loading, empty, error and pull-to-refresh building blocks (RON-270).
+/// Loading, empty, error and pull-to-refresh building blocks.
 ///
 /// Every data screen handles its four states the same way:
 ///

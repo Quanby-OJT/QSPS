@@ -19,7 +19,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'fakes.dart';
 import 'samples.dart';
 
-/// RON-270 AC6: the loading, empty and error states of Transactions and
+/// The loading, empty and error states of Transactions and
 /// Documents, in the light and dark BOQ themes.
 final _user = UserModel(id: 'user-1', name: 'Test', email: 't@example.com');
 

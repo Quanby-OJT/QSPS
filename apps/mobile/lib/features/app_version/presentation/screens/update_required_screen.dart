@@ -4,6 +4,8 @@ import 'package:mobile/features/app_version/presentation/providers/version_gate_
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:mobile/shared/widgets/app_toast.dart';
+import 'package:mobile/features/auth/presentation/widgets/auth_layout.dart';
+import 'package:mobile/core/theme/app_styles.dart';
 
 /// Opens a store address outside the app. Overridden in tests.
 final storeLauncherProvider = Provider<Future<bool> Function(Uri)>(
@@ -45,29 +47,23 @@ class UpdateRequiredScreen extends ConsumerWidget {
       child: Scaffold(
         body: SafeArea(
           child: Padding(
-            padding: const EdgeInsets.all(24),
+            padding: AuthStyles.padding(context),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Icon(
-                  Icons.system_update_alt,
-                  size: 64,
-                  color: theme.colorScheme.primary,
-                ),
-                const SizedBox(height: 24),
+                const AuthHeroIcon(icon: Icons.system_update_alt),
+                const SizedBox(height: AppSpacing.s24),
                 Text(
                   'Update required',
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: AuthStyles.title(theme),
                   textAlign: TextAlign.center,
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSpacing.s12),
                 Text(
                   'This version of QSPS is no longer supported. '
                   'Update the app to continue.',
-                  style: theme.textTheme.bodyLarge,
+                  style: AuthStyles.subtitle(theme),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 32),
@@ -80,7 +76,7 @@ class UpdateRequiredScreen extends ConsumerWidget {
                   Text(
                     'Open the app store on your phone and update QSPS.',
                     style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
                     textAlign: TextAlign.center,
                   ),

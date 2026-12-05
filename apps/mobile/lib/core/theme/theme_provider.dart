@@ -8,7 +8,7 @@ part 'theme_provider.g.dart';
 /// State class holding the current theme configuration.
 ///
 /// Only the mode is a choice (System, Light, Dark). The BOQ palette is fixed
-/// (RON-268 removed the template's colour picker).
+/// (the template's colour picker was removed).
 class ThemeState {
   const ThemeState({required this.themeMode});
 

@@ -28,7 +28,7 @@ class DashboardTab extends ConsumerWidget {
         ),
       ),
       body: SafeArea(
-        // RON-270: pull down to check again for a booking awaiting payment.
+        // Pull down to check again for a booking awaiting payment.
         child: RefreshIndicator(
           onRefresh: () async {
             ref.invalidate(unpaidBookingProvider);

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_styles.dart';
 
-/// The app's main button (RON-268): full-width friendly, 52 px tall, BOQ
+/// The app's main button: full-width friendly, 52 px tall, BOQ
 /// blue. [isSecondary] gives a quiet tonal button; [isDestructive] a red one
 /// for actions that delete or cancel. [isLoading] swaps the label for a
 /// spinner and disables the button.

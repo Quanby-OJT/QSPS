@@ -260,7 +260,7 @@ class ProblemBanner extends StatelessWidget {
 
 /// "Something went wrong while loading", with a way to try again.
 ///
-/// The shared [ErrorState] (RON-270), kept under this name for the booking,
+/// The shared [ErrorState], kept under this name for the booking,
 /// payment, history and verification screens.
 class LoadFailedView extends StatelessWidget {
   const LoadFailedView({
@@ -281,7 +281,7 @@ class LoadFailedView extends StatelessWidget {
 /// A centred spinner with a short line under it.
 ///
 /// Only for work the user started (e.g. "Reserving your slots"). For list or
-/// detail data use skeletons ([AppSkeletonList], RON-270).
+/// detail data use skeletons ([AppSkeletonList]).
 class LoadingView extends StatelessWidget {
   const LoadingView({super.key, required this.label});
 
@@ -306,7 +306,7 @@ class LoadingView extends StatelessWidget {
 }
 
 /// A step's list while it loads: choice-tile shaped placeholders, announced
-/// to screen readers as [label] (RON-270).
+/// to screen readers as [label].
 class StepSkeleton extends StatelessWidget {
   const StepSkeleton({super.key, required this.label, this.count = 3});
 

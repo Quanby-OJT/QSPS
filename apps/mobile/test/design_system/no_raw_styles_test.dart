@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// RON-268 AC1 / RON-269 AC1 guard: widgets read colours, font sizes and
+/// Guard: widgets read colours, font sizes and
 /// feedback from the design system, never from raw values or a second toast
 /// package. Runs from `apps/mobile` (where `flutter test` runs).
 void main() {

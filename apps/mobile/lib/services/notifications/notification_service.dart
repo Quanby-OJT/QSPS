@@ -27,7 +27,7 @@ class NotificationService {
           channelKey: 'basic_channel',
           channelName: 'Basic notifications',
           channelDescription: 'Default notification channel',
-          // RON-268: BOQ blue, not the template's purple.
+          // BOQ blue, not the template's purple.
           defaultColor: BoqPalette.blue,
           ledColor: BoqPalette.white,
           importance: NotificationImportance.High,

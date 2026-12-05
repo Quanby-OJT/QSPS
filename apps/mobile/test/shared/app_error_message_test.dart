@@ -18,7 +18,7 @@ DioException _dio(DioExceptionType type, {int? status, Object? data}) {
 }
 
 void main() {
-  // RON-269 AC3: network/server errors are friendly, never raw.
+  // Network/server errors are friendly, never raw.
   test('connection problems have fixed sentences', () {
     expect(
       appErrorMessage(_dio(DioExceptionType.connectionError)),

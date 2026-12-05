@@ -12,8 +12,8 @@ import 'package:mobile/shared/utils/app_error_message.dart';
 /// exception is interpolated, so there is no path by which a URL, a stack
 /// frame or a server's raw text can reach the UI.
 ///
-/// Connection problems use the app-wide text from [networkErrorMessage]
-/// (RON-269); only answers the server gave are mapped here, because sign-in
+/// Connection problems use the app-wide text from [networkErrorMessage];
+/// only answers the server gave are mapped here, because sign-in
 /// has its own rules (one message for every credential failure).
 String authErrorMessage(Object? error) {
   if (error is DioException) {

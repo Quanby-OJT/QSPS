@@ -59,7 +59,7 @@ dependencies:
   # Onboarding
   introduction_screen: ^4.0.0
 
-  # Toasts and dialogs: no package. One in-house API (RON-269), see
+  # Toasts and dialogs: no package. One in-house API, see
   # lib/shared/widgets/app_toast.dart and app_dialog.dart.
 
   # Feature tour / showcase
@@ -94,14 +94,43 @@ dev_dependencies:
   custom_lint: ^0.8.0
   riverpod_lint: ^3.0.3
   flutter_launcher_icons: ^0.14.4
+  # Branded native splash, generated into android/ and ios/.
+  flutter_native_splash: ^2.4.6
 
+# App icons. Sources live in assets/launcher/ (not bundled in the
+# app). The adaptive foreground keeps the logo inside Android's 66% safe
+# zone so round and squircle masks never crop it; the iOS icon is a white
+# square with no alpha.
+# Regenerate: dart run flutter_launcher_icons
 flutter_launcher_icons:
   android: true
   ios: true
-  image_path: "assets/brand/boq.png"
+  image_path: "assets/launcher/boq_icon.png"
   remove_alpha_ios: true
+  background_color_ios: "#FFFFFF"
   adaptive_icon_background: "#FFFFFF"
-  adaptive_icon_foreground: "assets/brand/boq.png"
+  adaptive_icon_foreground: "assets/launcher/boq_adaptive_foreground.png"
+
+# Native splash in the BOQ colours. The light/dark backgrounds are
+# the app's scaffold colours (BoqPalette.mist / BoqPalette.navySurface), so
+# the first Flutter frame draws on the same colour: no white flash.
+# Regenerate: dart run flutter_native_splash:create
+flutter_native_splash:
+  color: "#F5F7FB"
+  color_dark: "#0F1A2C"
+  image: assets/launcher/boq_splash.png
+  image_dark: assets/launcher/boq_splash.png
+  android_12:
+    color: "#F5F7FB"
+    color_dark: "#0F1A2C"
+    image: assets/launcher/boq_splash_android12.png
+    image_dark: assets/launcher/boq_splash_android12.png
+    icon_background_color: "#FFFFFF"
+    icon_background_color_dark: "#FFFFFF"
+  android: true
+  ios: true
+  web: false
+  fullscreen: false
 
 flutter:
   uses-material-design: true
@@ -112,7 +141,7 @@ flutter:
   assets:
     - assets/brand/
 
-  # RON-268: the brand font is bundled (no runtime download). Noto Sans,
+  # The brand font is bundled (no runtime download). Noto Sans,
   # SIL Open Font License 1.1 (assets/fonts/OFL.txt).
   fonts:
     - family: NotoSans
