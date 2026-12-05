@@ -28,9 +28,14 @@ import {
 } from "@/features/migration/api/turnover.hooks"
 import { formatManilaDateTime } from "@/features/migration/lib/imports"
 import {
+	componentStatusVariant,
 	formatBytes,
+	incompleteComponents,
 	isBuilding,
+	totalFiles,
 	totalRows,
+	TURNOVER_COMPONENT_LABELS,
+	TURNOVER_COMPONENT_STATUS_LABELS,
 	TURNOVER_STATUS_LABELS,
 	turnoverStatusVariant,
 } from "@/features/migration/lib/turnover"
@@ -101,7 +106,9 @@ export function TurnoverView() {
 						<p className="text-muted-foreground mt-1 text-sm">
 							The archive holds a full database dump, every table as CSV, Locations and Services in
 							the legacy import layout, the API specification, the migration history, the
-							configuration with secrets removed, and a manifest with checksums. Only you can
+							configuration and env templates with secrets removed, every stored file (uploads,
+							announcement media, deposit slips, archive files), the source code with its git
+							history, the system documentation, and a manifest with checksums. Only you can
 							download it, for {TURNOVER_LINK_DAYS} days.
 						</p>
 						{!query.data.keyConfigured ? (
@@ -190,7 +197,7 @@ function ExportRow({ item }: { item: TurnoverExport }) {
 				<p className="text-muted-foreground text-sm">
 					{formatBytes(item.sizeBytes)}
 					{item.manifest
-						? `, ${item.manifest.files.length} files, ${item.manifest.tables.length} tables, ${totalRows(item.manifest).toLocaleString("en-PH")} rows`
+						? `, ${totalFiles(item.manifest).toLocaleString("en-PH")} files, ${item.manifest.tables.length} tables, ${totalRows(item.manifest).toLocaleString("en-PH")} rows`
 						: null}
 					{item.expiresAt
 						? item.status === "ready"
@@ -207,13 +214,61 @@ function ExportRow({ item }: { item: TurnoverExport }) {
 				</p>
 			) : null}
 
+			{item.manifest && incompleteComponents(item.manifest).length > 0 ? (
+				<div
+					className="border-destructive/30 bg-destructive/5 rounded-lg border p-3 text-sm"
+					role="alert"
+				>
+					<p className="font-medium">This archive is not a complete turnover</p>
+					<ul className="text-muted-foreground mt-1 flex flex-col gap-1">
+						{incompleteComponents(item.manifest).map(part => (
+							<li key={part.name}>
+								<span className="text-foreground font-medium">
+									{TURNOVER_COMPONENT_LABELS[part.name]}:{" "}
+									{TURNOVER_COMPONENT_STATUS_LABELS[part.status].toLowerCase()}.
+								</span>{" "}
+								{part.note}
+							</li>
+						))}
+					</ul>
+				</div>
+			) : null}
+
 			{item.manifest ? (
 				<details className="text-sm">
 					<summary className="text-primary cursor-pointer">Archive contents</summary>
 					<p className="text-muted-foreground mt-2 text-xs">
 						Checksum of the encrypted file (sha256)
 					</p>
-					<p className="font-mono text-xs break-all">{item.checksum}</p>
+					<p className="break-all font-mono text-xs">{item.checksum}</p>
+					{item.manifest.components ? (
+						<div className="mt-2 overflow-x-auto">
+							<table className="text-left text-xs">
+								<thead>
+									<tr className="text-muted-foreground">
+										<th className="py-1 pr-4 font-medium">Part</th>
+										<th className="py-1 pr-4 font-medium">Status</th>
+										<th className="py-1 pr-4 font-medium">Files</th>
+										<th className="py-1 font-medium">Size</th>
+									</tr>
+								</thead>
+								<tbody>
+									{item.manifest.components.map(part => (
+										<tr key={part.name} className="border-t">
+											<td className="py-1 pr-4">{TURNOVER_COMPONENT_LABELS[part.name]}</td>
+											<td className="py-1 pr-4">
+												<Badge variant={componentStatusVariant(part.status)}>
+													{TURNOVER_COMPONENT_STATUS_LABELS[part.status]}
+												</Badge>
+											</td>
+											<td className="py-1 pr-4">{part.fileCount.toLocaleString("en-PH")}</td>
+											<td className="py-1">{formatBytes(part.sizeBytes)}</td>
+										</tr>
+									))}
+								</tbody>
+							</table>
+						</div>
+					) : null}
 					<div className="mt-2 overflow-x-auto">
 						<table className="text-left text-xs">
 							<thead>
