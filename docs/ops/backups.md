@@ -53,7 +53,7 @@ the root `.env.example`). Nothing here is a secret except the database URL.
 | `COMPOSE_PROFILES` | (unset) | must include `backup` on the ONE host that runs backups |
 | `BACKUP_DATABASE_URL` | `DATABASE_URL` | database to dump. Prefer a read-only login (below) |
 | `BACKUP_DEST` | **required** | off-host destination: rclone remote (`dest:qsps-backups/production`) or a directory |
-| `BACKUP_FILES_SOURCE` | **required** | uploads: `uploads:<S3_BUCKET>`, a directory, or `none` (warns every run) |
+| `BACKUP_FILES_SOURCE` | `/source/storage` (compose) | uploads: see "Where uploads live" below. `none` skips them (warns every run) |
 | `BACKUP_ENCRYPTION` | `age` | `age` or `gpg` |
 | `BACKUP_CONFIG_DIR` | `/etc/qsps-backup` | host dir mounted read-only at `/run/qsps-backup`: `recipients` + `rclone.conf` |
 | `BACKUP_TIMES_UTC` | `18:00` | comma list of `HH:MM` UTC times per day (more times = smaller RPO) |
@@ -69,6 +69,28 @@ Inside the image, also: `BACKUP_RECIPIENTS_FILE` (`/run/qsps-backup/recipients`)
 `RCLONE_CONFIG` (`/run/qsps-backup/rclone.conf`), `BACKUP_WORK_DIR`,
 `BACKUP_STATE_DIR` (`/var/lib/qsps-backup`), `BACKUP_HOST_SETUP_DIR`,
 `BACKUP_RUN_ON_START` (`false`).
+
+### Where uploads live, and what BACKUP_FILES_SOURCE must be
+
+The backend keeps private uploads (questionnaire files, announcement media,
+OPS-4 archive files) where `STORAGE_DRIVER` says. `docker-compose.production.yml`
+passes the setting through from the host env:
+
+| Backend storage | Backend settings | `BACKUP_FILES_SOURCE` |
+| -- | -- | -- |
+| S3 bucket (**use this on the Auto Scaling group**) | `STORAGE_DRIVER=s3`, `S3_BUCKET`, `S3_REGION` (on EC2 no access keys: the instance role is used) | `uploads:<S3_BUCKET>`, with an `[uploads]` remote in `rclone.conf` |
+| Named volume (default) | `STORAGE_DRIVER` unset or `local`; files in `/app/storage` = volume `backend-storage` | unset: the compose default `/source/storage` is the same volume, mounted read-only |
+| Host directory (self-managed single host) | `STORAGE_DRIVER=local` and `BACKEND_STORAGE_DIR=/srv/qsps/uploads` (`chown 1001:1001`, the backend's `nodejs` user) | unset: `/source/storage` is then that directory, read-only |
+
+Local storage (volume or `/srv/qsps/uploads`, the layout described in
+`docs/ops/encryption-at-rest.md` for a self-managed host) is correct only
+when one host serves the backend: instances in an Auto Scaling group do not
+share it, and a replaced instance starts with an empty volume. Before these
+settings existed, production wrote uploads inside the container and lost
+them on every deploy.
+
+If a run finds no files it logs `backup.files_empty`: on a busy system that
+means `BACKUP_FILES_SOURCE` does not match `STORAGE_DRIVER`.
 
 ### Read-only database login (recommended)
 
@@ -146,7 +168,9 @@ Defaults: 30 daily + 12 monthly, so about 40 archives. Tested in
    sudo chmod 644 /etc/qsps-backup/*
    ```
 4. Add to that host's compose environment: `COMPOSE_PROFILES=backup`,
-   `BACKUP_DEST`, `BACKUP_FILES_SOURCE`, and the alert/heartbeat URLs.
+   `BACKUP_DEST`, the alert/heartbeat URLs, and `BACKUP_FILES_SOURCE` when
+   uploads are in S3 (see "Where uploads live"). With local storage the
+   backup must run on the same host as the backend, since it reads the volume.
 5. `docker compose --profile backup up -d backup`, then run one backup now
    and check it:
    ```sh

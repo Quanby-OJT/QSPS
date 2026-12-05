@@ -123,6 +123,37 @@ services:
       # instrument.ts reports this as the Sentry release, so stack traces map
       # back to the exact image. It is the deployed commit SHA (set by CI).
       - IMAGE_TAG=${IMAGE_TAG:-latest}
+      # Private upload storage (FRM-2; RON-243). Uploads must outlive the
+      # container, and the backup service must be able to read them.
+      #   STORAGE_DRIVER=s3    the right choice for the Auto Scaling group:
+      #                        every instance sees the same bucket. Set
+      #                        S3_BUCKET and S3_REGION; on EC2 leave the access
+      #                        keys unset and the instance role is used.
+      #   STORAGE_DRIVER=local (default) files go to /app/storage, which is the
+      #                        backend-storage volume below, or the host
+      #                        directory BACKEND_STORAGE_DIR (e.g.
+      #                        /srv/qsps/uploads on a self-managed single host).
+      #                        Only correct on ONE host: instances do not share
+      #                        it, and an instance refresh starts empty.
+      - STORAGE_DRIVER=${STORAGE_DRIVER:-local}
+      - STORAGE_LOCAL_DIR=/app/storage
+      # Bare names below: passed only when set in the host env, and left
+      # UNSET otherwise. An empty value would fail the backend's env
+      # validation (S3_ENDPOINT must be a URL, the keys must match their
+      # format), so never write NAME= with nothing after it.
+      - S3_BUCKET
+      - S3_REGION
+      - S3_ENDPOINT
+      - S3_ACCESS_KEY_ID
+      - S3_SECRET_ACCESS_KEY
+      - S3_FORCE_PATH_STYLE
+      # Application encryption keys (CRT-7, CRT-9, MIG-6). Values come only
+      # from the host env / secret store; see docs/ops/encryption-at-rest.md.
+      - DOCUMENT_PAYLOAD_KEY
+      - PE_RESULTS_ENCRYPTION_KEY
+      - TURNOVER_EXPORT_KEY
+    volumes:
+      - ${BACKEND_STORAGE_DIR:-backend-storage}:/app/storage
     healthcheck:
       test:
         [
@@ -191,9 +222,11 @@ services:
       # dest:qsps-backups/production) or a mounted directory. No default:
       # the service refuses to run until it is set.
       - BACKUP_DEST=${BACKUP_DEST:-}
-      # Uploads: uploads:<S3_BUCKET> (rclone remote), a mounted directory,
-      # or "none" (logged as a warning on every run).
-      - BACKUP_FILES_SOURCE=${BACKUP_FILES_SOURCE:-}
+      # Uploads. Default /source/storage = the backend's local storage
+      # (mounted read-only below), right for STORAGE_DRIVER=local. With
+      # STORAGE_DRIVER=s3 set uploads:<S3_BUCKET> (an rclone remote).
+      # "none" skips files and warns on every run.
+      - BACKUP_FILES_SOURCE=${BACKUP_FILES_SOURCE:-/source/storage}
       - BACKUP_ENCRYPTION=${BACKUP_ENCRYPTION:-age}
       - BACKUP_TIMES_UTC=${BACKUP_TIMES_UTC:-18:00}
       - BACKUP_KEEP_DAILY=${BACKUP_KEEP_DAILY:-30}
@@ -212,6 +245,9 @@ services:
       # Status file for the health check, and the short-lived staging area
       # (wiped after every run, success or failure).
       - backup-state:/var/lib/qsps-backup
+      # The backend's local upload storage, read-only (same source as the
+      # backend's /app/storage mount).
+      - ${BACKEND_STORAGE_DIR:-backend-storage}:/source/storage:ro
     healthcheck:
       test: ["CMD", "/opt/qsps-backup/entrypoint.sh", "healthcheck"]
       interval: 5m
@@ -221,4 +257,7 @@ services:
     restart: unless-stopped
 
 volumes:
+  # Backend uploads for STORAGE_DRIVER=local (unused when BACKEND_STORAGE_DIR
+  # points at a host directory).
+  backend-storage:
   backup-state:

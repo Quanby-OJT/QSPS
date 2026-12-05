@@ -113,6 +113,12 @@ else
 fi
 file_count=$(find "$CONTENT/files" -type f | wc -l | tr -d ' ')
 log info backup.files_copied "Uploaded files copied" files="$file_count" source="$BACKUP_FILES_SOURCE"
+# Zero files is legal on a fresh install, but it is also what a wrong source
+# looks like (local volume while uploads go to S3). Say so on every run.
+if [ "$file_count" -eq 0 ] && [ "$BACKUP_FILES_SOURCE" != none ]; then
+	log warn backup.files_empty "No uploaded files found at BACKUP_FILES_SOURCE; check it matches the backend's STORAGE_DRIVER" \
+		source="$BACKUP_FILES_SOURCE"
+fi
 
 # ---------------- setup files ----------------
 STEP=setup
