@@ -60,9 +60,29 @@ export function isLocalDatabaseUrl(databaseUrl: string): boolean {
 	return (LOCAL_DATABASE_HOSTS as readonly string[]).includes(normalized)
 }
 
+/** Env var for the demo switch (RON-290). Read here so `@repo/db` never imports the backend. */
+export const DEMO_MODE_ENV = "DEMO_MODE"
+
+/**
+ * The one DEMO_MODE rule shared by every reader: on when the value is `true`
+ * or `1` (case ignored, surrounding spaces ignored), off for anything else.
+ */
+export function isDemoMode(value: string | undefined): boolean {
+	const normalized = value?.trim().toLowerCase()
+	return normalized === "true" || normalized === "1"
+}
+
+/** Printed (to stderr) when a demo environment seeds with NODE_ENV=production. */
+export const DEMO_PRODUCTION_WARNING =
+	"WARNING: seeding with NODE_ENV=production because DEMO_MODE=true. This database will hold demo accounts and dummy data. Never do this on a real production go-live."
+
 /**
  * Refuse to seed production — or any database that is not obviously local —
  * before a single row is written.
+ *
+ * A demo environment runs with `NODE_ENV=production` and `DEMO_MODE=true`
+ * (decision 4, 5 Dec 2026): that combination is allowed and returns a warning
+ * the caller must print. Production without DEMO_MODE is always refused.
  *
  * @throws {SeedRefusedError}
  */
@@ -70,11 +90,16 @@ export function assertSeedAllowed(input: {
 	nodeEnv: string | undefined
 	databaseUrl: string
 	allowRemote?: boolean
-}): void {
+	demoMode?: boolean
+}): { warnings: string[] } {
+	const warnings: string[] = []
 	if (input.nodeEnv === "production") {
-		throw new SeedRefusedError(
-			"Refusing to seed: NODE_ENV=production. The seeder provisions a privileged Admin account and must never run against a production database."
-		)
+		if (!input.demoMode) {
+			throw new SeedRefusedError(
+				"Refusing to seed: NODE_ENV=production. The seeder provisions a privileged Admin account and must never run against a production database. (A demo environment sets DEMO_MODE=true.)"
+			)
+		}
+		warnings.push(DEMO_PRODUCTION_WARNING)
 	}
 
 	if (!isLocalDatabaseUrl(input.databaseUrl) && !input.allowRemote) {
@@ -83,6 +108,8 @@ export function assertSeedAllowed(input: {
 				`If this really is a disposable non-production database, re-run with ${ALLOW_REMOTE_SEED_ENV}=true.`
 		)
 	}
+
+	return { warnings }
 }
 
 /**

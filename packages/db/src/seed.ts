@@ -32,8 +32,10 @@ import {
 import {
 	ALLOW_REMOTE_SEED_ENV,
 	assertSeedAllowed,
+	DEMO_MODE_ENV,
 	FORCE_PASSWORD_FLAG,
 	hasForcePasswordFlag,
+	isDemoMode,
 	resolveSeedPassword,
 	SeedRefusedError,
 	shouldWritePassword,
@@ -80,15 +82,19 @@ async function seedDatabase() {
 
 	// Refuse production (and any non-local database) BEFORE opening a pool
 	// or writing a single row. Throws SeedRefusedError -> non-zero exit below.
-	assertSeedAllowed({
+	// RON-280: NODE_ENV=production is allowed only for a demo (DEMO_MODE=true), with a warning.
+	const { warnings } = assertSeedAllowed({
 		nodeEnv: process.env.NODE_ENV,
 		databaseUrl: connectionString,
 		allowRemote: process.env[ALLOW_REMOTE_SEED_ENV] === "true",
+		demoMode: isDemoMode(process.env[DEMO_MODE_ENV]),
 	})
+	for (const warning of warnings) console.warn(warning)
 
 	const forcePassword = hasForcePasswordFlag(process.argv.slice(2))
+	// RON-280: the demo seed's SEED_DEFAULT_PASSWORD also covers the admin when SEED_ADMIN_PASSWORD is unset.
 	const { password: seedPassword, generated: passwordWasGenerated } = resolveSeedPassword(
-		process.env.SEED_ADMIN_PASSWORD
+		process.env.SEED_ADMIN_PASSWORD?.trim() || process.env.SEED_DEFAULT_PASSWORD
 	)
 
 	const pool = new Pool({ connectionString })

@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest"
 import {
 	ALLOW_REMOTE_SEED_ENV,
 	assertSeedAllowed,
+	DEMO_PRODUCTION_WARNING,
 	FORCE_PASSWORD_FLAG,
 	hasForcePasswordFlag,
+	isDemoMode,
 	isLocalDatabaseUrl,
 	resolveSeedPassword,
 	SeedRefusedError,
@@ -55,6 +57,45 @@ describe("assertSeedAllowed", () => {
 		).not.toThrow()
 		expect(() => assertSeedAllowed({ nodeEnv: "test", databaseUrl: LOCAL_URL })).not.toThrow()
 		expect(() => assertSeedAllowed({ nodeEnv: undefined, databaseUrl: LOCAL_URL })).not.toThrow()
+	})
+})
+
+describe("assertSeedAllowed with DEMO_MODE (RON-280)", () => {
+	it("refuses production when DEMO_MODE is off or unset", () => {
+		expect(() =>
+			assertSeedAllowed({ nodeEnv: "production", databaseUrl: LOCAL_URL, demoMode: false })
+		).toThrow(SeedRefusedError)
+	})
+
+	it("warns and continues in production when DEMO_MODE is on", () => {
+		const result = assertSeedAllowed({
+			nodeEnv: "production",
+			databaseUrl: LOCAL_URL,
+			demoMode: true,
+		})
+		expect(result.warnings).toEqual([DEMO_PRODUCTION_WARNING])
+	})
+
+	it("still refuses a remote database in a demo production run without the remote opt-in", () => {
+		expect(() =>
+			assertSeedAllowed({ nodeEnv: "production", databaseUrl: REMOTE_URL, demoMode: true })
+		).toThrow(new RegExp(ALLOW_REMOTE_SEED_ENV))
+	})
+
+	it("has no warnings outside production", () => {
+		expect(
+			assertSeedAllowed({ nodeEnv: "development", databaseUrl: LOCAL_URL, demoMode: true }).warnings
+		).toEqual([])
+	})
+})
+
+describe("isDemoMode", () => {
+	it.each(["true", "TRUE", "True", "1", " true "])("treats %j as on", value => {
+		expect(isDemoMode(value)).toBe(true)
+	})
+
+	it.each([undefined, "", "false", "0", "yes", "on", "2"])("treats %j as off", value => {
+		expect(isDemoMode(value)).toBe(false)
 	})
 })
 
