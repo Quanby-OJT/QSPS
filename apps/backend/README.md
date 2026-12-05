@@ -293,6 +293,24 @@ HTTPS gateway must implement the adapter's `{to, from, text}` JSON contract;
 the registered BOQ sender and token are deployment settings. No provider is
 enabled by default, and real delivery cannot be claimed until it is configured.
 
+#### Demo SMS inbox (RON-289, demo only)
+
+With `DEMO_MODE=true` (or `1`, any case) every SMS goes to the
+`demo_sms_messages` table instead of a gateway, even when `SMS_PROVIDER` is
+set: mobile verification codes, SMS sign-in codes, and the booking confirmed,
+payment received (e-receipt notice) and booking cancelled texts. Each message
+shows the `SMS_SENDER_NAME` mask (`QSPS` when it is unset or not a valid mask)
+and is labelled **Demo**; nothing is sent to a phone. The NTF-2 send limit
+(`sms_code_limits`, 3 codes per number and per account in 15 minutes) still
+applies.
+
+Read them at **Demo SMS inbox** (`/demo-sms` on the web, in its own **Demo**
+sidebar block) or `GET /api/v1/demo/sms?recipient=09171234567`. The route needs
+`users.roles:manage` and exists only while `DEMO_MODE` is on; otherwise it
+answers 404. Set `DEMO_MODE` for the demo run only, for example
+`DEMO_MODE=true pnpm dev`; do not commit it to `.env`. With `DEMO_MODE` off,
+the HTTP adapter above is the only one, and without it SMS stays disabled.
+
 ## Service questionnaires (FRM-1)
 
 `FormsModule` (`src/modules/v1/forms`) manages the questionnaire a client answers for each Service (TOR §VIII.3). Every route needs `forms.templates:manage` (403 and a denied audit entry without it) and works inside the caller's Scope by Service Category.

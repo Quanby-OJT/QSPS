@@ -1007,3 +1007,16 @@ export {
 	type ArchiveRetrievalClass,
 	type ArchiveSearchRequest,
 } from "./modules/v1/archive/archive.schema.js"
+
+// RON-289: Demo SMS inbox (DEMO_MODE only).
+export { demoSmsContract } from "./modules/v1/demo-sms/demo-sms.contract.js"
+export {
+	DEMO_SMS_LABEL,
+	MAX_DEMO_SMS_MESSAGES,
+	DemoSmsInboxSchema,
+	DemoSmsMessageSchema,
+	ListDemoSmsRequestSchema,
+	type DemoSmsInbox,
+	type DemoSmsMessage,
+	type ListDemoSmsRequest,
+} from "./modules/v1/demo-sms/demo-sms.schema.js"

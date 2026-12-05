@@ -9,6 +9,7 @@ import { vipContract } from "./bookings/vip.contract.js"
 import { walkInContract } from "./bookings/walk-in.contract.js"
 import { certificatesContract } from "./certificates/certificates.contract.js"
 import { changeRequestsContract } from "./change-requests/change-requests.contract.js"
+import { demoSmsContract } from "./demo-sms/demo-sms.contract.js"
 import { formsContract } from "./forms/forms.contract.js"
 import { healthContract } from "./health/health.contract.js"
 import { locationsContract } from "./locations/locations.contract.js"
@@ -47,6 +48,8 @@ export const v1Contract = oc.prefix("/v1").router(
 		certificates: certificatesContract,
 		// ADM-10: major configuration changes held for Super Admin approval.
 		changeRequests: changeRequestsContract,
+		// RON-289: Demo SMS inbox (DEMO_MODE only).
+		demoSms: demoSmsContract,
 		// BKG-6: expedite requests and their approval.
 		expedite: expediteContract,
 		// BKG-7: VIP bookings.
