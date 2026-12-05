@@ -24,6 +24,29 @@ export type PushResult = "sent" | "invalid"
  */
 export interface PushSender {
 	send(token: string, message: PushMessage): Promise<PushResult>
+
+	/**
+	 * Set only by a sender that reaches the user's open app instead of each
+	 * device token (Socket.IO, see `SocketPushSender`). When present, the
+	 * worker calls this once per notification and does not call `send`; the
+	 * registered tokens then only say that push is on for at least one phone.
+	 */
+	sendToUser?(userId: string, message: PushMessage): Promise<UserPushResult>
+}
+
+/**
+ * What a per-user sender did: `sent` when at least one of the user's apps was
+ * connected and was handed the message, `offline` when none was. An offline
+ * user is not sent the message later.
+ */
+export type UserPushResult = "sent" | "offline"
+
+/**
+ * Whether the environment selects push over Socket.IO
+ * (`PUSH_PROVIDER=socket`). Read when the notifications module starts.
+ */
+export function isSocketPush(environment: NodeJS.ProcessEnv = process.env): boolean {
+	return environment.PUSH_PROVIDER?.trim().toLowerCase() === "socket"
 }
 
 /** Nest injection token for the configured `PushSender`. */

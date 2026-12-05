@@ -149,6 +149,13 @@ Why this flow: it ensures dependent workspace packages are built before backend 
 | `EMAIL_VERIFICATION_ENABLED`  | No       | `true`  | Send verification emails on signup             |
 | `EMAIL_VERIFICATION_REQUIRED` | No       | `false` | Enforce email verification before login        |
 
+### Push notifications
+
+| Variable           | Required | Default | Description |
+| ------------------ | -------- | ------- | ----------- |
+| `PUSH_PROVIDER`    | No       | — (dev: logged, not sent; production: not sent) | `socket` sends push over Socket.IO to the open app; `fcm` sends through Firebase Cloud Messaging |
+| `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, `FCM_PRIVATE_KEY` | With `fcm` | — | Firebase service account fields |
+
 See `.env.example` for reference.
 
 ## Features
@@ -182,6 +189,19 @@ See `.env.example` for reference.
 - Override with `ENABLE_API_DOCS=true` (enable in any environment) or `ENABLE_API_DOCS=false` (disable in any environment).
 - The docs page sends its own Content-Security-Policy and loads a pinned Scalar bundle with subresource integrity. Every other response keeps the API policy.
 - When disabled, `/api/v1/docs`, `/api/v1/spec.json`, `/api/v1/auth/open-api`, and `/api/v1/auth/reference` are not served.
+
+### Realtime notifications (Socket.IO)
+
+Set `PUSH_PROVIDER=socket` to deliver push notifications over Socket.IO instead of Firebase.
+
+- **Endpoint:** namespace `/realtime`, transport path `/api/socket.io` (inside `/api/`, so the existing proxy rule serves it). Browser origins are limited to `CORS_ORIGINS`; the phone app sends no Origin.
+- **Authentication:** the handshake must carry a valid Better Auth session: the session cookie the mobile app already sends to the API (an `Authorization` header also works). Without one the connection is refused with `unauthorized`. A socket is disconnected when its session expires.
+- **Rooms:** each socket joins `user:<userId>`. A notification goes to that room only, so it reaches every app the user has open and nobody else.
+- **Event:** `notification` with `{ title, body, template, data }`. `data` is the same deep-link data an FCM push carries (`template`, `referenceNumber`, `bookingId`, `paymentId`), so the app opens the same screen.
+- **What queues a push:** unchanged. A push row is queued only for a client with a registered device (`/me/device-tokens`). The app registers an install id there while push is on, and removes it when push is turned off or on sign-out, so the on/off setting works as before.
+- **Delivered or not:** the worker emits once per push row. If at least one of the user's apps is connected, the row is `sent`. If none is connected, the row is `failed` at once, like a client with no phone registered; it is not retried or sent later. Device tokens are not contacted in this mode.
+- **Limitation:** delivery works only while the app is open and connected (foreground, or background while the operating system keeps it running). **A closed app does not receive notifications.** That needs FCM/APNs, which is out of scope for the demo.
+- **Scaling:** rooms live in the backend process. One instance works as is. Several instances need a shared Socket.IO adapter (for example Redis) and sticky sessions for the polling transport. For the WebSocket transport through Nginx, the `/api/` location also needs the `Upgrade`/`Connection` headers; without them clients fall back to HTTP long-polling.
 
 ## API Endpoints
 

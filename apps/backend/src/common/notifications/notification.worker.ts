@@ -58,7 +58,9 @@ export function pushData(
  * whose number changed or was turned off since it was queued is marked
  * `failed` unsent, and so is a push to a client with no phone registered any
  * more (push turned off, or signed out). A push goes to every phone the client
- * registered; a token the push service rejects is deleted.
+ * registered; a token the push service rejects is deleted. With a per-user
+ * sender (`PUSH_PROVIDER=socket`) a push is emitted once to the client's
+ * connected apps instead, and is marked `failed` when none is connected.
  */
 @Injectable()
 export class NotificationWorker {
@@ -151,6 +153,19 @@ export class NotificationWorker {
 						...renderPushNotification(row.template, referenceNumber),
 						data: pushData(row.template, row.payload),
 					}
+
+					// Socket.IO: one emit to the client's connected apps. Not
+					// connected counts like no phone registered: failed, not
+					// retried; the client sees the change when the app opens.
+					if (this.push.sendToUser) {
+						const result = await this.push.sendToUser(row.userId, message)
+						await tx
+							.update(notifications)
+							.set({ status: result === "sent" ? "sent" : "failed", attempts })
+							.where(eq(notifications.id, row.id))
+						return true
+					}
+
 					let delivered = 0
 					let lastError: unknown
 					const invalid: number[] = []
