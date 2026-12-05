@@ -148,3 +148,18 @@ final paymentProgressProvider =
       PaymentProgressController,
       PaymentProgressState
     >(PaymentProgressController.new);
+
+/// Payments whose checkout the client left before reaching the return page
+/// (closed the in-app browser). The return screen then says "not paid yet"
+/// with a retry, instead of "confirming", while it keeps checking in case the
+/// payment did go through in another app.
+class CheckoutLeftEarly extends Notifier<Set<int>> {
+  @override
+  Set<int> build() => const <int>{};
+
+  void mark(int paymentId) => state = {...state, paymentId};
+}
+
+final checkoutLeftEarlyProvider = NotifierProvider<CheckoutLeftEarly, Set<int>>(
+  CheckoutLeftEarly.new,
+);

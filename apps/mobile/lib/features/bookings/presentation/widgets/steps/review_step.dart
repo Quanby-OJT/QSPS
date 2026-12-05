@@ -43,13 +43,51 @@ class ReviewStep extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.s16),
+        _SectionHeader(
+          title: 'Services and times',
+          editLabel: 'Edit services',
+          onEdit: state.submitting
+              ? null
+              : () => controller.goTo(WizardStep.cart),
+        ),
         AppCard(
           padding: const EdgeInsets.all(AppSpacing.s16),
-          child: BookingFeeLines(
-            lines: lines,
-            totalCentavos: cartTotalCentavos(cart),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              BookingFeeLines(
+                key: const ValueKey('review-fee-lines'),
+                lines: lines,
+                totalCentavos: cartTotalCentavos(cart),
+              ),
+              const SizedBox(height: AppSpacing.s8),
+              Text(
+                kReviewFeeNote,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
           ),
         ),
+        if (state.itemsWithForms.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.s16),
+          _SectionHeader(
+            title: 'Your answers',
+            editLabel: 'Edit answers',
+            onEdit: state.submitting
+                ? null
+                : () => controller.goTo(WizardStep.questions),
+          ),
+          AppCard(
+            padding: const EdgeInsets.all(AppSpacing.s16),
+            child: Text(
+              'Answered for '
+              '${state.itemsWithForms.map((e) => e.item.serviceName).join(', ')}.',
+              style: theme.textTheme.bodyMedium,
+            ),
+          ),
+        ],
         const SizedBox(height: AppSpacing.s16),
         _Policies(state: state),
         const SizedBox(height: AppSpacing.s16),
@@ -87,6 +125,54 @@ class ReviewStep extends ConsumerWidget {
           nextLabel: 'Confirm booking',
         ),
       ],
+    );
+  }
+}
+
+/// Shown under the review total: the online convenience fee depends on the
+/// payment channel, so it is added on the payment screen and on the
+/// e-Receipt, never guessed here.
+const String kReviewFeeNote =
+    'This is the total of the service fees. If you pay online, the channel '
+    'you choose may add a convenience fee, shown before you pay.';
+
+/// A section title with an edit link on the right.
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader({
+    required this.title,
+    required this.editLabel,
+    required this.onEdit,
+  });
+
+  final String title;
+  final String editLabel;
+  final VoidCallback? onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.s4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          TextButton.icon(
+            onPressed: onEdit,
+            style: TextButton.styleFrom(
+              minimumSize: const Size(0, AppSizes.minTapTarget),
+            ),
+            icon: const Icon(Icons.edit_outlined, size: AppSizes.iconSmall),
+            label: Text(editLabel),
+          ),
+        ],
+      ),
     );
   }
 }

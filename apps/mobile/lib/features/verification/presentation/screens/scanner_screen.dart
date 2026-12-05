@@ -145,7 +145,7 @@ class _ScanFrame extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s24),
           child: Text(
-            'Point the camera at the QR code on the document.',
+            'Point the camera at the QR code on the document or e-Receipt.',
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium?.copyWith(
               color: colors.onCamera,

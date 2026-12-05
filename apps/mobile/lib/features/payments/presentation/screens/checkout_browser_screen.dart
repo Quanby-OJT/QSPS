@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:mobile/features/payments/data/checkout_navigation.dart';
 import 'package:mobile/features/payments/presentation/providers/pay_controller.dart';
+import 'package:mobile/shared/widgets/app_dialog.dart';
+import 'package:mobile/shared/widgets/app_states.dart';
 import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -118,12 +120,30 @@ class _CheckoutBrowserScreenState extends State<CheckoutBrowserScreen> {
     }
   }
 
-  void _close() {
+  /// The return page was reached: checkout is over. The next screen asks the
+  /// server how it went.
+  void _close() => _pop(leftEarly: false);
+
+  void _pop({required bool leftEarly}) {
     if (_closed || !mounted) return;
     _closed = true;
     // Pop directly: the page's own back handling is what sends the system
     // back button to the web page's history first.
-    Navigator.of(context).pop();
+    Navigator.of(context).pop(leftEarly);
+  }
+
+  /// The client wants out before the provider sent them back. Ask first: if
+  /// they leave, the next screen says "not paid yet" with a retry.
+  Future<void> _leave() async {
+    final leave = await AppDialog.confirm(
+      context,
+      title: 'Leave checkout?',
+      message: kLeaveCheckoutMessage,
+      confirmLabel: 'Leave checkout',
+      cancelLabel: 'Stay',
+      icon: Icons.close,
+    );
+    if (leave) _pop(leftEarly: true);
   }
 
   Future<void> _openExternally(CheckoutDecision decision) async {
@@ -158,7 +178,7 @@ class _CheckoutBrowserScreenState extends State<CheckoutBrowserScreen> {
       await _controller.goBack();
       return;
     }
-    _close();
+    await _leave();
   }
 
   void _retry() {
@@ -171,7 +191,6 @@ class _CheckoutBrowserScreenState extends State<CheckoutBrowserScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -181,9 +200,9 @@ class _CheckoutBrowserScreenState extends State<CheckoutBrowserScreen> {
         appBar: AppBar(
           title: const Text('Secure checkout'),
           leading: IconButton(
-            tooltip: 'Close and check my payment',
+            tooltip: 'Leave checkout',
             icon: const Icon(Icons.close),
-            onPressed: _close,
+            onPressed: _leave,
           ),
         ),
         body: SafeArea(
@@ -192,29 +211,10 @@ class _CheckoutBrowserScreenState extends State<CheckoutBrowserScreen> {
               if (_error == null)
                 WebViewWidget(controller: _controller)
               else
-                Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          _error!,
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodyMedium,
-                        ),
-                        const SizedBox(height: 16),
-                        FilledButton(
-                          onPressed: _retry,
-                          child: const Text('Try again'),
-                        ),
-                        TextButton(
-                          onPressed: _close,
-                          child: const Text('Close'),
-                        ),
-                      ],
-                    ),
-                  ),
+                ErrorState(
+                  title: 'Checkout did not open',
+                  message: _error!,
+                  onRetry: _retry,
                 ),
               if (_loading && _error == null)
                 const Align(
@@ -228,3 +228,9 @@ class _CheckoutBrowserScreenState extends State<CheckoutBrowserScreen> {
     );
   }
 }
+
+/// What the leave-checkout dialog says.
+const String kLeaveCheckoutMessage =
+    'If you have not finished paying, nothing is charged and your booking '
+    'stays reserved until its payment deadline. You can try again from the '
+    'next screen.';

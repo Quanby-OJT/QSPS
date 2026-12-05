@@ -1,34 +1,78 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mobile/core/theme/app_colors.dart';
 import 'package:mobile/core/theme/app_styles.dart';
+import 'package:mobile/features/bookings/data/booking_failures.dart';
 import 'package:mobile/features/bookings/data/booking_format.dart';
 import 'package:mobile/features/bookings/data/booking_models.dart';
 import 'package:mobile/features/bookings/presentation/providers/booking_wizard_controller.dart';
+import 'package:mobile/features/bookings/presentation/providers/bookings_providers.dart';
 import 'package:mobile/features/bookings/presentation/widgets/reschedule_launcher.dart';
-import 'package:mobile/features/payments/presentation/widgets/pay_launcher.dart';
 import 'package:mobile/features/bookings/presentation/widgets/wizard_common.dart';
+import 'package:mobile/features/history/presentation/widgets/booking_qr_card.dart';
+import 'package:mobile/features/payments/presentation/widgets/pay_launcher.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
+import 'package:mobile/shared/widgets/app_dialog.dart';
+import 'package:mobile/shared/widgets/app_toast.dart';
+import 'package:mobile/shared/widgets/status_chip.dart';
 
-/// The confirmation: the Reference Number, what was booked, and the deadline.
-class DoneStep extends ConsumerWidget {
+/// The confirmation: the Reference Number and its QR code, what was booked
+/// with the total, and what to do next (pay online, or pay at the cashier).
+class DoneStep extends ConsumerStatefulWidget {
   const DoneStep({super.key});
 
-  Future<void> _reschedule(
-    BuildContext context,
-    WidgetRef ref,
-    Booking booking,
-    BookingItem item,
-  ) async {
+  @override
+  ConsumerState<DoneStep> createState() => _DoneStepState();
+}
+
+class _DoneStepState extends ConsumerState<DoneStep> {
+  bool _choosingCashier = false;
+
+  Future<void> _reschedule(Booking booking, BookingItem item) async {
     final updated = await openReschedule(context, booking, item);
     if (updated != null) {
       ref.read(bookingWizardProvider.notifier).replaceBooking(updated);
     }
   }
 
+  Future<void> _payAtCashier(Booking booking) async {
+    final ok = await AppDialog.confirm(
+      context,
+      title: 'Pay at the BOQ cashier?',
+      message:
+          'You will pay ${formatPesos(booking.totalCentavos)} at the cashier '
+          'when you arrive. Arrive early: an unpaid booking is cancelled '
+          'shortly before its slot starts.',
+      confirmLabel: 'Pay at the cashier',
+      cancelLabel: 'Not now',
+      icon: Icons.storefront_outlined,
+    );
+    if (!ok || !mounted) return;
+    setState(() => _choosingCashier = true);
+    try {
+      final updated = await ref
+          .read(bookingsRepositoryProvider)
+          .payOnsite(booking.id);
+      ref.read(bookingWizardProvider.notifier).replaceBooking(updated);
+      ref.invalidate(unpaidBookingProvider);
+      if (mounted) {
+        AppToast.success(
+          context,
+          'Bring your Reference Number and pay at the cashier.',
+          title: 'Paying at the cashier',
+        );
+      }
+    } on BookingFailure catch (failure) {
+      if (mounted) AppToast.error(context, failure.message);
+    } finally {
+      if (mounted) setState(() => _choosingCashier = false);
+    }
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final booking = ref.watch(bookingWizardProvider).booking;
     final theme = Theme.of(context);
     if (booking == null) return const SizedBox.shrink();
@@ -42,98 +86,160 @@ class DoneStep extends ConsumerWidget {
         ),
     ];
     final plural = booking.items.length > 1;
-    final deadline = booking.holdExpiresAt;
+    final needsPayment = booking.totalCentavos > 0 && booking.isPendingPayment;
+    final success = AppColors.of(context).tone(StatusTone.good);
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Icon(Icons.check_circle, color: theme.colorScheme.primary),
-            const SizedBox(width: AppSpacing.s8),
-            Expanded(
-              child: Text(
-                plural ? 'Your slots are reserved' : 'Your slot is reserved',
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
+        Semantics(
+          header: true,
+          liveRegion: true,
+          child: Row(
+            children: [
+              Icon(Icons.check_circle, color: success.solid),
+              const SizedBox(width: AppSpacing.s8),
+              Expanded(
+                child: Text(
+                  plural ? 'Your slots are reserved' : 'Your slot is reserved',
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.s16),
+        BookingQrCard(
+          referenceNumber: booking.referenceNumber,
+          status: booking.status,
+        ),
+        const SizedBox(height: AppSpacing.s12),
+        Center(
+          child: StatusChip(
+            label: booking.payOnsite
+                ? 'Pay at the cashier'
+                : needsPayment
+                ? 'Waiting for payment'
+                : 'Reserved',
+            tone: needsPayment ? StatusTone.waiting : StatusTone.good,
+          ),
         ),
         const SizedBox(height: AppSpacing.s16),
         AppCard(
           padding: const EdgeInsets.all(AppSpacing.s16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Reference Number',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 2),
-              SelectableText(
-                booking.referenceNumber,
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.5,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.s8),
-              const Chip(label: Text('Pending payment')),
-              const Divider(height: AppSpacing.s24),
-              BookingFeeLines(
-                lines: lines,
-                totalCentavos: booking.totalCentavos,
-              ),
-              if (deadline != null) ...[
-                const SizedBox(height: AppSpacing.s16),
-                Text(
-                  'Pay by ${deadlineLabel(deadline)} to keep '
-                  '${plural ? 'these slots' : 'this slot'}.',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ],
+          child: BookingFeeLines(
+            key: const ValueKey('done-fee-lines'),
+            lines: lines,
+            totalCentavos: booking.totalCentavos,
           ),
         ),
+        const SizedBox(height: AppSpacing.s16),
+        _NextSteps(booking: booking),
         const SizedBox(height: AppSpacing.s16),
         for (final item in booking.items)
           if (booking.canReschedule(item))
             Padding(
               padding: const EdgeInsets.only(bottom: AppSpacing.s8),
               child: OutlinedButton.icon(
-                onPressed: () => _reschedule(context, ref, booking, item),
+                onPressed: () => _reschedule(booking, item),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(AppSizes.minTapTarget),
+                ),
                 icon: const Icon(Icons.edit_calendar_outlined),
                 label: Text('Reschedule ${item.serviceName}'),
               ),
             ),
-        const SizedBox(height: AppSpacing.s8),
-        Text(
-          'Keep your Reference Number. You will need it when you pay and when '
-          'you arrive.',
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.s24),
-        if (booking.totalCentavos > 0) ...[
+        const SizedBox(height: AppSpacing.s16),
+        if (needsPayment && !booking.payOnsite) ...[
           AppButton(
             onPressed: () => openPayment(context, booking),
-            child: const Text('Pay online'),
+            icon: Icons.payments_outlined,
+            child: const Text('Pay now'),
+          ),
+          const SizedBox(height: AppSpacing.s12),
+          AppButton(
+            isSecondary: true,
+            isLoading: _choosingCashier,
+            onPressed: () => _payAtCashier(booking),
+            icon: Icons.storefront_outlined,
+            child: const Text('Pay at the BOQ cashier'),
           ),
           const SizedBox(height: AppSpacing.s12),
         ],
         AppButton(
           onPressed: () => context.pop(),
-          isSecondary: booking.totalCentavos > 0,
+          isSecondary: needsPayment && !booking.payOnsite,
           child: const Text('Done'),
         ),
       ],
+    );
+  }
+}
+
+/// What happens next, as a short numbered list.
+class _NextSteps extends StatelessWidget {
+  const _NextSteps({required this.booking});
+
+  final Booking booking;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final due = booking.holdExpiresAt;
+    final total = formatPesos(booking.totalCentavos);
+    final location = booking.items.isEmpty
+        ? 'the Bureau'
+        : booking.items.first.locationName;
+    final steps = <String>[
+      if (booking.totalCentavos > 0 && booking.payOnsite)
+        'Pay $total at the BOQ cashier when you arrive. Arrive early: an '
+            'unpaid booking is cancelled shortly before its slot starts.'
+      else if (booking.totalCentavos > 0 && due != null)
+        'Pay $total by ${deadlineLabel(due)}, online now or at the BOQ '
+            'cashier, or the slot is released.'
+      else if (booking.totalCentavos > 0)
+        'Pay $total online now or at the BOQ cashier.',
+      'Arrive at $location a little before your time and show the QR code '
+          'or the Reference Number.',
+      'Find this booking any time under My Transactions.',
+    ];
+    return AppCard(
+      padding: const EdgeInsets.all(AppSpacing.s16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Next steps',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.s8),
+          for (var i = 0; i < steps.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.s8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: AppSpacing.s24,
+                    child: Text(
+                      '${i + 1}.',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Text(steps[i], style: theme.textTheme.bodyMedium),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
