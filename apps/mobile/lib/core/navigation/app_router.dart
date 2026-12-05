@@ -37,6 +37,7 @@ import 'package:mobile/features/verification/presentation/screens/verification_s
 import 'package:mobile/features/verification/presentation/screens/verify_by_number_screen.dart';
 import 'package:mobile/features/payments/presentation/screens/receipt_screen.dart';
 import 'package:mobile/features/support/presentation/screens/help_screen.dart';
+import 'package:mobile/features/home/home_routes.dart';
 import 'package:mobile/features/home/presentation/screens/home_screen.dart';
 import 'package:mobile/features/profile/data/client_profile.dart';
 import 'package:mobile/features/profile/presentation/providers/client_profile_provider.dart';
@@ -533,6 +534,7 @@ GoRouter appRouter(Ref ref) {
           pageBuilder: (context, state) =>
               appPage(state, const DesignSystemScreen()),
         ),
+      ...homeRoutes,
     ],
     errorBuilder: (context, state) =>
         Scaffold(body: Center(child: Text('Page not found: ${state.uri}'))),

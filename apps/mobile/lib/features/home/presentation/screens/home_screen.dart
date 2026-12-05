@@ -1,17 +1,25 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:persistent_bottom_nav_bar_v2/persistent_bottom_nav_bar_v2.dart';
-import 'package:showcaseview/showcaseview.dart';
+import 'package:go_router/go_router.dart';
+import 'package:mobile/core/navigation/app_router.dart';
 import 'package:mobile/core/navigation/navigation_provider.dart';
-import 'package:mobile/core/widgets/tour_item.dart';
-import 'package:mobile/features/home/presentation/providers/tour_provider.dart';
+import 'package:mobile/features/history/presentation/screens/documents_screen.dart';
+import 'package:mobile/features/history/presentation/screens/transactions_screen.dart';
+import 'package:mobile/features/home/presentation/home_tabs.dart';
 import 'package:mobile/features/home/presentation/widgets/dashboard_tab.dart';
-import 'package:mobile/features/profile/presentation/screens/profile_screen.dart';
 import 'package:mobile/features/home/presentation/widgets/settings_tab.dart';
-import 'package:mobile/features/auth/presentation/providers/auth_provider.dart';
 import 'package:mobile/services/analytics/analytics_screens.dart';
-import 'package:mobile/services/storage/tour_storage_service.dart';
 
+/// The signed-in app: Home, Bookings, Scan, Documents and Account in a bottom
+/// navigation bar.
+///
+/// - Tabs keep their place (scroll position, loaded data) when the user
+///   switches away and back. A tab is only built the first time it is opened.
+/// - Scan is not a tab: it opens the full-screen scanner on top, and closing
+///   the scanner returns to the tab the user was on.
+/// - Android back (and the iOS back gesture on screens pushed above) first
+///   returns to Home from another tab; on Home it leaves the app.
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
@@ -20,161 +28,99 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
-  bool _checkedFirstRun = false;
-  late final ShowcaseView _showcase;
-  final _tabController = PersistentTabController(initialIndex: 0);
+  /// Tabs opened at least once; the rest are not built yet.
+  final Set<int> _opened = {HomeTabs.home};
 
-  /// Number of tabs in the bottom nav. Keep in sync with [_buildBody] and
-  /// [AnalyticsScreens.tabs].
-  static const _tabCount = 3;
+  static const _destinations = <NavigationDestination>[
+    NavigationDestination(
+      icon: Icon(Icons.home_outlined),
+      selectedIcon: Icon(Icons.home),
+      label: 'Home',
+    ),
+    NavigationDestination(
+      icon: Icon(Icons.event_note_outlined),
+      selectedIcon: Icon(Icons.event_note),
+      label: 'Bookings',
+    ),
+    NavigationDestination(
+      icon: Icon(Icons.qr_code_scanner),
+      label: 'Scan',
+      tooltip: 'Scan a QR code',
+    ),
+    NavigationDestination(
+      icon: Icon(Icons.description_outlined),
+      selectedIcon: Icon(Icons.description),
+      label: 'Documents',
+    ),
+    NavigationDestination(
+      icon: Icon(Icons.person_outline),
+      selectedIcon: Icon(Icons.person),
+      label: 'Account',
+    ),
+  ];
 
-  /// The slide between tabs. The tour waits for it before its first step.
-  static const _tabTransition = ScreenTransitionAnimation(
-    curve: Curves.ease,
-    duration: Duration(milliseconds: 200),
-  );
-
-  @override
-  void initState() {
-    super.initState();
-    // The feature tour's controller. Registered for this screen's lifetime,
-    // which is what the deprecated ShowCaseWidget wrapper did internally.
-    _showcase = ShowcaseView.register(
-      onStart: (index, key) {
-        // Auto-navigate to the tab that owns the next showcase target.
-        final tabIndex = TourRegistry.instance.tabForKey(key);
-        if (tabIndex != null && _tabController.index != tabIndex) {
-          _tabController.jumpToTab(tabIndex);
-          ref.read(navigationControllerProvider.notifier).setTab(tabIndex);
-        }
-      },
-      onFinish: () {
-        final userId = ref.read(currentUserProvider)?.id;
-        if (userId != null) {
-          ref.read(tourStorageServiceProvider).completeTour(userId);
-        }
-      },
-    );
-  }
-
-  @override
-  void dispose() {
-    _showcase.unregister();
-    _tabController.dispose();
-    super.dispose();
-  }
-
-  /// Cycle through every tab so that each tab's [TourItem] widgets mount
-  /// and register with [TourRegistry], then return to tab 0 and start
-  /// the showcase.  Each jump is separated by a frame so the widget tree
-  /// has time to build.
-  Future<void> _ensureAllTabsMountedThenStart() async {
-    for (var i = 0; i < _tabCount; i++) {
-      _tabController.jumpToTab(i);
-      // Wait one frame so the tab's widget tree builds.
-      await Future<void>.delayed(Duration.zero);
-      await WidgetsBinding.instance.endOfFrame;
+  void _select(int index) {
+    final current = ref.read(navigationControllerProvider);
+    HapticFeedback.selectionClick();
+    if (index == HomeTabs.scan) {
+      context.push(AppRoutes.scan);
+      return;
     }
-    // Return to first tab before the tour begins.
-    _tabController.jumpToTab(0);
-    ref.read(navigationControllerProvider.notifier).setTab(0);
-    // Wait out the tab slide: the first step measures its target's position
-    // when the tour starts, and mid-slide that position is still moving, so
-    // the highlight landed clipped beside the Home title.
-    await Future<void>.delayed(_tabTransition.duration);
-    await WidgetsBinding.instance.endOfFrame;
-
-    if (!mounted) return;
-    _showcase.startShowCase(TourRegistry.instance.orderedKeys);
+    if (index == current) return;
+    AnalyticsScreens.recordTabTap(index);
+    ref.read(navigationControllerProvider.notifier).setTab(index);
   }
+
+  Widget _tab(int index) => switch (index) {
+    HomeTabs.bookings => const TransactionsScreen(),
+    HomeTabs.documents => const DocumentsScreen(),
+    HomeTabs.account => const AccountTab(),
+    _ => const DashboardTab(),
+  };
 
   @override
   Widget build(BuildContext context) {
-    // Listen for "Take a Tour" trigger from settings.
-    ref.listen(tourTriggerProvider, (prev, next) {
-      if (next) {
-        ref.read(tourTriggerProvider.notifier).reset();
-        _ensureAllTabsMountedThenStart();
-      }
-    });
+    final selected = ref.watch(navigationControllerProvider);
+    _opened.add(selected);
 
-    return _buildBody();
-  }
+    const stackTabs = [
+      HomeTabs.home,
+      HomeTabs.bookings,
+      HomeTabs.documents,
+      HomeTabs.account,
+    ];
 
-  Widget _buildBody() {
-    final theme = Theme.of(context);
-
-    // Auto-start the tour for first-time users, once.
-    if (!_checkedFirstRun) {
-      _checkedFirstRun = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        final userId = ref.read(currentUserProvider)?.id;
-        if (userId == null) return;
-        final hasCompleted = ref
-            .read(tourStorageServiceProvider)
-            .hasCompletedTour(userId);
-        if (!hasCompleted) {
-          _ensureAllTabsMountedThenStart();
-        }
-      });
-    }
-
-    return PersistentTabView(
-      tabs: [
-        PersistentTabConfig(
-          screen: const DashboardTab(),
-          item: ItemConfig(
-            icon: const Icon(Icons.home_outlined),
-            title: 'Home',
-            activeForegroundColor: theme.colorScheme.primary,
-            inactiveForegroundColor: theme.colorScheme.onSurfaceVariant,
-          ),
+    return PopScope(
+      canPop: selected == HomeTabs.home,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        ref.read(navigationControllerProvider.notifier).setTab(HomeTabs.home);
+      },
+      child: Scaffold(
+        body: IndexedStack(
+          index: stackTabs.indexOf(selected).clamp(0, stackTabs.length - 1),
+          children: [
+            for (final tab in stackTabs)
+              _opened.contains(tab)
+                  ? TickerMode(enabled: tab == selected, child: _tab(tab))
+                  : const SizedBox.shrink(),
+          ],
         ),
-        PersistentTabConfig(
-          screen: const ProfileScreen(),
-          item: ItemConfig(
-            icon: const Icon(Icons.person_outlined),
-            title: 'Profile',
-            activeForegroundColor: theme.colorScheme.primary,
-            inactiveForegroundColor: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        PersistentTabConfig(
-          screen: const SettingsTab(),
-          item: ItemConfig(
-            icon: const Icon(Icons.settings_outlined),
-            title: 'Settings',
-            activeForegroundColor: theme.colorScheme.primary,
-            inactiveForegroundColor: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-      ],
-      navBarBuilder: (navBarConfig) => TourItem(
-        tabIndex: null,
-        order: 999,
-        title: 'Navigation',
-        description: 'Switch between Home, Profile, and Settings tabs',
-        child: Style1BottomNavBar(
-          navBarConfig: AnalyticsScreens.recordTabTaps(navBarConfig),
-          navBarDecoration: NavBarDecoration(
-            color: theme.colorScheme.surface,
-            border: Border(
-              top: BorderSide(
-                color: theme.colorScheme.outlineVariant,
-                width: 0.5,
-              ),
-            ),
-          ),
+        floatingActionButton: selected == HomeTabs.bookings
+            ? FloatingActionButton.extended(
+                heroTag: 'book-a-service',
+                onPressed: () => context.push(AppRoutes.book),
+                icon: const Icon(Icons.add),
+                label: const Text('Book'),
+                tooltip: 'Book a service',
+              )
+            : null,
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: selected,
+          onDestinationSelected: _select,
+          destinations: _destinations,
         ),
       ),
-      controller: _tabController,
-      onTabChanged: (index) {
-        ref.read(navigationControllerProvider.notifier).setTab(index);
-      },
-      backgroundColor: theme.colorScheme.surface,
-      handleAndroidBackButtonPress: true,
-      stateManagement: true,
-      screenTransitionAnimation: _tabTransition,
     );
   }
 }

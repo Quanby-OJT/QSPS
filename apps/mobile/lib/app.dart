@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile/core/navigation/app_router.dart';
 import 'package:mobile/core/theme/theme_provider.dart';
+import 'package:mobile/core/widgets/demo_mode_banner.dart';
 import 'package:mobile/features/push/presentation/providers/push_providers.dart';
 import 'package:mobile/shared/widgets/app_toast.dart';
 
@@ -31,6 +32,9 @@ class App extends ConsumerWidget {
       theme: light,
       darkTheme: dark,
       routerConfig: router,
+      // The demo-mode banner sits above every screen while the server is a demo.
+      builder: (context, child) =>
+          DemoModeFrame(child: child ?? const SizedBox.shrink()),
     );
   }
 }

@@ -1,137 +1,98 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile/core/navigation/app_router.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:mobile/core/widgets/tour_item.dart';
+import 'package:mobile/core/theme/app_styles.dart';
+import 'package:mobile/core/theme/theme_provider.dart';
 import 'package:mobile/features/auth/presentation/providers/auth_provider.dart';
-import 'package:mobile/features/home/presentation/providers/tour_provider.dart';
-import 'package:mobile/features/home/presentation/widgets/notification_settings_tile.dart';
-import 'package:mobile/features/push/presentation/widgets/push_settings_tile.dart';
 import 'package:mobile/features/auth/presentation/widgets/biometric_unlock_tile.dart';
+import 'package:mobile/features/bookings/data/manila_time.dart';
+import 'package:mobile/features/home/home_routes.dart';
+import 'package:mobile/features/home/presentation/widgets/notification_settings_tile.dart';
 import 'package:mobile/features/home/presentation/widgets/preview_features_tile.dart';
 import 'package:mobile/features/onboarding/presentation/providers/onboarding_provider.dart';
-import 'package:mobile/core/theme/theme_provider.dart';
-import 'package:mobile/services/storage/tour_storage_service.dart';
+import 'package:mobile/features/push/presentation/widgets/push_settings_tile.dart';
+import 'package:mobile/shared/layout/app_layout.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
 import 'package:mobile/shared/widgets/app_dialog.dart';
 import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:mobile/shared/widgets/section_header.dart';
 import 'package:mobile/shared/widgets/settings_group.dart';
 
-class SettingsTab extends ConsumerWidget {
-  const SettingsTab({super.key});
+/// Whether "Reset onboarding" is offered. A tool for testing the first-run
+/// screens, so it never appears in a release build.
+const bool showResetOnboarding = !kReleaseMode;
+
+/// The Account tab: who is signed in, their profile, appearance,
+/// notifications, help, and signing out or deleting the account.
+class AccountTab extends ConsumerWidget {
+  const AccountTab({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final user = ref.watch(currentUserProvider);
     final themeMode = ref.watch(themeModeProvider);
     final theme = Theme.of(context);
+    final chevron = Icon(
+      Icons.chevron_right,
+      color: theme.colorScheme.onSurfaceVariant,
+    );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
+      appBar: AppBar(title: const Text('Account')),
       body: ListView(
+        // The groups bring their own side margins; this only keeps them
+        // from stretching across a tablet.
+        padding: centeredPadding(context, vertical: AppSpacing.s8),
         children: [
-          // User info section
-          TourItem(
-            tabIndex: 2,
-            order: 0,
-            title: 'Your Profile',
-            description: 'View your account details at a glance.',
-            child: AppCard(
-              margin: const EdgeInsets.all(16),
-              padding: const EdgeInsets.all(24),
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    radius: 32,
-                    backgroundColor: theme.colorScheme.primaryContainer,
-                    child: Text(
-                      (user?.name.isNotEmpty == true)
-                          ? user!.name[0].toUpperCase()
-                          : '?',
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        color: theme.colorScheme.onPrimaryContainer,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          user?.name ?? 'Unknown',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: -0.5,
-                            height: 1.1,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          user?.email ?? '',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.onSurface.withValues(
-                              alpha: 0.6,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+          const _AccountHeader(),
+
+          const SectionHeader(title: 'Profile'),
+          SettingsGroup(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.badge_outlined),
+                title: const Text('Personal details'),
+                subtitle: const Text('Name, contact details and address'),
+                trailing: chevron,
+                onTap: () => context.push(HomeRoutes.profile),
               ),
-            ),
+            ],
           ),
 
-          // Theme section
-          TourItem(
-            tabIndex: 2,
-            order: 1,
-            title: 'Theme Settings',
-            description:
-                'Choose between System, Light, or Dark theme to '
-                'customize your experience.',
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SectionHeader(title: 'Appearance'),
-                SettingsGroup(
+          const SectionHeader(title: 'Appearance'),
+          SettingsGroup(
+            children: [
+              RadioGroup<ThemeMode>(
+                groupValue: themeMode,
+                onChanged: (mode) {
+                  if (mode != null) {
+                    ref
+                        .read(themeControllerProvider.notifier)
+                        .setThemeMode(mode);
+                  }
+                },
+                child: const Column(
                   children: [
-                    RadioGroup<ThemeMode>(
-                      groupValue: themeMode,
-                      onChanged: (mode) {
-                        if (mode != null) {
-                          ref
-                              .read(themeControllerProvider.notifier)
-                              .setThemeMode(mode);
-                        }
-                      },
-                      child: Column(
-                        children: [
-                          RadioListTile<ThemeMode>(
-                            title: const Text('System'),
-                            subtitle: const Text('Follow device theme'),
-                            value: ThemeMode.system,
-                          ),
-                          RadioListTile<ThemeMode>(
-                            title: const Text('Light'),
-                            value: ThemeMode.light,
-                          ),
-                          RadioListTile<ThemeMode>(
-                            title: const Text('Dark'),
-                            value: ThemeMode.dark,
-                          ),
-                        ],
-                      ),
+                    RadioListTile<ThemeMode>(
+                      title: Text('System'),
+                      subtitle: Text('Follow device theme'),
+                      value: ThemeMode.system,
+                    ),
+                    RadioListTile<ThemeMode>(
+                      title: Text('Light'),
+                      value: ThemeMode.light,
+                    ),
+                    RadioListTile<ThemeMode>(
+                      title: Text('Dark'),
+                      value: ThemeMode.dark,
                     ),
                   ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.s8),
 
           // Shown only while notifications are off.
           const NotificationSettingsTile(),
@@ -144,7 +105,6 @@ class SettingsTab extends ConsumerWidget {
           // screen lock.
           const BiometricUnlockTile(),
 
-          // Help and contact: the Bureau's phone, email and service hours.
           const SectionHeader(title: 'Support'),
           SettingsGroup(
             children: [
@@ -152,10 +112,7 @@ class SettingsTab extends ConsumerWidget {
                 leading: const Icon(Icons.support_agent_outlined),
                 title: const Text('Help and contact'),
                 subtitle: const Text('Phone, email and service hours'),
-                trailing: Icon(
-                  Icons.chevron_right,
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.3),
-                ),
+                trailing: chevron,
                 onTap: () => context.push(AppRoutes.help),
               ),
               if (kDebugMode)
@@ -163,62 +120,34 @@ class SettingsTab extends ConsumerWidget {
                   leading: const Icon(Icons.palette_outlined),
                   title: const Text('Design system'),
                   subtitle: const Text('Debug builds only'),
-                  trailing: Icon(
-                    Icons.chevron_right,
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.3),
-                  ),
+                  trailing: chevron,
                   onTap: () => context.push(AppRoutes.designSystem),
+                ),
+              if (showResetOnboarding)
+                ListTile(
+                  leading: const Icon(Icons.replay_outlined),
+                  title: const Text('Reset onboarding'),
+                  subtitle: const Text('Test builds only'),
+                  trailing: chevron,
+                  onTap: () async {
+                    await ref
+                        .read(onboardingStateProvider.notifier)
+                        .resetOnboarding();
+                    if (context.mounted) {
+                      AppToast.success(
+                        context,
+                        'Restart the app to see onboarding again.',
+                        title: 'Onboarding reset',
+                      );
+                    }
+                  },
                 ),
             ],
           ),
 
-          // Actions section
           const SectionHeader(title: 'Account'),
           SettingsGroup(
             children: [
-              TourItem(
-                tabIndex: 2,
-                order: 2,
-                title: 'Replay Tour',
-                description: 'Tap here anytime to replay this feature tour.',
-                child: ListTile(
-                  leading: const Icon(Icons.tour_outlined),
-                  title: const Text('Take a Tour'),
-                  subtitle: const Text('Replay the feature tour'),
-                  trailing: Icon(
-                    Icons.chevron_right,
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.3),
-                  ),
-                  onTap: () {
-                    final userId = ref.read(currentUserProvider)?.id;
-                    if (userId != null) {
-                      ref.read(tourStorageServiceProvider).resetTour(userId);
-                    }
-                    ref.read(tourTriggerProvider.notifier).trigger();
-                  },
-                ),
-              ),
-              ListTile(
-                leading: const Icon(Icons.replay_outlined),
-                title: const Text('Reset Onboarding'),
-                subtitle: const Text('Show onboarding screens again'),
-                trailing: Icon(
-                  Icons.chevron_right,
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.3),
-                ),
-                onTap: () async {
-                  await ref
-                      .read(onboardingStateProvider.notifier)
-                      .resetOnboarding();
-                  if (context.mounted) {
-                    AppToast.success(
-                      context,
-                      'Restart the app to see onboarding again.',
-                      title: 'Onboarding reset',
-                    );
-                  }
-                },
-              ),
               ListTile(
                 leading: Icon(
                   Icons.person_remove_outlined,
@@ -229,23 +158,20 @@ class SettingsTab extends ConsumerWidget {
                   style: TextStyle(color: theme.colorScheme.error),
                 ),
                 subtitle: const Text('Remove your personal details'),
-                trailing: Icon(
-                  Icons.chevron_right,
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.3),
-                ),
+                trailing: chevron,
                 onTap: () => context.push(AppRoutes.deleteAccount),
               ),
               ListTile(
                 leading: Icon(Icons.logout, color: theme.colorScheme.error),
                 title: Text(
-                  'Sign Out',
+                  'Sign out',
                   style: TextStyle(color: theme.colorScheme.error),
                 ),
                 onTap: () async {
                   final confirmed = await AppDialog.confirm(
                     context,
                     title: 'Sign out?',
-                    message: 'Are you sure you want to sign out?',
+                    message: 'You will need to sign in again.',
                     confirmLabel: 'Sign out',
                     destructive: true,
                     icon: Icons.logout,
@@ -259,7 +185,74 @@ class SettingsTab extends ConsumerWidget {
               ),
             ],
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: AppSpacing.s24),
+        ],
+      ),
+    );
+  }
+}
+
+/// Who is signed in: name, email and the day the account was made.
+class _AccountHeader extends ConsumerWidget {
+  const _AccountHeader();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(currentUserProvider);
+    final theme = Theme.of(context);
+    final name = user?.name.trim() ?? '';
+    final email = user?.email ?? '';
+    final createdAt = user?.createdAt;
+
+    return AppCard(
+      margin: const EdgeInsets.all(AppSpacing.s16),
+      padding: const EdgeInsets.all(AppSpacing.s20),
+      child: Row(
+        children: [
+          ExcludeSemantics(
+            child: CircleAvatar(
+              radius: 28,
+              backgroundColor: theme.colorScheme.primaryContainer,
+              child: Text(
+                name.isNotEmpty ? name[0].toUpperCase() : '?',
+                style: theme.textTheme.titleLarge?.copyWith(
+                  color: theme.colorScheme.onPrimaryContainer,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.s16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name.isEmpty ? 'Signed in' : name,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (email.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.s2),
+                  Text(
+                    email,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+                if (createdAt != null) ...[
+                  const SizedBox(height: AppSpacing.s2),
+                  Text(
+                    'Member since ${dateLabel(manilaDateKey(createdAt))}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
         ],
       ),
     );
