@@ -33,6 +33,7 @@ import { servicesContract } from "./services/services.contract.js"
 import { supportContract } from "./support/support.contract.js"
 import { mobileContract } from "./mobile/mobile.contract.js"
 import { demoCheckoutContract } from "./payments/demo-checkout.contract.js"
+import { settlementContract } from "./payments/settlement.contract.js"
 
 /**
  * V1 contract router for the versioned service API.
@@ -84,6 +85,8 @@ export const v1Contract = oc.prefix("/v1").router(
 		walkIn: walkInContract,
 		// RON-285: mock checkout of the demo gateways (404 while DEMO_MODE is off).
 		demoCheckout: demoCheckoutContract,
+		// RON-287: settlement files and reconciliation.
+		settlements: settlementContract,
 	})
 )
 

@@ -992,3 +992,5 @@ export {
 	PaymentTimeoutSchema,
 	type PaymentTimeout,
 } from "./modules/v1/payments/payment-exceptions.schema.js"
+export { settlementContract } from "./modules/v1/payments/settlement.contract.js"
+export * from "./modules/v1/payments/settlement.schema.js"

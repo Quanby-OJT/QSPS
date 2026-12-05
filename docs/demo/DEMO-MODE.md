@@ -100,6 +100,55 @@ follow the switch each time the API starts (`DemoChannelsSyncService`):
   `payment_channel.demo_disable`). It does not go through change approval
   (ADM-10): it follows the deployment's switch, not a person's request.
 
+## Settlement files and reconciliation (RON-287)
+
+Web: **Settlement reconciliation** (`/settlement-reconciliation`). API:
+`/api/v1/settlements`, `/api/v1/settlements/{batchId}`,
+`/api/v1/settlements/import`, `/api/v1/settlements/lines/{lineId}/resolve`,
+`/api/v1/reconciliation-report` and, demo only, `/api/v1/settlements/demo-file`.
+
+| Who                       | Key                            | Can                                                 |
+| ------------------------- | ------------------------------ | --------------------------------------------------- |
+| Auditor, Super Admin      | `payments.reconciliation:read` | See the report, the imported files and their lines  |
+| Module Admin, Super Admin | `payments.deposits:verify`     | Import a file, generate a demo file, resolve a line |
+
+Module Admin does not hold `payments.reconciliation:read` today, so it can
+import and resolve but not list. Granting it is a role-catalog change (WT-D).
+
+Demo walkthrough:
+
+1. Take a few demo payments for one day (RON-285).
+2. On the page, under "Generate a demo settlement file", pick the provider
+   and day, and optionally how many wrong amounts, left-out payments,
+   duplicate lines and unknown transaction numbers to inject. Generate, then
+   "Import this file" (or download it and import it with the file picker).
+3. A clean file shows every line Matched, and its settled total equals the
+   sales report's collected total for that channel and day (demo payments only).
+4. A file with mismatches flags each line: Amount differs, Missing from
+   file, Listed twice, Not in QSPS. "Resolve" records Accepted as settled,
+   Corrected by the provider, or Written off, with a note. Imports and
+   resolutions are audited (`settlement.import`, `settlement.line.resolve`).
+5. The report at the top shows, per day and channel, the expected total
+   (QSPS: succeeded or refunded online payments by receipt day, as the sales
+   report counts them), the settled total from the newest file imported for
+   that provider and day, the difference and the open mismatches.
+
+The demo file format (`demo-csv` parser):
+
+```
+# qsps-demo-settlement v1
+# provider=demo-gcash
+# date=2026-12-05
+transaction_number,amount_centavos
+GC-261205-AB12CD34,151500
+```
+
+Demo files are accepted only while `DEMO_MODE` is on and only for `fake` or
+`demo-*` providers; the generator answers 404 with demo mode off. A real
+provider's format (RON-242) is a new `SettlementParser` in
+`apps/backend/src/modules/v1/payments/settlement/` plus one line in
+`settlement-parsers.ts`.
+
 ## Flagged data
 
 - `payments.is_simulated` (boolean, not null, default false). Set from the

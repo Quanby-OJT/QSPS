@@ -29,6 +29,8 @@ import { ReceiptsController } from "./receipts.controller"
 import { ReceiptService } from "./receipts.service"
 import { RefundRequestsController } from "./refund-requests.controller"
 import { RefundRequestService } from "./refund-requests.service"
+import { SettlementController } from "./settlement/settlement.controller"
+import { SettlementService } from "./settlement/settlement.service"
 
 @Module({
 	imports: [BookingsModule, ExportModule, PdfModule, ScopeModule, StorageModule],
@@ -44,6 +46,7 @@ import { RefundRequestService } from "./refund-requests.service"
 		KioskDevicesController,
 		MyCollectionsController,
 		CollectionReportsController,
+		SettlementController,
 	],
 	providers: [
 		PaymentService,
@@ -55,6 +58,7 @@ import { RefundRequestService } from "./refund-requests.service"
 		KioskService,
 		CollectionReportService,
 		DemoChannelsSyncService,
+		SettlementService,
 		PaymentProviderRegistry,
 		{ provide: PAYMENT_PROVIDERS, useFactory: buildPaymentProviders },
 	],
