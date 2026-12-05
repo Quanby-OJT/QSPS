@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile/core/theme/app_styles.dart';
+import 'package:mobile/features/bookings/data/booking_models.dart';
 import 'package:mobile/features/bookings/presentation/providers/booking_wizard_controller.dart';
 import 'package:mobile/features/bookings/presentation/providers/bookings_providers.dart';
 import 'package:mobile/features/bookings/presentation/widgets/wizard_common.dart';
@@ -60,19 +61,19 @@ class LocationStep extends ConsumerWidget {
                 onAction: () => ref.invalidate(availableLocationsProvider),
               );
             }
-            return Column(
-              children: [
-                for (final location in list)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.s12),
-                    child: ChoiceTile(
-                      title: location.name,
-                      subtitle: location.address,
-                      selected: state.pickedLocation?.id == location.id,
-                      onTap: () => controller.pickLocation(location),
-                    ),
-                  ),
-              ],
+            return SearchableChoices<BookableLocation>(
+              items: list,
+              searchLabel: 'Search locations',
+              noMatchText: 'No location matches your search.',
+              matches: (location, query) =>
+                  location.name.toLowerCase().contains(query) ||
+                  location.address.toLowerCase().contains(query),
+              itemBuilder: (context, location) => ChoiceTile(
+                title: location.name,
+                subtitle: location.address,
+                selected: state.pickedLocation?.id == location.id,
+                onTap: () => controller.pickLocation(location),
+              ),
             );
           },
         ),

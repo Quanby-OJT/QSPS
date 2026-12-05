@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest"
 import { ADMIN_ROLE, PERMISSION_NAMES, ROLE_NAMES, ROLE_PERMISSIONS } from "./rbac.catalog"
 
 describe("QSPS RBAC catalog", () => {
-	it("has the 47 keys from DOMAIN-MODEL section 2, each in module.submodule:action form", () => {
-		expect(PERMISSION_NAMES).toHaveLength(47)
+	it("has the 47 keys from DOMAIN-MODEL section 2 plus settings.kiosks:manage, each in module.submodule:action form", () => {
+		expect(PERMISSION_NAMES).toHaveLength(48)
 		expect(new Set(PERMISSION_NAMES).size).toBe(PERMISSION_NAMES.length)
 		for (const key of PERMISSION_NAMES) {
 			expect(key).toMatch(/^[a-z]+\.[a-z-]+:[a-z-]+$/)
@@ -55,6 +55,14 @@ describe("QSPS RBAC catalog", () => {
 				expect(grant).not.toMatch(/^bookings\..*:(create|reschedule|cancel|manage)$/)
 			}
 		}
+	})
+
+	// RON-256: the kiosk key goes to exactly the seeded roles that manage payment channels.
+	it("grants settings.kiosks:manage to the same seeded roles as settings.payment-channels:manage", () => {
+		const holders = (key: string) =>
+			ROLE_NAMES.filter(role => (ROLE_PERMISSIONS[role] as readonly string[]).includes(key))
+		expect(holders("settings.kiosks:manage")).toEqual(holders("settings.payment-channels:manage"))
+		expect(holders("settings.kiosks:manage")).toEqual(["System Admin"])
 	})
 
 	it("keeps settings.changes:approve with Super Admin only", () => {

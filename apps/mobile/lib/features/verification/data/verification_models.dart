@@ -87,6 +87,7 @@ class ReceiptVerification {
     required this.amountCentavos,
     required this.issuedAt,
     required this.status,
+    this.isSimulated = false,
   });
 
   factory ReceiptVerification.fromJson(Object? body) {
@@ -103,6 +104,7 @@ class ReceiptVerification {
       amountCentavos: amount.toInt(),
       issuedAt: _instant(json['issuedAt'], 'issuedAt'),
       status: _text(json['status'], 'status'),
+      isSimulated: json['isSimulated'] == true,
     );
   }
 
@@ -112,6 +114,9 @@ class ReceiptVerification {
 
   /// `valid`, or `refunded` once the payment was returned.
   final String status;
+
+  /// A demo receipt for a simulated payment: no real money was paid.
+  final bool isSimulated;
 
   bool get isValid => status == 'valid';
 }

@@ -20,6 +20,7 @@ import { Input } from "@/core/components/ui/input"
 import { Label } from "@/core/components/ui/label"
 import { useHydrated } from "@/core/hooks/use-hydrated"
 import { ApiError } from "@/core/lib/api-error"
+import { DemoMarker } from "@/features/demo/components/demo-banner"
 import {
 	cashierReceiptUrl,
 	useCashierSearchQuery,
@@ -671,6 +672,15 @@ function BookingPanel({
 								Receipt {booking.paidPayment.receiptNumber ?? "not issued yet"}. You can print it
 								again.
 							</p>
+							{booking.paidPayment.transactionNumber ? (
+								<p className="text-muted-foreground text-sm">
+									Transaction No.{" "}
+									<span className="text-foreground font-mono">
+										{booking.paidPayment.transactionNumber}
+									</span>
+									{booking.paidPayment.isSimulated ? <DemoMarker className="ml-2" /> : null}
+								</p>
+							) : null}
 							<ReceiptButtons paymentId={booking.paidPayment.paymentId} />
 						</>
 					) : null}

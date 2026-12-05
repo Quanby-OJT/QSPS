@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile/core/navigation/app_router.dart';
+import 'package:mobile/core/theme/app_colors.dart';
 import 'package:mobile/core/theme/app_styles.dart';
 import 'package:mobile/features/bookings/data/booking_format.dart';
 import 'package:mobile/features/bookings/presentation/widgets/wizard_common.dart';
@@ -9,8 +10,11 @@ import 'package:mobile/features/payments/data/payment_models.dart';
 import 'package:mobile/features/payments/presentation/providers/pay_controller.dart';
 import 'package:mobile/features/payments/presentation/providers/payment_progress_controller.dart';
 import 'package:mobile/features/payments/presentation/screens/receipt_screen.dart';
+import 'package:mobile/features/payments/presentation/widgets/payment_brand.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
+import 'package:mobile/shared/widgets/app_states.dart';
+import 'package:mobile/shared/widgets/status_chip.dart';
 
 /// Where the client lands after checkout, whether the browser closed, they
 /// came back from a wallet app, or they opened a return link.
@@ -74,6 +78,9 @@ class _PaymentReturnScreenState extends ConsumerState<PaymentReturnScreen>
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(paymentProgressProvider);
+    final id = widget.paymentId;
+    final leftEarly =
+        id != null && ref.watch(checkoutLeftEarlyProvider).contains(id);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Payment')),
@@ -84,6 +91,7 @@ class _PaymentReturnScreenState extends ConsumerState<PaymentReturnScreen>
               ? _MissingPayment(onHome: _home)
               : _Body(
                   state: state,
+                  leftEarly: leftEarly,
                   onHome: _home,
                   onCheckAgain: () =>
                       ref.read(paymentProgressProvider.notifier).checkAgain(),
@@ -99,6 +107,8 @@ class _PaymentReturnScreenState extends ConsumerState<PaymentReturnScreen>
                     extra: ReceiptArgs(
                       paymentId: payment.paymentId,
                       receiptNumber: payment.receiptNumber!,
+                      transactionNumber: payment.transactionNumber,
+                      isSimulated: payment.isSimulated,
                     ),
                   ),
                 ),
@@ -132,6 +142,7 @@ class _MissingPayment extends StatelessWidget {
 class _Body extends StatelessWidget {
   const _Body({
     required this.state,
+    required this.leftEarly,
     required this.onHome,
     required this.onCheckAgain,
     required this.onPayAgain,
@@ -139,6 +150,9 @@ class _Body extends StatelessWidget {
   });
 
   final PaymentProgressState state;
+
+  /// The client closed the checkout before the provider sent them back.
+  final bool leftEarly;
   final VoidCallback onHome;
   final VoidCallback onCheckAgain;
   final void Function(PaymentStatus payment) onPayAgain;
@@ -152,14 +166,13 @@ class _Body extends StatelessWidget {
     if (payment == null) {
       if (state.problem != null && !state.checking) {
         return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ProblemBanner(
+            ErrorState(
               title: 'We could not check your payment.',
               message: state.problem!,
+              onRetry: onCheckAgain,
             ),
-            const SizedBox(height: AppSpacing.s12),
-            AppButton(onPressed: onCheckAgain, child: const Text('Try again')),
             const SizedBox(height: AppSpacing.s8),
             AppButton(
               onPressed: onHome,
@@ -169,7 +182,23 @@ class _Body extends StatelessWidget {
           ],
         );
       }
-      return const LoadingView(label: 'Checking your payment…');
+      // Shaped like the answer: the summary card, then the status.
+      return Semantics(
+        label: 'Checking your payment',
+        liveRegion: true,
+        child: const ExcludeSemantics(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SkeletonCard(lines: 3, showChip: false),
+              SizedBox(height: AppSpacing.s16),
+              AppSkeleton(width: 160, height: 24),
+              SizedBox(height: AppSpacing.s8),
+              AppSkeleton(),
+            ],
+          ),
+        ),
+      );
     }
 
     return Column(
@@ -179,6 +208,7 @@ class _Body extends StatelessWidget {
         const SizedBox(height: AppSpacing.s16),
         _Outcome(
           state: state,
+          leftEarly: leftEarly,
           payment: payment,
           onCheckAgain: onCheckAgain,
           onPayAgain: () => onPayAgain(payment),
@@ -203,16 +233,20 @@ class _Summary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final transaction = payment.transactionNumber;
     return AppCard(
       padding: const EdgeInsets.all(AppSpacing.s16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Reference Number',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+          Row(
+            children: [
+              Expanded(child: Text('Reference Number', style: muted)),
+              if (payment.isSimulated) const DemoMarker(),
+            ],
           ),
           SelectableText(
             payment.referenceNumber,
@@ -228,15 +262,44 @@ class _Summary extends StatelessWidget {
               fontWeight: FontWeight.w600,
             ),
           ),
+          if (transaction != null) ...[
+            const SizedBox(height: AppSpacing.s8),
+            Text('Transaction number', style: muted),
+            SelectableText(
+              transaction,
+              key: const ValueKey('transaction-number'),
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.5,
+              ),
+            ),
+          ],
         ],
       ),
     );
   }
 }
 
+/// Why a payment did not go through, in words the client can act on.
+String notPaidReason(PaymentStatus payment) {
+  return switch (payment.status) {
+    'expired' =>
+      'The checkout timed out before the payment was finished. No money was '
+          'taken.',
+    _ =>
+      'The payment was cancelled or declined at checkout. No money was '
+          'taken.',
+  };
+}
+
+const String kLeftEarlyMessage =
+    'You left the checkout before paying. Nothing was charged and your '
+    'booking is still waiting for payment.';
+
 class _Outcome extends StatelessWidget {
   const _Outcome({
     required this.state,
+    required this.leftEarly,
     required this.payment,
     required this.onCheckAgain,
     required this.onPayAgain,
@@ -244,6 +307,7 @@ class _Outcome extends StatelessWidget {
   });
 
   final PaymentProgressState state;
+  final bool leftEarly;
   final PaymentStatus payment;
   final VoidCallback onCheckAgain;
   final VoidCallback onPayAgain;
@@ -255,11 +319,26 @@ class _Outcome extends StatelessWidget {
 
     switch (payment.outcome) {
       case PaymentOutcome.waiting:
+        // Left before paying and the provider never heard from the client:
+        // say so plainly, offer a retry, and keep checking quietly in case
+        // the payment was finished in a wallet app.
+        if (leftEarly && payment.status == 'initiated') {
+          return _NotPaidYet(
+            message: kLeftEarlyMessage,
+            canPayAgain: payment.canPayAgain,
+            onPayAgain: onPayAgain,
+            onCheckAgain: onCheckAgain,
+            checking: state.checking,
+          );
+        }
         if (state.timedOut) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Chip(label: Text('Still confirming')),
+              const StatusChip(
+                label: 'Still confirming',
+                tone: StatusTone.waiting,
+              ),
               const SizedBox(height: AppSpacing.s8),
               Text(
                 'The provider has not confirmed your payment yet. If you '
@@ -278,7 +357,10 @@ class _Outcome extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Chip(label: Text('Confirming payment')),
+            const StatusChip(
+              label: 'Confirming payment',
+              tone: StatusTone.info,
+            ),
             const SizedBox(height: AppSpacing.s8),
             Text(
               'We are waiting for the payment provider to confirm your '
@@ -309,7 +391,10 @@ class _Outcome extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(Icons.check_circle, color: theme.colorScheme.primary),
+                Icon(
+                  Icons.check_circle,
+                  color: AppColors.of(context).tone(StatusTone.good).solid,
+                ),
                 const SizedBox(width: AppSpacing.s8),
                 Expanded(
                   child: Text(
@@ -353,22 +438,15 @@ class _Outcome extends StatelessWidget {
         );
 
       case PaymentOutcome.notCompleted:
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ProblemBanner(
-              title: 'Payment not completed',
-              message: payment.canPayAgain
-                  ? 'The payment did not go through. Your booking is still '
-                        'waiting for payment until its hold ends.'
-                  : 'The payment did not go through, and this booking can no '
-                        'longer be paid.',
-            ),
-            if (payment.canPayAgain) ...[
-              const SizedBox(height: AppSpacing.s12),
-              AppButton(onPressed: onPayAgain, child: const Text('Pay again')),
-            ],
-          ],
+        return _NotPaidYet(
+          message: payment.canPayAgain
+              ? notPaidReason(payment)
+              : '${notPaidReason(payment)} This booking can no longer be '
+                    'paid.',
+          canPayAgain: payment.canPayAgain,
+          onPayAgain: onPayAgain,
+          onCheckAgain: null,
+          checking: false,
         );
 
       case PaymentOutcome.refunded:
@@ -394,5 +472,61 @@ class _Outcome extends StatelessWidget {
           ],
         );
     }
+  }
+}
+
+/// "Not paid yet": why, and a way to try again.
+class _NotPaidYet extends StatelessWidget {
+  const _NotPaidYet({
+    required this.message,
+    required this.canPayAgain,
+    required this.onPayAgain,
+    required this.onCheckAgain,
+    required this.checking,
+  });
+
+  final String message;
+  final bool canPayAgain;
+  final VoidCallback onPayAgain;
+
+  /// Offered when the client may have paid in another app.
+  final VoidCallback? onCheckAgain;
+  final bool checking;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final check = onCheckAgain;
+    return Semantics(
+      liveRegion: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const StatusChip(
+            label: 'Not paid yet',
+            tone: StatusTone.waiting,
+            icon: Icons.hourglass_empty,
+          ),
+          const SizedBox(height: AppSpacing.s8),
+          Text(message, style: theme.textTheme.bodyMedium),
+          if (canPayAgain) ...[
+            const SizedBox(height: AppSpacing.s12),
+            AppButton(
+              onPressed: onPayAgain,
+              icon: Icons.refresh,
+              child: const Text('Retry payment'),
+            ),
+          ],
+          if (check != null) ...[
+            const SizedBox(height: AppSpacing.s8),
+            AppButton(
+              onPressed: checking ? null : check,
+              isSecondary: true,
+              child: const Text('I already paid, check again'),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 }

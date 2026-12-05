@@ -364,3 +364,96 @@ class WizardActions extends StatelessWidget {
     );
   }
 }
+
+/// How many choices a list needs before it gets a search box.
+const int kSearchThreshold = 5;
+
+/// A list of choices that can be narrowed by typing, once it is long enough
+/// to need it ([kSearchThreshold]). [matches] says whether an item fits the
+/// typed text (already lower-cased and trimmed).
+class SearchableChoices<T> extends StatefulWidget {
+  const SearchableChoices({
+    super.key,
+    required this.items,
+    required this.matches,
+    required this.itemBuilder,
+    required this.searchLabel,
+    this.noMatchText = 'Nothing matches your search.',
+  });
+
+  final List<T> items;
+  final bool Function(T item, String query) matches;
+  final Widget Function(BuildContext context, T item) itemBuilder;
+
+  /// "Search services": the field's label, also read by screen readers.
+  final String searchLabel;
+  final String noMatchText;
+
+  @override
+  State<SearchableChoices<T>> createState() => _SearchableChoicesState<T>();
+}
+
+class _SearchableChoicesState<T> extends State<SearchableChoices<T>> {
+  final TextEditingController _query = TextEditingController();
+
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final searchable = widget.items.length > kSearchThreshold;
+    final query = _query.text.trim().toLowerCase();
+    final shown = query.isEmpty
+        ? widget.items
+        : [
+            for (final item in widget.items)
+              if (widget.matches(item, query)) item,
+          ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (searchable) ...[
+          TextField(
+            controller: _query,
+            onChanged: (_) => setState(() {}),
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              labelText: widget.searchLabel,
+              prefixIcon: const Icon(Icons.search),
+              border: const OutlineInputBorder(),
+              suffixIcon: query.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Clear search',
+                      icon: const Icon(Icons.close),
+                      onPressed: () => setState(_query.clear),
+                    ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.s12),
+        ],
+        if (shown.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.s16),
+            child: Text(
+              widget.noMatchText,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          )
+        else
+          for (final item in shown)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.s12),
+              child: widget.itemBuilder(context, item),
+            ),
+      ],
+    );
+  }
+}

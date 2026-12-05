@@ -1,0 +1,2 @@
+# Must NOT verify (check-qr prints NOT FOUND and exits 1).
+https://legacy-boq.example/verify.php?id=DEMO-DOC-00000

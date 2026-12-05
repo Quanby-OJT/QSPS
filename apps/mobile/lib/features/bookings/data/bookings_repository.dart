@@ -3,8 +3,10 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:mobile/core/constants/api_constants.dart';
 import 'package:mobile/features/bookings/data/booking_cart.dart';
+import 'package:mobile/features/bookings/data/booking_endpoints.dart';
 import 'package:mobile/features/bookings/data/booking_failures.dart';
 import 'package:mobile/features/bookings/data/booking_models.dart';
+import 'package:mobile/features/bookings/data/idempotency_key.dart';
 
 /// The booking endpoints: what can be booked, the questionnaire and policies
 /// for a Service, creating a Booking, and moving one of its items.
@@ -153,6 +155,31 @@ class BookingsRepository {
       ApiConstants.rescheduleBookingItem(bookingId, bookingItemId),
       data: {'scheduleSlotId': scheduleSlotId},
       idempotencyKey: idempotencyKey,
+    );
+    return _read(() => Booking.fromJson(asJsonMap(body)));
+  }
+
+  /// Cancels the client's own booking that is still waiting for payment. The
+  /// server releases its slot places and answers with the cancelled Booking.
+  ///
+  /// Refused (409) once the booking is paid, already cancelled, or while a
+  /// payment for it is still being processed.
+  Future<Booking> cancelBooking(int bookingId) async {
+    final body = await _post(
+      BookingEndpoints.cancel(bookingId),
+      data: const <String, Object?>{},
+      idempotencyKey: newIdempotencyKey(),
+    );
+    return _read(() => Booking.fromJson(asJsonMap(body)));
+  }
+
+  /// Marks the client's unpaid booking as paid at the BOQ cashier instead of
+  /// online. Answers with the updated Booking.
+  Future<Booking> payOnsite(int bookingId) async {
+    final body = await _post(
+      BookingEndpoints.payOnsite(bookingId),
+      data: const <String, Object?>{},
+      idempotencyKey: newIdempotencyKey(),
     );
     return _read(() => Booking.fromJson(asJsonMap(body)));
   }

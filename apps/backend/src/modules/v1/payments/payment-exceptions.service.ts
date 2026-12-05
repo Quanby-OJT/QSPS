@@ -1,10 +1,11 @@
 import { Injectable } from "@nestjs/common"
 import { ORPCError } from "@orpc/server"
-import { and, desc, eq, inArray, isNull } from "drizzle-orm"
+import { and, desc, eq, gte, inArray, isNull, ne } from "drizzle-orm"
 
 import type {
 	PaymentException,
 	PaymentExceptionList,
+	PaymentTimeout,
 	ResolvePaymentReviewInput,
 	ResolvePaymentReviewResult,
 } from "@repo/contracts"
@@ -18,6 +19,14 @@ import { displayEmail } from "@/common/users/placeholder-email"
 
 import { visibleToCashier } from "./cashier-scope"
 import { PaymentService } from "./payments.service"
+import { ONSITE_PROVIDER_CODE } from "./providers/payment-provider"
+import { transactionNumberOf } from "./transaction-number"
+
+/**
+ * RON-285: how far back timed-out payments are listed. Same value as
+ * PAYMENT_TIMEOUT_DAYS in @repo/contracts, which backend Jest cannot load.
+ */
+const PAYMENT_TIMEOUT_DAYS = 7
 
 /** The most exceptions one list shows; staff resolve them from the top. */
 const LIST_LIMIT = 200
@@ -39,7 +48,17 @@ export class PaymentExceptionsService {
 		private readonly paymentService: PaymentService
 	) {}
 
-	async list(scope: ResolvedScope = NATIONWIDE_SCOPE): Promise<PaymentExceptionList> {
+	async list(
+		scope: ResolvedScope = NATIONWIDE_SCOPE,
+		now: Date = new Date()
+	): Promise<PaymentExceptionList> {
+		const exceptions = await this.reviewExceptions(scope)
+		const timeouts = await this.timeouts(scope, now)
+		return { exceptions, timeouts }
+	}
+
+	/** PAY-6: succeeded payments flagged needs_review that nobody resolved yet. */
+	private async reviewExceptions(scope: ResolvedScope): Promise<PaymentException[]> {
 		const rows = await db
 			.select({
 				paymentId: payments.id,
@@ -53,6 +72,8 @@ export class PaymentExceptionsService {
 				providerCode: payments.providerCode,
 				paidAt: payments.updatedAt,
 				receiptNumber: receipts.receiptNumber,
+				providerReference: payments.providerReference,
+				isSimulated: payments.isSimulated,
 			})
 			.from(payments)
 			.innerJoin(bookings, eq(bookings.id, payments.bookingId))
@@ -67,7 +88,7 @@ export class PaymentExceptionsService {
 			)
 			.orderBy(desc(payments.updatedAt), desc(payments.id))
 			.limit(LIST_LIMIT)
-		if (rows.length === 0) return { exceptions: [] }
+		if (rows.length === 0) return []
 
 		const bookingIds = [...new Set(rows.map(row => row.bookingId))]
 		const items = await db
@@ -93,14 +114,76 @@ export class PaymentExceptionsService {
 					scope
 				)
 			)
-			.map(row => ({
+			.map(({ providerReference, isSimulated, ...row }) => ({
 				...row,
+				transactionNumber: transactionNumberOf({
+					providerCode: row.providerCode,
+					providerReference,
+				}),
+				isSimulated: isSimulated === true,
 				clientEmail: displayEmail(row.clientEmail),
 				reason: paidBy.some(paid => paid.bookingId === row.bookingId && paid.id !== row.paymentId)
 					? "duplicate"
 					: "late_payment",
 			}))
-		return { exceptions }
+		return exceptions
+	}
+
+	/**
+	 * RON-285 AC4: gateway payments that timed out (expired) recently while
+	 * their Booking still waits for payment. Shown beside the exceptions; no
+	 * money moved, so there is nothing to resolve and the client may retry.
+	 */
+	private async timeouts(scope: ResolvedScope, now: Date): Promise<PaymentTimeout[]> {
+		const since = new Date(now.getTime() - PAYMENT_TIMEOUT_DAYS * 24 * 60 * 60_000)
+		const rows = await db
+			.select({
+				paymentId: payments.id,
+				bookingId: payments.bookingId,
+				referenceNumber: bookings.referenceNumber,
+				bookingStatus: bookings.status,
+				clientName: users.name,
+				amountCentavos: payments.amountCentavos,
+				channelCode: payments.channelCode,
+				providerCode: payments.providerCode,
+				providerReference: payments.providerReference,
+				isSimulated: payments.isSimulated,
+				timedOutAt: payments.updatedAt,
+			})
+			.from(payments)
+			.innerJoin(bookings, eq(bookings.id, payments.bookingId))
+			.innerJoin(users, eq(users.id, bookings.clientId))
+			.where(
+				and(
+					eq(payments.status, "expired"),
+					ne(payments.providerCode, ONSITE_PROVIDER_CODE),
+					eq(bookings.status, "pending_payment"),
+					gte(payments.updatedAt, since)
+				)
+			)
+			.orderBy(desc(payments.updatedAt), desc(payments.id))
+			.limit(LIST_LIMIT)
+		if (rows.length === 0) return []
+
+		const items = await db
+			.select({ bookingId: bookingItems.bookingId, locationId: bookingItems.locationId })
+			.from(bookingItems)
+			.where(inArray(bookingItems.bookingId, [...new Set(rows.map(row => row.bookingId))]))
+		return rows
+			.filter(row =>
+				visibleToCashier(
+					items.filter(item => item.bookingId === row.bookingId),
+					scope
+				)
+			)
+			.map(({ providerReference, isSimulated, ...row }) => ({
+				...row,
+				transactionNumber: transactionNumberOf({
+					providerCode: row.providerCode,
+					providerReference,
+				}),
+				isSimulated: isSimulated === true,
+			}))
 	}
 
 	async resolve(

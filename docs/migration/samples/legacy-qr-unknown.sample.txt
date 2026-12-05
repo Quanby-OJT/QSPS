@@ -1,0 +1,4 @@
+# Legacy QR contents that must NOT verify (check-qr reports NOT FOUND and exits 1).
+DOC-0000
+https://legacy-boq.example/verify.php?id=DOC-9005
+https://legacy-boq.example/verify.php

@@ -23,6 +23,7 @@ import 'package:mobile/features/auth/presentation/screens/unlock_screen.dart';
 import 'package:mobile/features/bookings/presentation/providers/reschedule_controller.dart';
 import 'package:mobile/features/bookings/presentation/screens/booking_wizard_screen.dart';
 import 'package:mobile/features/bookings/presentation/screens/reschedule_screen.dart';
+import 'package:mobile/features/expedite/expedite_routes.dart';
 import 'package:mobile/features/payments/data/checkout_navigation.dart';
 import 'package:mobile/features/payments/presentation/providers/pay_controller.dart';
 import 'package:mobile/features/payments/presentation/screens/checkout_browser_screen.dart';
@@ -39,6 +40,7 @@ import 'package:mobile/features/payments/presentation/screens/receipt_screen.dar
 import 'package:mobile/features/support/presentation/screens/help_screen.dart';
 import 'package:mobile/features/home/home_routes.dart';
 import 'package:mobile/features/home/presentation/screens/home_screen.dart';
+import 'package:mobile/features/profile/account_routes.dart';
 import 'package:mobile/features/profile/data/client_profile.dart';
 import 'package:mobile/features/profile/presentation/providers/client_profile_provider.dart';
 import 'package:mobile/features/profile/presentation/screens/complete_profile_screen.dart';
@@ -437,6 +439,7 @@ GoRouter appRouter(Ref ref) {
           return ReceiptScreen(args: args);
         },
       ),
+      ...expediteRoutes,
       GoRoute(
         path: AppRoutes.scan,
         builder: (context, state) => const ScannerScreen(),
@@ -528,6 +531,7 @@ GoRouter appRouter(Ref ref) {
         path: AppRoutes.home,
         pageBuilder: (context, state) => appPage(state, const HomeScreen()),
       ),
+      ...accountRoutes,
       if (kDebugMode)
         GoRoute(
           path: AppRoutes.designSystem,

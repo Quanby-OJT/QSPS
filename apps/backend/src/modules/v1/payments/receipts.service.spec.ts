@@ -181,6 +181,7 @@ describe("ReceiptService", () => {
 				amountCentavos: 150000,
 				issuedAt: receiptRow.issuedAt,
 				status: "valid",
+				isSimulated: false,
 			})
 		})
 

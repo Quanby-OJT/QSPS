@@ -13,6 +13,13 @@ import { Button, buttonVariants } from "@/core/components/ui/button"
 import { Input } from "@/core/components/ui/input"
 import { Label } from "@/core/components/ui/label"
 import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/core/components/ui/select"
+import {
 	Table,
 	TableBody,
 	TableCell,
@@ -46,9 +53,12 @@ export function ProcessingQueue({ canUseOffline = false }: { canUseOffline?: boo
 	const isOnline = useOnlineStatus()
 	const [date, setDate] = useState(() => manilaDateKey(new Date()))
 	const [referenceNumber, setReferenceNumber] = useState("")
+	// RON-252: the Location a multi-location officer is working at; unset
+	// means the first Location in their Scope (the server's default).
+	const [activeLocationId, setActiveLocationId] = useState<number | undefined>(undefined)
 	const inputRef = useRef<HTMLInputElement>(null)
 
-	const queue = useProcessingQueueQuery(date)
+	const queue = useProcessingQueueQuery(date, activeLocationId)
 	const checkIn = useCheckInMutation()
 	const isQueryLoading = useIsQueryLoading()
 	const hydrated = useHydrated()
@@ -56,6 +66,8 @@ export function ProcessingQueue({ canUseOffline = false }: { canUseOffline?: boo
 	const loading = !hydrated || isQueryLoading(queue)
 	const data = loading ? undefined : queue.data
 	const location = data?.location
+	// Missing from a queue cached before RON-252.
+	const stations = data?.locations ?? []
 	const items = data?.items ?? []
 	const offlineBlocked = !isOnline && !canUseOffline
 
@@ -75,7 +87,10 @@ export function ProcessingQueue({ canUseOffline = false }: { canUseOffline?: boo
 	async function checkInByReference(value: string) {
 		if (!value || offlineBlocked) return
 		try {
-			const result = await checkIn.mutateAsync(value)
+			const result = await checkIn.mutateAsync({
+				referenceNumber: value,
+				locationId: location?.id,
+			})
 			setReferenceNumber("")
 			const [first] = result.items
 			toast.success(`${first?.client.name ?? "Client"} is checked in`)
@@ -135,15 +150,37 @@ export function ProcessingQueue({ canUseOffline = false }: { canUseOffline?: boo
 			</form>
 
 			<div className="flex flex-wrap items-end justify-between gap-3">
-				<div className="flex flex-col gap-2">
-					<Label htmlFor="queue-date">Date</Label>
-					<Input
-						id="queue-date"
-						type="date"
-						value={date}
-						onChange={event => event.target.value && setDate(event.target.value)}
-						className="w-44"
-					/>
+				<div className="flex flex-wrap items-end gap-3">
+					{stations.length > 1 ? (
+						<div className="flex flex-col gap-2">
+							<Label htmlFor="queue-location">Location</Label>
+							<Select
+								value={location ? String(location.id) : ""}
+								onValueChange={value => value && setActiveLocationId(Number(value))}
+							>
+								<SelectTrigger id="queue-location" aria-label="Active location" className="w-56">
+									<SelectValue>{location?.name ?? "Select a location"}</SelectValue>
+								</SelectTrigger>
+								<SelectContent>
+									{stations.map(station => (
+										<SelectItem key={station.id} value={String(station.id)}>
+											{station.name}
+										</SelectItem>
+									))}
+								</SelectContent>
+							</Select>
+						</div>
+					) : null}
+					<div className="flex flex-col gap-2">
+						<Label htmlFor="queue-date">Date</Label>
+						<Input
+							id="queue-date"
+							type="date"
+							value={date}
+							onChange={event => event.target.value && setDate(event.target.value)}
+							className="w-44"
+						/>
+					</div>
 				</div>
 				<p className="text-muted-foreground text-sm">{data ? `${items.length} booked` : null}</p>
 			</div>

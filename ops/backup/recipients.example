@@ -1,0 +1,15 @@
+# QSPS backup recipients (RON-243). PLACEHOLDER, not a real key.
+#
+# Copy to the backup host (default path in the container:
+# /run/qsps-backup/recipients) and replace the line below with the PUBLIC
+# key(s) archives are encrypted to. One per line; any listed key can open
+# an archive, so list a second, offline escrow key held by BOQ as well.
+#
+# age (BACKUP_ENCRYPTION=age): the "age1..." line printed by
+#   age-keygen -o qsps-backup.key      (on an offline machine; see docs/ops/backups.md)
+# gpg (BACKUP_ENCRYPTION=gpg): replace this whole file with the armored
+#   output of: gpg --armor --export <key id>
+#
+# Never put a private key here ("AGE-SECRET-KEY-..." or "PRIVATE KEY BLOCK"):
+# backup.sh refuses to run when it finds one.
+age1replacewiththerealpublickeyxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx

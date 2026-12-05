@@ -43,6 +43,9 @@ FROM base AS runner
 # Don't run production as root for security reasons
 RUN addgroup --system --gid 1001 nodejs
 RUN adduser --system --uid 1001 nodejs
+# Upload storage for STORAGE_DRIVER=local (RON-243). Created here, owned by
+# nodejs, so a named volume mounted on it starts with the right owner.
+RUN mkdir -p /app/storage && chown nodejs:nodejs /app/storage
 USER nodejs
 
 # Copy built application

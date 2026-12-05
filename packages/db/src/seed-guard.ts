@@ -1,5 +1,3 @@
-import { randomBytes } from "node:crypto"
-
 /**
  * Boot guards for the database seeder.
  *
@@ -60,9 +58,29 @@ export function isLocalDatabaseUrl(databaseUrl: string): boolean {
 	return (LOCAL_DATABASE_HOSTS as readonly string[]).includes(normalized)
 }
 
+/** Env var for the demo switch (RON-290). Read here so `@repo/db` never imports the backend. */
+export const DEMO_MODE_ENV = "DEMO_MODE"
+
+/**
+ * The one DEMO_MODE rule shared by every reader: on when the value is `true`
+ * or `1` (case ignored, surrounding spaces ignored), off for anything else.
+ */
+export function isDemoMode(value: string | undefined): boolean {
+	const normalized = value?.trim().toLowerCase()
+	return normalized === "true" || normalized === "1"
+}
+
+/** Printed (to stderr) when a demo environment seeds with NODE_ENV=production. */
+export const DEMO_PRODUCTION_WARNING =
+	"WARNING: seeding with NODE_ENV=production because DEMO_MODE=true. This database will hold demo accounts and dummy data. Never do this on a real production go-live."
+
 /**
  * Refuse to seed production — or any database that is not obviously local —
  * before a single row is written.
+ *
+ * A demo environment runs with `NODE_ENV=production` and `DEMO_MODE=true`
+ * (decision 4, 5 Dec 2026): that combination is allowed and returns a warning
+ * the caller must print. Production without DEMO_MODE is always refused.
  *
  * @throws {SeedRefusedError}
  */
@@ -70,11 +88,16 @@ export function assertSeedAllowed(input: {
 	nodeEnv: string | undefined
 	databaseUrl: string
 	allowRemote?: boolean
-}): void {
+	demoMode?: boolean
+}): { warnings: string[] } {
+	const warnings: string[] = []
 	if (input.nodeEnv === "production") {
-		throw new SeedRefusedError(
-			"Refusing to seed: NODE_ENV=production. The seeder provisions a privileged Admin account and must never run against a production database."
-		)
+		if (!input.demoMode) {
+			throw new SeedRefusedError(
+				"Refusing to seed: NODE_ENV=production. The seeder provisions a privileged Admin account and must never run against a production database. (A demo environment sets DEMO_MODE=true.)"
+			)
+		}
+		warnings.push(DEMO_PRODUCTION_WARNING)
 	}
 
 	if (!isLocalDatabaseUrl(input.databaseUrl) && !input.allowRemote) {
@@ -83,25 +106,61 @@ export function assertSeedAllowed(input: {
 				`If this really is a disposable non-production database, re-run with ${ALLOW_REMOTE_SEED_ENV}=true.`
 		)
 	}
+
+	return { warnings }
 }
 
 /**
- * Resolve the password used for seeded credential accounts.
- *
- * Operator-supplied values are used as-is and never printed; otherwise a random
- * one is generated and the caller prints it exactly once (only if it is
- * actually written — see `--force-password` handling in seed.ts).
+ * RON-282 (Ronnie, Dec 2026): the documented default password of every seeded
+ * account when no password variable is set. Publicly known on purpose: it is a
+ * development and demo convenience, never a secret. Set SEED_DEFAULT_PASSWORD
+ * (or SEED_ADMIN_PASSWORD for the admin) to use another one.
  */
-export function resolveSeedPassword(envPassword: string | undefined): {
-	password: string
-	generated: boolean
-} {
-	const supplied = envPassword?.trim()
-	if (supplied) {
-		return { password: supplied, generated: false }
-	}
+export const DEFAULT_SEED_PASSWORD = "password123"
 
-	return { password: randomBytes(24).toString("base64url"), generated: true }
+/** Printed (stdout) whenever a run falls back to {@link DEFAULT_SEED_PASSWORD}. */
+export const DEFAULT_SEED_PASSWORD_NOTICE = `Seed accounts use the default password "${DEFAULT_SEED_PASSWORD}" (set SEED_DEFAULT_PASSWORD to change it).`
+
+/** Printed (stderr) when a production-mode demo falls back to the default password. */
+export const DEMO_PUBLIC_PASSWORD_WARNING =
+	`WARNING: NODE_ENV=production with DEMO_MODE=true and no password variable set: every demo account has the PUBLICLY KNOWN password "${DEFAULT_SEED_PASSWORD}". ` +
+	"Anyone who can reach this environment can sign in as any role, including Super Admin. Set SEED_DEFAULT_PASSWORD (and SEED_ADMIN_PASSWORD) for any demo others can reach."
+
+/**
+ * Resolve the password used for seeded credential accounts: the first
+ * non-blank candidate (operator-supplied, used as-is and never printed),
+ * otherwise {@link DEFAULT_SEED_PASSWORD}.
+ *
+ * seed.ts (admin): SEED_ADMIN_PASSWORD, then SEED_DEFAULT_PASSWORD.
+ * Demo seed (every other account): SEED_DEFAULT_PASSWORD.
+ */
+export function resolveSeedPassword(...candidates: Array<string | undefined>): {
+	password: string
+	usedDefault: boolean
+} {
+	for (const candidate of candidates) {
+		const supplied = candidate?.trim()
+		if (supplied) return { password: supplied, usedDefault: false }
+	}
+	return { password: DEFAULT_SEED_PASSWORD, usedDefault: true }
+}
+
+/**
+ * What to print about the password: the default-password notice (stdout) when
+ * the default is used, plus the loud warning (stderr) when that happens in a
+ * production-mode demo.
+ */
+export function seedPasswordNotices(input: {
+	usedDefault: boolean
+	nodeEnv: string | undefined
+	demoMode: boolean
+}): { info: string[]; warnings: string[] } {
+	if (!input.usedDefault) return { info: [], warnings: [] }
+	const productionDemo = input.nodeEnv === "production" && input.demoMode
+	return {
+		info: [DEFAULT_SEED_PASSWORD_NOTICE],
+		warnings: productionDemo ? [DEMO_PUBLIC_PASSWORD_WARNING] : [],
+	}
 }
 
 /** True when the operator explicitly asked to overwrite existing seed passwords. */

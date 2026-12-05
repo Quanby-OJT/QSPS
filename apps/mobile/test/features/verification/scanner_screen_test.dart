@@ -192,7 +192,9 @@ void main() {
     await pump(tester, StubCamera());
 
     expect(
-      find.text('Point the camera at the QR code on the document.'),
+      find.text(
+        'Point the camera at the QR code on the document or e-Receipt.',
+      ),
       findsOneWidget,
     );
   });
@@ -204,7 +206,9 @@ void main() {
 
     expect(find.text('Camera access is off'), findsOneWidget);
     expect(
-      find.text('Point the camera at the QR code on the document.'),
+      find.text(
+        'Point the camera at the QR code on the document or e-Receipt.',
+      ),
       findsNothing,
     );
   });

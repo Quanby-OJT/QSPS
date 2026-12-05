@@ -2,7 +2,12 @@ import { createHmac, randomUUID } from "node:crypto"
 import { eq, inArray } from "drizzle-orm"
 
 import { createSmsSender, reserveSmsCode, SMS_CODE_WINDOW_MS } from "@repo/auth/sms"
-import { mobileVerificationChallenges, smsCodeLimits, users } from "@repo/db/schema"
+import {
+	demoSmsMessages,
+	mobileVerificationChallenges,
+	smsCodeLimits,
+	users,
+} from "@repo/db/schema"
 
 import type { AuditService } from "@/common/audit/audit.service"
 import { db } from "@/common/database/database.client"
@@ -29,7 +34,7 @@ jest.mock("@repo/auth/sms", () => ({
 describe("NTF-2 mobile verification", () => {
 	const tests = bindDbBackedTests({
 		label: "ntf2",
-		relations: ["users", "mobile_verification_challenges", "sms_code_limits"],
+		relations: ["users", "mobile_verification_challenges", "sms_code_limits", "demo_sms_messages"],
 		database: db,
 	})
 	const id = `ntf2-${randomUUID()}`
@@ -70,6 +75,7 @@ describe("NTF-2 mobile verification", () => {
 
 	afterAll(async () => {
 		if (tests.ready) {
+			await db.delete(demoSmsMessages).where(eq(demoSmsMessages.recipient, mobile))
 			await db
 				.delete(mobileVerificationChallenges)
 				.where(eq(mobileVerificationChallenges.userId, id))
@@ -132,5 +138,28 @@ describe("NTF-2 mobile verification", () => {
 		await expect(
 			reserveSmsCode(db, secret, mobile, id, new Date(now.getTime() + SMS_CODE_WINDOW_MS))
 		).resolves.toBeUndefined()
+	})
+
+	// RON-289 (TOR R066): with DEMO_MODE on the code lands in the demo inbox
+	// under the sender mask, and the NTF-2 send limit still applies.
+	itDb("with DEMO_MODE on, records codes in the demo inbox and still rate-limits", async () => {
+		const actual = jest.requireActual<{ createSmsSender: typeof createSmsSender }>("@repo/auth/sms")
+		;(createSmsSender as jest.Mock).mockImplementation(() =>
+			actual.createSmsSender({ DEMO_MODE: "true", SMS_SENDER_NAME: "BOQ DEMO" }, db)
+		)
+		await db.delete(demoSmsMessages).where(eq(demoSmsMessages.recipient, mobile))
+		for (let i = 0; i < 3; i++) await service.requestCode(id, mobile)
+		await expect(service.requestCode(id, mobile)).rejects.toMatchObject({
+			code: "TOO_MANY_REQUESTS",
+		})
+		const inbox = await db
+			.select()
+			.from(demoSmsMessages)
+			.where(eq(demoSmsMessages.recipient, mobile))
+		expect(inbox).toHaveLength(3)
+		for (const message of inbox) {
+			expect(message.sender).toBe("BOQ DEMO")
+			expect(message.body).toMatch(/Your QSPS mobile verification code is \d{6}\./)
+		}
 	})
 })

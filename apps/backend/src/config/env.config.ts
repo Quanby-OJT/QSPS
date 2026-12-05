@@ -4,6 +4,7 @@ import { z } from "zod"
 import { authSecretSchema } from "@repo/auth/secret-schema"
 
 import { booleanFromEnv, exactlyTrueFromEnv, isApiDocsEnabled } from "@/config/api-docs.config"
+import { DEFAULT_DEMO_BANNER_TEXT, isDemoModeValue } from "@/config/demo-mode"
 
 export { isApiDocsEnabled }
 
@@ -45,12 +46,27 @@ export const env = createEnv({
 		// their notifications to {this}/v1/payments/notifications/{code}.
 		PAYMENT_NOTIFY_BASE_URL: z.url().default("http://localhost:3000/api"),
 		// Signing secret for the fake gateway. Its default is public, so the
-		// fake gateway only exists when PAYMENT_FAKE_ENABLED is true and
-		// NODE_ENV is not production.
+		// fake gateway only exists when DEMO_MODE (or the deprecated
+		// PAYMENT_FAKE_ENABLED) is explicitly on.
 		FAKE_PAYMENT_SECRET: z.string().min(8).default("local-fake-payment-secret"),
-		// Turns on the fake gateway (local development and tests only). Off by
-		// default so a non-production server never accepts fake payments.
+		// Deprecated (RON-290): use DEMO_MODE. Still registers the original
+		// `fake` gateway, and only that one, with a deprecation warning.
 		PAYMENT_FAKE_ENABLED: booleanFromEnv.optional().default(false),
+
+		// RON-290: the one switch for every simulator (demo GCash/Maya/card/
+		// Link.Biz gateways, demo settlement generator, demo SMS inbox). On only
+		// for `true` or `1` (any case); see config/demo-mode.ts. Off by default.
+		// With NODE_ENV=production it logs a loud warning and still starts.
+		DEMO_MODE: z
+			.string()
+			.optional()
+			.transform(value => isDemoModeValue(value)),
+		// The banner shown on web, kiosk and mobile while DEMO_MODE is on.
+		DEMO_BANNER_TEXT: z.string().trim().min(1).max(200).default(DEFAULT_DEMO_BANNER_TEXT),
+		// Signs the demo gateways' notifications and mock-checkout links. Its
+		// default is public, which is acceptable only because the gateways exist
+		// solely while DEMO_MODE is on.
+		DEMO_GATEWAY_SECRET: z.string().min(8).default("local-demo-gateway-secret"),
 
 		// Proxy trust: the number of trusted reverse-proxy hops in front of the app.
 		//

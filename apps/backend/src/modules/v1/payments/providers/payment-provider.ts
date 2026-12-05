@@ -64,9 +64,55 @@ export interface ProviderStatusResult {
 	amountCentavos: number | null
 }
 
+/**
+ * RON-285: how checkout presents a provider's brand. Hints only: the clients
+ * draw their own logo for `brand` and may ignore the colour.
+ */
+export interface ProviderDisplay {
+	/** Brand key the clients map to a logo, e.g. "gcash", "maya", "card", "linkbiz". */
+	brand: string
+	/** Brand name shown to the client, e.g. "GCash". */
+	brandName: string
+	/** Brand colour as #rrggbb. */
+	colorHint: string
+}
+
+/** RON-285: what a person can choose on the mock checkout page. */
+export const SIMULATED_OUTCOMES = ["success", "failure", "cancel", "timeout"] as const
+export type SimulatedOutcome = (typeof SIMULATED_OUTCOMES)[number]
+
+/** RON-285: the mock checkout side of a simulated gateway. */
+export interface CheckoutSimulator {
+	/** True when the checkout link's signature matches this reference and return URL. */
+	verifyCheckoutLink(providerReference: string, returnUrl: string, signature: string): boolean
+	/** The signed notification the gateway sends for the chosen outcome. */
+	notificationFor(input: {
+		providerReference: string
+		outcome: SimulatedOutcome
+		amountCentavos: number
+	}): RawNotification
+}
+
 export interface PaymentProvider {
 	/** Lowercase code, e.g. "fake", "linkbiz". Stored on every payment. */
 	readonly code: string
+
+	/**
+	 * RON-290: true for a simulator (the fake and demo gateways). Every payment
+	 * it takes is stored with `is_simulated = true` and shown as Demo.
+	 * Real gateways leave it unset.
+	 */
+	readonly isSimulated?: boolean
+
+	/** RON-285: the brand checkout shows; unset for gateways with no brand of their own. */
+	readonly display?: ProviderDisplay
+
+	/**
+	 * RON-285: only the demo gateways have one. It backs the mock checkout
+	 * page: checking its signed link, and producing the signed notification
+	 * the gateway would send for the outcome the person chose.
+	 */
+	readonly simulator?: CheckoutSimulator
 
 	/** Open a hosted checkout for the exact amount. */
 	createCheckout(input: CreateCheckoutInput): Promise<CheckoutSession>
@@ -88,6 +134,16 @@ export interface PaymentProvider {
  * without importing the adapter (the gateway boundary rule).
  */
 export const ONSITE_PROVIDER_CODE = "onsite"
+
+/**
+ * RON-290: provider codes that only ever belong to simulators: the original
+ * fake gateway and the demo brands (`demo-gcash`, `demo-maya`, ...). Used to
+ * flag stored payments whose provider is not registered right now, and by
+ * the backfill in the demo_payments_schema migration (same rule).
+ */
+export function isSimulatedProviderCode(code: string): boolean {
+	return code === "fake" || code.startsWith("demo-")
+}
 
 /** Nest injection token for the registry's provider list. */
 export const PAYMENT_PROVIDERS = Symbol("PAYMENT_PROVIDERS")

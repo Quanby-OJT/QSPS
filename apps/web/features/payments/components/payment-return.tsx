@@ -8,6 +8,7 @@ import { Badge } from "@/core/components/ui/badge"
 import { Button, buttonVariants } from "@/core/components/ui/button"
 import { useHydrated } from "@/core/hooks/use-hydrated"
 import { useIsQueryLoading } from "@/services/tanstack-query/use-query-loading"
+import { DemoMarker } from "@/features/demo/components/demo-banner"
 import {
 	isWaitingForProvider,
 	POLL_FOR_MS,
@@ -59,6 +60,15 @@ export function PaymentReturn({ paymentId }: { paymentId: number | null }) {
 						<p className="text-muted-foreground text-sm">
 							Booking <span className="text-foreground font-mono">{data.referenceNumber}</span> · ₱
 							{feeInPesos(data.amountCentavos)}
+							{data.isSimulated ? <DemoMarker className="ml-2" /> : null}
+						</p>
+					) : null}
+					{data?.transactionNumber ? (
+						<p className="text-muted-foreground text-sm">
+							Transaction No.{" "}
+							<span className="text-foreground font-mono" data-testid="transaction-number">
+								{data.transactionNumber}
+							</span>
 						</p>
 					) : null}
 
@@ -118,9 +128,21 @@ export function PaymentReturn({ paymentId }: { paymentId: number | null }) {
 						<>
 							<Badge variant="destructive">Payment not completed</Badge>
 							<p>
-								The payment did not go through. Your booking is still waiting for payment until its
-								hold ends.
+								{status === "expired"
+									? "The payment timed out before the provider confirmed it. No money was taken."
+									: "The payment did not go through or was cancelled. No money was taken."}{" "}
+								Your booking is still waiting for payment until its hold ends.
 							</p>
+							{data ? (
+								<div>
+									<Link
+										href={`/transactions/${data.bookingId}`}
+										className={buttonVariants({ variant: "default" })}
+									>
+										Retry payment
+									</Link>
+								</div>
+							) : null}
 						</>
 					) : null}
 

@@ -43,6 +43,7 @@ import {
 import { useHydrated } from "@/core/hooks/use-hydrated"
 import { ApiError } from "@/core/lib/api-error"
 import { useIsQueryLoading } from "@/services/tanstack-query/use-query-loading"
+import { ArchiveRetrieval } from "@/features/archive/components/archive-retrieval"
 import {
 	useArchivedAuditLogQuery,
 	useAuditLogQuery,
@@ -418,6 +419,9 @@ export function AuditLogView({ canExport }: AuditLogViewProps) {
 					) : null}
 				</>
 			)}
+
+			{/* RON-244: archived notifications and payment events. */}
+			{!forbidden ? <ArchiveRetrieval canExport={canExport} /> : null}
 
 			<AuditEntryDialog entry={openEntry} onClose={() => setOpenEntry(null)} />
 		</section>

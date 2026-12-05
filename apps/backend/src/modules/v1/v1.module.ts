@@ -4,6 +4,7 @@ import { env } from "@/config/env.config"
 
 import { AnnouncementsModule } from "./announcements/announcements.module"
 import { BookingsModule } from "./bookings/bookings.module"
+import { DemoModule } from "./demo/demo.module"
 import { DiagnosticsModule } from "./diagnostics/diagnostics.module"
 import { ExpediteModule } from "./expedite/expedite.module"
 import { FormsModule } from "./forms/forms.module"
@@ -45,6 +46,8 @@ import { WalkInModule } from "./walk-in/walk-in.module"
 		PoliciesModule,
 		SupportModule,
 		MobileModule,
+		// RON-290: demo mode status, mock checkout and demo tools (404 while DEMO_MODE is off).
+		DemoModule,
 		ProcessingModule,
 		RbacAdminModule,
 		ReportsModule,

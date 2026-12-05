@@ -13,9 +13,39 @@ enum TwoFactorMethod {
   /// One of the single-use recovery codes saved when MFA was turned on.
   recoveryCode,
 
-  /// A 6-digit code the server emails on request.
+  /// A 6-digit one-time code the server sends on request: by email, or by
+  /// text message when the account chose SMS for sign-in codes.
   emailCode,
 }
+
+/// What turning on the authenticator returns: the link authenticator apps
+/// read (shown as a QR code and a setup key) and the recovery codes.
+class AuthenticatorEnrolment {
+  const AuthenticatorEnrolment({
+    required this.totpUri,
+    required this.recoveryCodes,
+  });
+
+  /// An `otpauth://totp/...` link.
+  final String totpUri;
+  final List<String> recoveryCodes;
+
+  /// The base32 key inside [totpUri], for typing into an authenticator app.
+  String get setupKey => Uri.tryParse(totpUri)?.queryParameters['secret'] ?? '';
+}
+
+/// Better Auth endpoints for managing two-step verification while signed in.
+class _TwoFactorSettingsPaths {
+  _TwoFactorSettingsPaths._();
+
+  static String get _base => '${ApiConstants.versionedUrl}/auth/two-factor';
+  static String get enable => '$_base/enable';
+  static String get disable => '$_base/disable';
+  static String get generateBackupCodes => '$_base/generate-backup-codes';
+}
+
+List<String> _codesFrom(Object? value) =>
+    value is List ? value.whereType<String>().toList() : const [];
 
 /// Finishes a sign-in that stopped at "two-step verification required".
 ///
@@ -59,9 +89,66 @@ class TwoFactorRepository {
     throw StateError('Unexpected two-factor response');
   }
 
-  /// Asks the server to email a sign-in code.
+  /// Asks the server to send a one-time sign-in code. The server picks the
+  /// channel the account chose: email, or a text message.
   Future<void> sendEmailCode() async {
     await _dio.post(ApiConstants.twoFactorSendOtp, data: <String, dynamic>{});
+  }
+
+  // Settings, for a signed-in user. Failures are left as [DioException]s for
+  // the screen to turn into text.
+
+  /// Step 1 of turning on the authenticator: checks [password] and returns
+  /// the key and recovery codes. Nothing is on until [confirmAuthenticator].
+  Future<AuthenticatorEnrolment> startAuthenticator(String password) async {
+    final response = await _dio.post(
+      _TwoFactorSettingsPaths.enable,
+      data: {'password': password},
+    );
+    final body = response.data;
+    if (body is Map && body['totpURI'] is String) {
+      return AuthenticatorEnrolment(
+        totpUri: body['totpURI'] as String,
+        recoveryCodes: _codesFrom(body['backupCodes']),
+      );
+    }
+    throw StateError('Unexpected two-factor enable response');
+  }
+
+  /// Step 2: the first code from the authenticator app turns two-step
+  /// verification on. The server replaces the session; the cookie jar keeps
+  /// the new one and the stored token is updated to match.
+  Future<void> confirmAuthenticator(String code) async {
+    final response = await _dio.post(
+      ApiConstants.twoFactorVerifyTotp,
+      data: {'code': code},
+    );
+    final body = response.data;
+    if (body is Map && body['token'] is String) {
+      await _storage.setSessionToken(body['token'] as String);
+    }
+  }
+
+  /// Turns two-step verification off. Needs the password again.
+  Future<void> disable(String password) async {
+    await _dio.post(
+      _TwoFactorSettingsPaths.disable,
+      data: {'password': password},
+    );
+  }
+
+  /// New recovery codes. The old ones stop working.
+  Future<List<String>> regenerateRecoveryCodes(String password) async {
+    final response = await _dio.post(
+      _TwoFactorSettingsPaths.generateBackupCodes,
+      data: {'password': password},
+    );
+    final body = response.data;
+    final codes = body is Map ? _codesFrom(body['backupCodes']) : <String>[];
+    if (codes.isEmpty) {
+      throw StateError('Unexpected recovery codes response');
+    }
+    return codes;
   }
 }
 

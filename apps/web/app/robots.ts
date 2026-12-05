@@ -25,6 +25,7 @@ const PRIVATE_PATHS = [
 	"/kiosks",
 	"/my-collections",
 	"/collection-reports",
+	"/settlement-reconciliation",
 	"/schedules",
 	"/audit-log",
 	"/settings",

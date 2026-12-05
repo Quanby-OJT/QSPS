@@ -6,8 +6,8 @@ import {
 	Clock01Icon,
 	DashboardSquare01Icon,
 	File01Icon,
-	SecurityCheckIcon,
 	Search01Icon,
+	SecurityCheckIcon,
 	ShieldKeyIcon,
 	StarIcon,
 	Ticket01Icon,
@@ -152,6 +152,13 @@ export const navItems: readonly DashboardNavItem[] = [
 		requiredPermission: "payments.deposits:verify",
 	},
 	{
+		// RON-287 (PAY-8): provider settlement files against QSPS payments. Auditors read only.
+		label: "Settlement reconciliation",
+		href: "/settlement-reconciliation",
+		icon: CheckmarkCircle02Icon,
+		requiredPermission: ["payments.reconciliation:read", "payments.deposits:verify"],
+	},
+	{
 		label: "User Management",
 		href: "/user-management",
 		icon: UserMultipleIcon,
@@ -194,12 +201,12 @@ export const navItems: readonly DashboardNavItem[] = [
 		requiredPermission: "settings.payment-channels:manage",
 	},
 	{
-		// PAY-9: register and revoke self-service payment kiosks.
+		// PAY-9: register and revoke self-service payment kiosks (RON-256: own key).
 		label: "Kiosks",
 		href: "/kiosks",
 		icon: AccountSetting01Icon,
 		section: "Administration",
-		requiredPermission: "settings.payment-channels:manage",
+		requiredPermission: "settings.kiosks:manage",
 	},
 	{
 		label: "Announcements",
