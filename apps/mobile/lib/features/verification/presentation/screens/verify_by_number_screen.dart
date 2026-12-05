@@ -6,6 +6,7 @@ import 'package:mobile/features/verification/presentation/providers/verification
 import 'package:mobile/features/verification/presentation/screens/verification_screen.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_form.dart';
+import 'package:mobile/shared/layout/app_layout.dart';
 
 /// Checks a document by the number printed on it and the 8-character code
 /// beside it, for when its QR code cannot be scanned.
@@ -64,7 +65,7 @@ class _VerifyByNumberScreenState extends State<VerifyByNumberScreen> {
       appBar: AppBar(title: const Text('Type the code')),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.s24),
+          padding: contentPadding(context, vertical: AppSpacing.s24),
           child: AppForm(
             formKey: _formKey,
             child: Column(

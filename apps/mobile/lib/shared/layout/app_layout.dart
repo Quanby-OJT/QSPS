@@ -73,14 +73,17 @@ class MaxWidthBox extends StatelessWidget {
 ///
 /// Use it as a list's `padding` so the whole width still scrolls (a
 /// [MaxWidthBox] around a list would leave dead margins that do not scroll).
+///
+/// [side] is the side padding on a phone.
 EdgeInsets contentPadding(
   BuildContext context, {
   double maxWidth = AppSizes.maxContentWidth,
   double vertical = AppSpacing.s16,
+  double side = AppSpacing.screen,
 }) {
   final width = MediaQuery.sizeOf(context).width;
-  final side = math.max(AppSpacing.screen, (width - maxWidth) / 2);
-  return EdgeInsets.symmetric(horizontal: side, vertical: vertical);
+  final sides = math.max(side, (width - maxWidth) / 2);
+  return EdgeInsets.symmetric(horizontal: sides, vertical: vertical);
 }
 
 /// Like [contentPadding], but with no side padding on a phone. For lists
@@ -94,4 +97,21 @@ EdgeInsets centeredPadding(
   final width = MediaQuery.sizeOf(context).width;
   final side = math.max(0.0, (width - maxWidth) / 2);
   return EdgeInsets.symmetric(horizontal: side, vertical: vertical);
+}
+
+/// Gives a widget that reacts to a long press, such as [SelectableText], at
+/// least the minimum tap-target height ([AppSizes.minTapTarget]), so it
+/// passes the tap-target guidelines with any text size.
+class MinTapHeight extends StatelessWidget {
+  const MinTapHeight({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: AppSizes.minTapTarget),
+      child: child,
+    );
+  }
 }

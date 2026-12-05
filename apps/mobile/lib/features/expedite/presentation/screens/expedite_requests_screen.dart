@@ -14,6 +14,7 @@ import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
 import 'package:mobile/shared/widgets/app_states.dart';
 import 'package:mobile/shared/widgets/status_chip.dart';
+import 'package:mobile/shared/layout/app_layout.dart';
 
 /// "Expedite requests": what expedite is, whether it is open, a way to ask,
 /// and the status of every request sent.
@@ -47,7 +48,7 @@ class ExpediteRequestsScreen extends ConsumerWidget {
           ),
           AsyncData(:final value) => AppRefreshList(
             onRefresh: refresh,
-            padding: const EdgeInsets.all(AppSpacing.s16),
+            padding: contentPadding(context, side: AppSpacing.s16),
             children: [
               _Intro(
                 enabled: enabled.value,

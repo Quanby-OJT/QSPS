@@ -14,6 +14,7 @@ import 'package:mobile/features/bookings/presentation/widgets/wizard_common.dart
 import 'package:mobile/core/theme/app_colors.dart';
 import 'package:mobile/shared/widgets/app_dialog.dart';
 import 'package:mobile/shared/widgets/app_motion.dart';
+import 'package:mobile/shared/layout/app_layout.dart';
 
 /// Book an appointment (MOB-2): choose Services, a location and a date and
 /// time for each, answer the questions, review, and confirm once.
@@ -62,7 +63,7 @@ class BookingWizardScreen extends ConsumerWidget {
           child: Stack(
             children: [
               SingleChildScrollView(
-                padding: const EdgeInsets.all(AppSpacing.s24),
+                padding: contentPadding(context, vertical: AppSpacing.s24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

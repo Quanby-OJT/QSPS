@@ -14,6 +14,7 @@ import 'package:mobile/features/verification/presentation/providers/verification
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
 import 'package:mobile/shared/widgets/app_states.dart';
+import 'package:mobile/shared/layout/app_layout.dart';
 
 /// What the verification screen needs to open.
 class VerificationArgs {
@@ -33,7 +34,7 @@ class VerificationScreen extends ConsumerWidget {
     final result = ref.watch(verificationProvider(args.request));
 
     Widget failed(String message) => SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpacing.s24),
+      padding: contentPadding(context, vertical: AppSpacing.s24),
       child: LoadFailedView(
         message: message,
         onRetry: () => ref.invalidate(verificationProvider(args.request)),
@@ -69,7 +70,7 @@ class VerificationScreen extends ConsumerWidget {
               );
             }
             return SingleChildScrollView(
-              padding: const EdgeInsets.all(AppSpacing.s24),
+              padding: contentPadding(context, vertical: AppSpacing.s24),
               child: switch (outcome) {
                 Verified(:final document) => _VerifiedView(document: document),
                 ReceiptVerified(:final receipt) => _ReceiptView(

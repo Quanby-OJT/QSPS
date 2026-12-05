@@ -11,6 +11,7 @@ import 'package:mobile/features/verification/presentation/screens/verification_s
 import 'package:mobile/features/verification/presentation/widgets/scanner_types.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/core/theme/app_colors.dart';
+import 'package:mobile/shared/layout/app_layout.dart';
 
 /// Scans the QR code on a Bureau of Quarantine document and shows whether the
 /// document is genuine.
@@ -193,7 +194,7 @@ class _ProblemView extends StatelessWidget {
       color: theme.colorScheme.surface,
       child: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.s24),
+          padding: contentPadding(context, vertical: AppSpacing.s24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,

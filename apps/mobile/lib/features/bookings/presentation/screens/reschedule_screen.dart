@@ -10,6 +10,7 @@ import 'package:mobile/features/bookings/presentation/widgets/steps/slot_step.da
 import 'package:mobile/features/bookings/presentation/widgets/wizard_common.dart';
 import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
+import 'package:mobile/shared/layout/app_layout.dart';
 
 /// Reschedule one booked item to another open slot for the same Service and
 /// location (MOB-2, BKG-5). Closes with the updated Booking when it moved.
@@ -59,7 +60,7 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
           child: args == null
               ? const LoadingView(label: 'Loading')
               : SingleChildScrollView(
-                  padding: const EdgeInsets.all(AppSpacing.s24),
+                  padding: contentPadding(context, vertical: AppSpacing.s24),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [

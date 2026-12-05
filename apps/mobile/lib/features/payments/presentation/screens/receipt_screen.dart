@@ -9,6 +9,7 @@ import 'package:mobile/features/payments/presentation/widgets/payment_brand.dart
 import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_states.dart';
+import 'package:mobile/shared/layout/app_layout.dart';
 
 /// What the receipt screen needs to open.
 class ReceiptArgs {
@@ -170,7 +171,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
 
   Widget _failed(String message) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpacing.s24),
+      padding: contentPadding(context, vertical: AppSpacing.s24),
       child: LoadFailedView(
         message: message,
         onRetry: () => ref.invalidate(receiptProvider(_key)),

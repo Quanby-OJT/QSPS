@@ -19,6 +19,7 @@ import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
 import 'package:mobile/shared/widgets/app_states.dart';
 import 'package:mobile/shared/widgets/app_toast.dart';
+import 'package:mobile/shared/layout/app_layout.dart';
 
 /// Picks a file for the travel document. Tests replace this, because the
 /// real picker needs the phone.
@@ -89,7 +90,7 @@ class ExpediteRequestFormScreen extends ConsumerWidget {
             onRetry: () => ref.invalidate(expediteEnabledProvider),
           ),
           AsyncData(:final value) when value.data != true => ListView(
-            padding: const EdgeInsets.all(AppSpacing.screen),
+            padding: contentPadding(context, vertical: AppSpacing.screen),
             children: const [ExpediteClosedNotice()],
           ),
           AsyncData() => const _ExpediteForm(),
@@ -295,7 +296,7 @@ class _ExpediteFormState extends ConsumerState<_ExpediteForm> {
     final reasonError = _showErrors ? checkExpediteReason(_reason.text) : null;
 
     return ListView(
-      padding: const EdgeInsets.all(AppSpacing.screen),
+      padding: contentPadding(context, vertical: AppSpacing.screen),
       children: [
         Text(
           'Ask for a date that has no open slot. BOQ staff decide; if they '

@@ -6,6 +6,8 @@ import 'package:mobile/features/auth/presentation/utils/auth_error_message.dart'
 import 'package:mobile/features/profile/presentation/providers/client_profile_provider.dart';
 import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
+import 'package:mobile/core/theme/app_styles.dart';
+import 'package:mobile/shared/layout/app_layout.dart';
 
 /// Asks a signed-in client to accept the current Privacy Notice (MOB-1, PRC-2b).
 ///
@@ -50,7 +52,7 @@ class _PrivacyConsentScreenState extends ConsumerState<PrivacyConsentScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+            padding: contentPadding(context, vertical: AppSpacing.s24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
