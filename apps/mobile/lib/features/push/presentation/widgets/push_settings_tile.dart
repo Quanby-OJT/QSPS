@@ -10,8 +10,9 @@ import 'package:mobile/shared/widgets/app_text.dart';
 /// The push notification switch on the Settings tab (MOB-5).
 ///
 /// On: the phone is registered for booking, payment and document alerts. Off:
-/// the phone is removed from the server, so nothing more is sent to it. Hidden
-/// in a build without Firebase configuration.
+/// the phone is removed from the server, so nothing more is sent to it, and
+/// the realtime connection closes. Hidden in a build with neither Firebase
+/// configuration nor realtime notifications.
 class PushSettingsTile extends ConsumerStatefulWidget {
   const PushSettingsTile({super.key});
 
@@ -31,6 +32,8 @@ class _PushSettingsTileState extends ConsumerState<PushSettingsTile> {
     });
     try {
       final allowed = await registration.setEnabled(value);
+      // Realtime notifications follow the same switch.
+      await ref.read(realtimeNotificationsProvider)?.setEnabled(value);
       if (value && !allowed) {
         AppToast.show(
           mounted ? context : null,

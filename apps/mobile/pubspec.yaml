@@ -81,6 +81,10 @@ dependencies:
   firebase_messaging: 17.0.1
   printing: ^5.15.1
 
+  # Realtime notifications over Socket.IO while the app is open (see
+  # RealtimeConstants and the backend README).
+  socket_io_client: ^3.1.6
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
