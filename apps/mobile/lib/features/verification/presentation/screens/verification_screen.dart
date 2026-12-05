@@ -74,9 +74,8 @@ class VerificationScreen extends ConsumerWidget {
                 ReceiptVerified(:final receipt) => _ReceiptView(
                   receipt: receipt,
                 ),
-                NotVerifiable(:final message) => _NotVerifiableView(
-                  message: message,
-                ),
+                NotVerifiable(:final message, :final title) =>
+                  _NotVerifiableView(title: title, message: message),
               },
             );
           },
@@ -87,8 +86,9 @@ class VerificationScreen extends ConsumerWidget {
 }
 
 class _NotVerifiableView extends StatelessWidget {
-  const _NotVerifiableView({required this.message});
+  const _NotVerifiableView({required this.title, required this.message});
 
+  final String title;
   final String message;
 
   @override
@@ -100,7 +100,7 @@ class _NotVerifiableView extends StatelessWidget {
         Icon(Icons.help_outline, size: 56, color: theme.colorScheme.error),
         const SizedBox(height: AppSpacing.s12),
         Text(
-          'Cannot verify this code',
+          title,
           textAlign: TextAlign.center,
           style: theme.textTheme.titleLarge?.copyWith(
             fontWeight: FontWeight.w700,
