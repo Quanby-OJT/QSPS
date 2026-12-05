@@ -307,6 +307,56 @@ describe("NotificationWorker", () => {
 				referenceNumber: "QSPS-1",
 			})
 		})
+
+		describe("over Socket.IO (a per-user sender)", () => {
+			const sendToUser = jest.fn()
+			const socketWorker = new NotificationWorker(
+				{ send } as EmailSender,
+				{ renderForOwner } as unknown as ReceiptService,
+				{ qrPng } as unknown as PdfService,
+				{ send: pushSend, sendToUser } as PushSender
+			)
+
+			it("emits once to the client, not per token, with the deep-link data", async () => {
+				sendToUser.mockResolvedValue("sent")
+				const { set, tx } = pushTransaction(
+					[push],
+					[
+						{ id: 1, token: "socket:install-1" },
+						{ id: 2, token: "socket:install-2" },
+					]
+				)
+				await expect(socketWorker.processOne(now)).resolves.toBe(true)
+				expect(sendToUser).toHaveBeenCalledTimes(1)
+				expect(sendToUser).toHaveBeenCalledWith("client-1", {
+					title: "Payment received",
+					body: `We received your payment. Your e-Receipt is ready. Reference: ${push.payload.referenceNumber}`,
+					data: {
+						template: "payment_received",
+						referenceNumber: push.payload.referenceNumber,
+						bookingId: "41",
+						paymentId: "20",
+					},
+				})
+				expect(pushSend).not.toHaveBeenCalled()
+				expect(tx.delete).not.toHaveBeenCalled()
+				expect(set).toHaveBeenCalledWith({ status: "sent", attempts: 1 })
+			})
+
+			it("marks the push failed, without retry, when no app is connected", async () => {
+				sendToUser.mockResolvedValue("offline")
+				const { set } = pushTransaction([push], [{ id: 1, token: "socket:install-1" }])
+				await socketWorker.processOne(now)
+				expect(set).toHaveBeenCalledWith({ status: "failed", attempts: 1 })
+			})
+
+			it("still sends nothing after the client turned push off (no phone left)", async () => {
+				const { set } = pushTransaction([push], [])
+				await socketWorker.processOne(now)
+				expect(sendToUser).not.toHaveBeenCalled()
+				expect(set).toHaveBeenCalledWith({ status: "failed", attempts: 1 })
+			})
+		})
 	})
 
 	it("does not send email when no due row is available", async () => {
