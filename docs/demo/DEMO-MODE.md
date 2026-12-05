@@ -111,11 +111,12 @@ Web: **Settlement reconciliation** (`/settlement-reconciliation`). API:
 
 | Who                       | Key                            | Can                                                 |
 | ------------------------- | ------------------------------ | --------------------------------------------------- |
-| Auditor, Super Admin      | `payments.reconciliation:read` | See the report, the imported files and their lines  |
+| Auditor, Module Admin, Super Admin | `payments.reconciliation:read` | See the report, the imported files and their lines  |
 | Module Admin, Super Admin | `payments.deposits:verify`     | Import a file, generate a demo file, resolve a line |
 
-Module Admin does not hold `payments.reconciliation:read` today, so it can
-import and resolve but not list. Granting it is a role-catalog change (WT-D).
+Module Admin holds both keys (the integration step granted it
+`payments.reconciliation:read`, migration
+`rbac_reconciliation_assessment_audit_grants`), so it can import, resolve and list.
 
 Demo walkthrough:
 

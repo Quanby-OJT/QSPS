@@ -65,6 +65,22 @@ describe("QSPS RBAC catalog", () => {
 		expect(holders("settings.kiosks:manage")).toEqual(["System Admin"])
 	})
 
+	// RON-293 (R212): System Admin can approve assessments and export the audit log.
+	it("gives System Admin processing.assessments:approve and audit.logs:export", () => {
+		expect(ROLE_PERMISSIONS["System Admin"]).toEqual(
+			expect.arrayContaining(["processing.assessments:approve", "audit.logs:export"])
+		)
+	})
+
+	// Integration: Module Admin imports and resolves settlement files, so it can read them too.
+	it("gives payments.reconciliation:read to Module Admin and Auditor (with payments.deposits:verify for Module Admin)", () => {
+		const holders = ROLE_NAMES.filter(role =>
+			(ROLE_PERMISSIONS[role] as readonly string[]).includes("payments.reconciliation:read")
+		)
+		expect(holders.sort()).toEqual(["Auditor", "Module Admin"])
+		expect(ROLE_PERMISSIONS["Module Admin"]).toContain("payments.deposits:verify")
+	})
+
 	it("keeps settings.changes:approve with Super Admin only", () => {
 		for (const [role, grants] of Object.entries(ROLE_PERMISSIONS)) {
 			if (role === ADMIN_ROLE) continue
