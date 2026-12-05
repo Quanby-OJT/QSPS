@@ -43,6 +43,7 @@
 		"migrate": "pnpm build && drizzle-kit migrate",
 		"seed": "pnpm --filter @repo/contracts build && pnpm migrate && tsx src/seed.ts",
 		"seed:e2e": "tsx src/seed-e2e-users.ts",
+		"seed:dev-fixtures": "tsx src/seed-dev-fixtures.ts",
 		"test": "vitest run",
 		"test:watch": "vitest"
 	},
