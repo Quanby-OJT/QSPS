@@ -19,6 +19,7 @@ import 'package:mobile/shared/widgets/section_header.dart';
 import 'package:mobile/shared/widgets/settings_group.dart';
 import 'package:mobile/shared/widgets/status_chip.dart';
 import 'package:mobile/shared/widgets/app_form.dart';
+import 'package:mobile/core/widgets/demo_mode_banner.dart';
 
 /// Wrong codes the server accepts for one texted code before it needs a new
 /// one.
@@ -370,6 +371,7 @@ class _MobileNumberFormState extends ConsumerState<_MobileNumberForm> {
           'Enter the code we texted to ${MobileNumber.display(_sentTo!)}.',
           style: theme.textTheme.bodyMedium,
         ),
+        const DemoSmsHint(),
         const SizedBox(height: AppSpacing.s8),
         AppForm(
           formKey: _codeFormKey,

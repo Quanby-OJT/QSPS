@@ -8,10 +8,10 @@ import 'package:mobile/core/theme/theme_provider.dart';
 import 'package:mobile/features/auth/presentation/providers/auth_provider.dart';
 import 'package:mobile/features/auth/presentation/widgets/biometric_unlock_tile.dart';
 import 'package:mobile/features/bookings/data/manila_time.dart';
-import 'package:mobile/features/home/home_routes.dart';
 import 'package:mobile/features/home/presentation/widgets/notification_settings_tile.dart';
 import 'package:mobile/features/home/presentation/widgets/preview_features_tile.dart';
 import 'package:mobile/features/onboarding/presentation/providers/onboarding_provider.dart';
+import 'package:mobile/features/profile/presentation/screens/profile_screen.dart';
 import 'package:mobile/features/push/presentation/widgets/push_settings_tile.dart';
 import 'package:mobile/shared/layout/app_layout.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
@@ -24,7 +24,8 @@ import 'package:mobile/shared/widgets/settings_group.dart';
 /// screens, so it never appears in a release build.
 const bool showResetOnboarding = !kReleaseMode;
 
-/// The Account tab: who is signed in, their profile, appearance,
+/// The Account tab: who is signed in, the Account screens (profile,
+/// password, mobile number, two-step verification), appearance,
 /// notifications, help, and signing out or deleting the account.
 class AccountTab extends ConsumerWidget {
   const AccountTab({super.key});
@@ -47,18 +48,9 @@ class AccountTab extends ConsumerWidget {
         children: [
           const _AccountHeader(),
 
-          const SectionHeader(title: 'Profile'),
-          SettingsGroup(
-            children: [
-              ListTile(
-                leading: const Icon(Icons.badge_outlined),
-                title: const Text('Personal details'),
-                subtitle: const Text('Name, contact details and address'),
-                trailing: chevron,
-                onTap: () => context.push(HomeRoutes.profile),
-              ),
-            ],
-          ),
+          // WT-E's Account screens: edit profile, password, mobile number
+          // and SMS, two-step verification (account_routes.dart).
+          const AccountActions(),
 
           const SectionHeader(title: 'Appearance'),
           SettingsGroup(

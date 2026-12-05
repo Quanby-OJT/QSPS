@@ -7,12 +7,14 @@ import 'package:mobile/core/theme/flex_theme_config.dart';
 import 'package:mobile/core/widgets/demo_mode_banner.dart';
 import 'package:mobile/features/home/data/demo_mode.dart';
 
-Dio _dioAnswering(int status) => Dio()..httpClientAdapter = _Adapter(status);
+Dio _dioAnswering(int status, [String body = '{"message":"Not Found"}']) =>
+    Dio()..httpClientAdapter = _Adapter(status, body);
 
 class _Adapter implements HttpClientAdapter {
-  _Adapter(this.status);
+  _Adapter(this.status, this.body);
 
   final int status;
+  final String body;
 
   @override
   Future<ResponseBody> fetch(
@@ -21,7 +23,7 @@ class _Adapter implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     return ResponseBody.fromString(
-      '{"message":"Not Found"}',
+      body,
       status,
       headers: {
         Headers.contentTypeHeader: [Headers.jsonContentType],
@@ -67,6 +69,24 @@ void main() {
     test('an endpoint that is missing (404) means no banner', () async {
       final repository = DemoModeRepository(_dioAnswering(404));
       expect((await repository.fetch()).enabled, false);
+    });
+
+    test('reads the merged WT-A answer (GET /v1/mobile/demo-mode)', () async {
+      final on = DemoModeRepository(
+        _dioAnswering(
+          200,
+          '{"demoMode":true,"demoBannerText":"DEMO MODE: simulated payments '
+          'and messages"}',
+        ),
+      );
+      final status = await on.fetch();
+      expect(status.enabled, true);
+      expect(status.label, 'DEMO MODE: simulated payments and messages');
+
+      final off = DemoModeRepository(
+        _dioAnswering(200, '{"demoMode":false,"demoBannerText":null}'),
+      );
+      expect((await off.fetch()).enabled, false);
     });
 
     test('the endpoint is the public mobile demo-mode route', () {
@@ -139,5 +159,32 @@ void main() {
         expect(text.style?.color, colors.onWarningContainer);
       });
     }
+  });
+
+  group('the demo SMS hint', () {
+    Future<void> pump(WidgetTester tester, DemoModeStatus status) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [demoModeProvider.overrideWith((ref) async => status)],
+          child: MaterialApp(
+            theme: FlexThemeConfig.light(),
+            home: const Scaffold(body: DemoSmsHint()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('says where demo codes go while demo mode is on', (
+      tester,
+    ) async {
+      await pump(tester, const DemoModeStatus(enabled: true));
+      expect(find.text(DemoSmsHint.text), findsOneWidget);
+    });
+
+    testWidgets('is absent while demo mode is off', (tester) async {
+      await pump(tester, DemoModeStatus.off);
+      expect(find.text(DemoSmsHint.text), findsNothing);
+    });
   });
 }

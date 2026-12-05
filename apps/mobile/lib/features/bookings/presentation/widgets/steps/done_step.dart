@@ -202,7 +202,7 @@ class _NextSteps extends StatelessWidget {
         'Pay $total online now or at the BOQ cashier.',
       'Arrive at $location a little before your time and show the QR code '
           'or the Reference Number.',
-      'Find this booking any time under My Transactions.',
+      'Find this booking any time under Bookings.',
     ];
     return AppCard(
       padding: const EdgeInsets.all(AppSpacing.s16),

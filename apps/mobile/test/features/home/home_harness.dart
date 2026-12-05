@@ -15,7 +15,6 @@ import 'package:mobile/features/bookings/presentation/providers/bookings_provide
 import 'package:mobile/features/history/data/history_models.dart';
 import 'package:mobile/features/history/data/history_service.dart';
 import 'package:mobile/features/history/presentation/providers/history_providers.dart';
-import 'package:mobile/features/home/home_routes.dart';
 import 'package:mobile/features/home/presentation/screens/home_screen.dart';
 import 'package:mobile/features/home/data/demo_mode.dart';
 import 'package:mobile/features/home/presentation/providers/home_providers.dart';
@@ -127,7 +126,10 @@ Future<GoRouter> pumpHome(
         builder: (_, state) =>
             stub('DETAIL ${state.pathParameters['bookingId']}'),
       ),
-      GoRoute(path: HomeRoutes.profile, builder: (_, _) => stub('PROFILE')),
+      GoRoute(
+        path: '/account/:page',
+        builder: (_, state) => stub('ACCOUNT ${state.pathParameters['page']}'),
+      ),
       GoRoute(
         path: AppRoutes.deleteAccount,
         builder: (_, _) => stub('DELETE ACCOUNT'),

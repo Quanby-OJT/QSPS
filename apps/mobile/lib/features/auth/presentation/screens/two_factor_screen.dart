@@ -10,6 +10,8 @@ import 'package:mobile/features/auth/presentation/utils/auth_error_message.dart'
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_text_field.dart';
 import 'package:mobile/features/auth/presentation/widgets/auth_layout.dart';
+import 'package:mobile/core/widgets/demo_mode_banner.dart';
+import 'package:mobile/shared/widgets/app_form.dart';
 
 /// Text for a one-time code that could not be sent. The server sends it by
 /// email, or by SMS when the account chose text messages; an SMS refusal
@@ -137,7 +139,9 @@ class _TwoFactorScreenState extends ConsumerState<TwoFactorScreen> {
   }
 
   Future<void> _handleVerify() async {
-    if (!_formKey.currentState!.validate()) return;
+    // The keyboard's Done key can fire while a check is still running.
+    if (ref.read(authStateProvider).isLoading) return;
+    if (!AppForm.validateAndReveal(_formKey)) return;
 
     await ref
         .read(authStateProvider.notifier)
@@ -172,8 +176,8 @@ class _TwoFactorScreenState extends ConsumerState<TwoFactorScreen> {
         child: Center(
           child: SingleChildScrollView(
             padding: AuthStyles.padding(context),
-            child: Form(
-              key: _formKey,
+            child: AppForm(
+              formKey: _formKey,
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -191,6 +195,9 @@ class _TwoFactorScreenState extends ConsumerState<TwoFactorScreen> {
                     style: AuthStyles.subtitle(theme),
                     textAlign: TextAlign.center,
                   ),
+                  // A one-time code may go by SMS; in a demo it lands in the
+                  // demo SMS inbox.
+                  if (_method == TwoFactorMethod.emailCode) const DemoSmsHint(),
                   const SizedBox(height: 48),
                   AppTextField(
                     key: ValueKey(_method),

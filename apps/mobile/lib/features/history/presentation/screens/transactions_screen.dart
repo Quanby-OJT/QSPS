@@ -13,7 +13,7 @@ import 'package:mobile/features/history/presentation/widgets/history_widgets.dar
 import 'package:mobile/shared/widgets/app_card.dart';
 import 'package:mobile/shared/widgets/app_states.dart';
 
-/// "My Transactions": every booking the client has made, newest first.
+/// "My bookings" (the Bookings tab): every booking the client has made, newest first.
 class TransactionsScreen extends ConsumerWidget {
   const TransactionsScreen({super.key});
 
@@ -37,7 +37,7 @@ class TransactionsScreen extends ConsumerWidget {
     );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('My Transactions')),
+      appBar: AppBar(title: const Text('My bookings')),
       body: SafeArea(
         child: bookings.when(
           loading: () =>

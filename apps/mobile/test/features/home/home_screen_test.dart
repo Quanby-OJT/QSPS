@@ -103,7 +103,7 @@ void main() {
 
     await tester.tap(find.text('Account'));
     await tester.pumpAndSettle();
-    expect(find.text('Personal details'), findsOneWidget);
+    expect(find.text('Edit profile'), findsOneWidget);
 
     final handled = await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
@@ -121,12 +121,12 @@ void main() {
 
     final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
     expect(bar.selectedIndex, 1);
-    expect(find.text('My Transactions'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'My bookings'), findsOneWidget);
     // One tap to book from the Bookings tab.
     expect(find.widgetWithText(FloatingActionButton, 'Book'), findsOneWidget);
   });
 
-  testWidgets('Account shows who is signed in and opens the profile', (
+  testWidgets('Account shows who is signed in and opens the Account screens', (
     tester,
   ) async {
     await pumpHome(tester);
@@ -137,9 +137,20 @@ void main() {
     expect(find.text('juana@example.test'), findsOneWidget);
     expect(find.textContaining('Member since'), findsOneWidget);
 
-    await tester.tap(find.text('Personal details'));
-    await tester.pumpAndSettle();
-    expect(find.text('PROFILE OPENED'), findsOneWidget);
+    for (final (label, page) in [
+      ('Edit profile', 'profile'),
+      ('Change password', 'password'),
+      ('Mobile number and SMS', 'mobile'),
+      ('Two-step verification', 'security'),
+    ]) {
+      final entry = find.text(label);
+      await tester.ensureVisible(entry);
+      await tester.tap(entry);
+      await tester.pumpAndSettle();
+      expect(find.text('ACCOUNT $page OPENED'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+    }
   });
 
   testWidgets('Account has no tour; Reset onboarding is only in test builds', (

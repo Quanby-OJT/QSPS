@@ -91,3 +91,54 @@ class DemoModeBanner extends StatelessWidget {
     );
   }
 }
+
+/// A one-line note next to a texted code while the server is a demo: no real
+/// SMS is sent, the code lands in the demo SMS inbox instead. Hidden when the
+/// server is not a demo.
+class DemoSmsHint extends ConsumerWidget {
+  const DemoSmsHint({super.key});
+
+  static const text = 'Demo: codes appear in the demo SMS inbox.';
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final status = ref.watch(demoModeProvider).value ?? DemoModeStatus.off;
+    if (!status.enabled) return const SizedBox.shrink();
+
+    final colors = AppColors.of(context);
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.s8),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: colors.warningContainer,
+          borderRadius: AppRadii.smallRadius,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.s12,
+            vertical: AppSpacing.s8,
+          ),
+          child: Row(
+            children: [
+              Icon(
+                Icons.science_outlined,
+                size: AppSizes.iconSmall,
+                color: colors.onWarningContainer,
+              ),
+              const SizedBox(width: AppSpacing.s8),
+              Expanded(
+                child: Text(
+                  text,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onWarningContainer,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
