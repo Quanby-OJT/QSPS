@@ -18,6 +18,11 @@ String _text(Object? value, String name) {
   throw FormatException('Expected text for "$name"');
 }
 
+/// Optional text: null when absent, not text, or blank. Fields added by newer
+/// servers are read this way so an older server still works.
+String? _optionalText(Object? value) =>
+    value is String && value.trim().isNotEmpty ? value : null;
+
 Map<String, dynamic> _map(Object? value) {
   if (value is Map<String, dynamic>) return value;
   if (value is Map) return Map<String, dynamic>.from(value);
@@ -33,6 +38,9 @@ class CheckoutChannel {
     required this.name,
     required this.convenienceFeeCentavos,
     required this.totalCentavos,
+    this.brand,
+    this.colorHint,
+    this.isSimulated = false,
   });
 
   factory CheckoutChannel.fromJson(Map<String, dynamic> json) {
@@ -44,6 +52,9 @@ class CheckoutChannel {
         'convenienceFeeCentavos',
       ),
       totalCentavos: _wholeNumber(json['totalCentavos'], 'totalCentavos'),
+      brand: _optionalText(json['brand']),
+      colorHint: _optionalText(json['colorHint']),
+      isSimulated: json['isSimulated'] == true,
     );
   }
 
@@ -53,6 +64,16 @@ class CheckoutChannel {
 
   /// Service fees plus this channel's convenience fee.
   final int totalCentavos;
+
+  /// The brand key the app maps to a mark ("gcash", "maya", "card",
+  /// "linkbiz"), or null when the server does not send one.
+  final String? brand;
+
+  /// The brand colour as `#rrggbb`, or null. Used only as a thin accent.
+  final String? colorHint;
+
+  /// A simulator serves this channel: no real money moves. Shown as Demo.
+  final bool isSimulated;
 
   bool get hasFee => convenienceFeeCentavos > 0;
 }
@@ -155,6 +176,9 @@ class PaymentStatus {
     required this.bookingStatus,
     required this.amountCentavos,
     required this.receiptNumber,
+    this.channelCode,
+    this.transactionNumber,
+    this.isSimulated = false,
   });
 
   factory PaymentStatus.fromJson(Map<String, dynamic> json) {
@@ -167,6 +191,9 @@ class PaymentStatus {
       bookingStatus: _text(json['bookingStatus'], 'bookingStatus'),
       amountCentavos: _wholeNumber(json['amountCentavos'], 'amountCentavos'),
       receiptNumber: receipt is String && receipt.isNotEmpty ? receipt : null,
+      channelCode: _optionalText(json['channelCode']),
+      transactionNumber: _optionalText(json['transactionNumber']),
+      isSimulated: json['isSimulated'] == true,
     );
   }
 
@@ -183,6 +210,17 @@ class PaymentStatus {
 
   /// Set once the payment succeeded and its e-Receipt exists.
   final String? receiptNumber;
+
+  /// The channel the client picked, when the server says it.
+  final String? channelCode;
+
+  /// The gateway's transaction number (for a demo gateway, the number it
+  /// generated). The same number is printed on the e-Receipt. Null for an
+  /// onsite payment, before checkout opened, or from an older server.
+  final String? transactionNumber;
+
+  /// Paid through a simulator: no real money moved. Shown as Demo.
+  final bool isSimulated;
 
   PaymentOutcome get outcome {
     switch (status) {

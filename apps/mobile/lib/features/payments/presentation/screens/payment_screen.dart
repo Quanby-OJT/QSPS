@@ -8,7 +8,9 @@ import 'package:mobile/features/bookings/presentation/widgets/wizard_common.dart
 import 'package:mobile/features/payments/data/checkout_navigation.dart';
 import 'package:mobile/features/payments/data/payment_models.dart';
 import 'package:mobile/features/payments/presentation/providers/pay_controller.dart';
+import 'package:mobile/features/payments/presentation/providers/payment_progress_controller.dart';
 import 'package:mobile/features/payments/presentation/providers/payments_providers.dart';
+import 'package:mobile/features/payments/presentation/widgets/payment_brand.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
 import 'package:mobile/shared/widgets/app_states.dart';
 
@@ -32,7 +34,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
 
     // The browser closes when the provider sends the client back, or when the
     // client closes it. Either way the next thing to do is ask the server.
-    await context.push<void>(
+    final leftEarly = await context.push<bool>(
       AppRoutes.checkout,
       extra: CheckoutArgs(
         paymentId: checkout.paymentId,
@@ -40,6 +42,9 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       ),
     );
     if (!mounted) return;
+    if (leftEarly == true) {
+      ref.read(checkoutLeftEarlyProvider.notifier).mark(checkout.paymentId);
+    }
     context.pushReplacement(paymentReturnLocation(checkout.paymentId));
   }
 
@@ -207,15 +212,20 @@ class _ChannelPicker extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.s8),
+        Text(
+          'Service fees ${formatPesos(checkout.subtotalCentavos)}. Each way '
+          'to pay shows its convenience fee and the total you pay.',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.s12),
         for (final channel in checkout.channels)
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.s8),
-            child: ChoiceTile(
-              title: channel.name,
-              subtitle: channel.hasFee
-                  ? '+ ${formatPesos(channel.convenienceFeeCentavos)} '
-                        'convenience fee'
-                  : 'No convenience fee',
+            child: ChannelTile(
+              key: ValueKey('channel-${channel.code}'),
+              channel: channel,
               selected: selected?.code == channel.code,
               onTap: busy ? null : () => onPick(channel.code),
             ),
@@ -230,7 +240,9 @@ class _ChannelPicker extends StatelessWidget {
         const SizedBox(height: AppSpacing.s12),
         Text(
           'You will pay on your payment provider\'s secure page. Your booking '
-          'is marked paid only after the provider confirms your payment.',
+          'is marked paid only after the provider confirms your payment.'
+          '${checkout.channels.any((c) => c.isSimulated) ? ' Ways to pay '
+                    'marked Demo use a test checkout: no real money is moved.' : ''}',
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -275,9 +287,129 @@ class _Breakdown extends StatelessWidget {
               'Convenience fee (${channel.name})',
               formatPesos(channel.convenienceFeeCentavos),
             ),
+            if (channel.isSimulated)
+              const Padding(
+                padding: EdgeInsets.only(top: AppSpacing.s4),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: DemoMarker(),
+                ),
+              ),
             const Divider(height: AppSpacing.s16),
             row('Total to pay', formatPesos(channel.totalCentavos), bold: true),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One way to pay: its brand mark, name, a Demo marker when simulated, its
+/// convenience fee and the total, so every option shows what it costs before
+/// the client picks it.
+class ChannelTile extends StatelessWidget {
+  const ChannelTile({
+    super.key,
+    required this.channel,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final CheckoutChannel channel;
+  final bool selected;
+
+  /// Null while a payment is starting.
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final fee = channel.hasFee
+        ? '+ ${formatPesos(channel.convenienceFeeCentavos)} convenience fee'
+        : 'No convenience fee';
+    final total = 'Total ${formatPesos(channel.totalCentavos)}';
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      enabled: onTap != null,
+      label: [
+        channel.name,
+        if (channel.isSimulated) kDemoMarkerSemantics,
+        fee,
+        total,
+      ].join('. '),
+      excludeSemantics: true,
+      child: Material(
+        color: selected
+            ? scheme.primaryContainer.withValues(alpha: 0.45)
+            : scheme.surfaceContainerLow,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadii.mediumRadius,
+          side: BorderSide(
+            color: selected ? scheme.primary : scheme.outlineVariant,
+            width: selected ? 1.5 : 1,
+          ),
+        ),
+        child: InkWell(
+          borderRadius: AppRadii.mediumRadius,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.s12),
+            child: Row(
+              children: [
+                ChannelBrandMark(
+                  brand: channel.brand,
+                  colorHint: channel.colorHint,
+                ),
+                const SizedBox(width: AppSpacing.s12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: AppSpacing.s8,
+                        runSpacing: AppSpacing.s4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            channel.name,
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          if (channel.isSimulated) const DemoMarker(),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.s2),
+                      Text(
+                        fee,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.s8),
+                Text(
+                  formatPesos(channel.totalCentavos),
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (selected) ...[
+                  const SizedBox(width: AppSpacing.s8),
+                  Icon(
+                    Icons.check_circle,
+                    color: scheme.primary,
+                    size: AppSizes.iconMedium,
+                  ),
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     );

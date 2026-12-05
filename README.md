@@ -957,6 +957,15 @@ actually terminates, because `max-age` cannot be withdrawn quickly.
 
 Production terminates TLS on the load balancer (AWS ACM). Neither deploy compose file runs nginx.
 
+### Encryption at rest
+
+TOR R177 also needs the database, uploaded files and backups encrypted at rest.
+[`docs/ops/encryption-at-rest.md`](docs/ops/encryption-at-rest.md) covers each
+hosting option (AWS KMS for RDS, EBS and S3; LUKS on a self-managed host;
+Azure, GCP and DICT GovCloud), key custody and rotation, and how to collect
+evidence with `scripts/security/check-encryption-at-rest.sh`. Backups
+themselves are in the backups runbook, `docs/ops/backups.md`.
+
 ### First-Time Staging SSL
 
 Staging uses host Nginx plus certbot. After the first staging deployment, SSH into the instance and issue the certificate:

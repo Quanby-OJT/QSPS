@@ -22,6 +22,7 @@ import 'package:mobile/features/auth/presentation/screens/unlock_screen.dart';
 import 'package:mobile/features/bookings/presentation/providers/reschedule_controller.dart';
 import 'package:mobile/features/bookings/presentation/screens/booking_wizard_screen.dart';
 import 'package:mobile/features/bookings/presentation/screens/reschedule_screen.dart';
+import 'package:mobile/features/expedite/expedite_routes.dart';
 import 'package:mobile/features/payments/data/checkout_navigation.dart';
 import 'package:mobile/features/payments/presentation/providers/pay_controller.dart';
 import 'package:mobile/features/payments/presentation/screens/checkout_browser_screen.dart';
@@ -431,6 +432,7 @@ GoRouter appRouter(Ref ref) {
           return ReceiptScreen(args: args);
         },
       ),
+      ...expediteRoutes,
       GoRoute(
         path: AppRoutes.scan,
         builder: (context, state) => const ScannerScreen(),
