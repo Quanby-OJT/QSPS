@@ -93,6 +93,8 @@ export const PERMISSION_NAMES = [
 	"settings.policies:manage",
 	"settings.announcements:manage",
 	"settings.payment-channels:manage",
+	// RON-256: kiosks were guarded by payment-channels:manage; now their own key.
+	"settings.kiosks:manage",
 	"settings.changes:approve",
 	// schedules
 	"schedules.slots:manage",

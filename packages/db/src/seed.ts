@@ -180,6 +180,7 @@ async function seedDatabase() {
 		"settings.policies:manage": "Manage booking and payment policies",
 		"settings.announcements:manage": "Manage announcements and the flash screen",
 		"settings.payment-channels:manage": "Manage payment channels and convenience fees",
+		"settings.kiosks:manage": "Register, list, and revoke payment kiosks",
 		"settings.changes:approve": "Approve major configuration changes",
 		"schedules.slots:manage": "Manage schedule slots and capacity",
 		"forms.templates:manage": "Manage service questionnaires",
