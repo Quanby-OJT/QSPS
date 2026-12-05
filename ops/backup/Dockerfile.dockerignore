@@ -1,0 +1,22 @@
+# Used by BuildKit for ops/backup/Dockerfile instead of the root .dockerignore.
+# Allow-list: everything is excluded, then only the setup files and the
+# backup tooling come back in. A real .env, keys and certificates never
+# match any line below.
+*
+!docker-compose.yml
+!docker-compose.production.yml
+!docker-compose.staging.yml
+!apps/backend/Dockerfile
+!apps/web/Dockerfile
+!nginx/nginx.conf
+!nginx/nginx.dev.conf
+!.env.example
+!apps/backend/.env.example
+!apps/web/.env.example
+!apps/mobile/.env.example
+!packages/db/.env.example
+!packages/db/drizzle.config.ts
+!packages/db/src/migrations
+!ops/backup
+ops/backup/test
+!docs/ops/backups.md
