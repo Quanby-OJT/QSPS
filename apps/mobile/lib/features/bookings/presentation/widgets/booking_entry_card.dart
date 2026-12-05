@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile/core/navigation/app_router.dart';
+import 'package:mobile/core/theme/app_styles.dart';
 import 'package:mobile/features/bookings/presentation/widgets/unpaid_booking_card.dart';
+import 'package:mobile/features/expedite/expedite_routes.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
 
 /// The booking part of the Home tab: the booking awaiting payment, when there
@@ -50,6 +52,18 @@ class BookingEntryCard extends StatelessWidget {
               ),
             ),
             trailing: const Icon(Icons.chevron_right),
+          ),
+        ),
+        // A date with no open slot: ask BOQ to fit the client in.
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () => context.push(ExpediteRoutes.requests),
+            style: TextButton.styleFrom(
+              minimumSize: const Size(0, AppSizes.minTapTarget),
+            ),
+            icon: const Icon(Icons.bolt_outlined, size: AppSizes.iconSmall),
+            label: const Text('No open slot on your date? Request an expedite'),
           ),
         ),
       ],
