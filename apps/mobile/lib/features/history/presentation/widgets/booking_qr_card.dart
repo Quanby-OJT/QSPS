@@ -4,6 +4,7 @@ import 'package:mobile/features/history/data/history_labels.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:mobile/core/theme/app_colors.dart';
+import 'package:mobile/shared/widgets/app_motion.dart';
 
 /// The booking's Reference Number as a QR code, to show at the Bureau.
 ///
@@ -43,26 +44,29 @@ class BookingQrCard extends StatelessWidget {
             Semantics(
               image: true,
               label: 'QR code for Reference Number $referenceNumber',
-              child: Container(
-                padding: const EdgeInsets.all(AppSpacing.s12),
-                decoration: BoxDecoration(
-                  color: AppColors.of(context).qrBackground,
-                  borderRadius: AppRadii.mediumRadius,
-                ),
-                child: QrImageView(
-                  key: ValueKey('qr:$referenceNumber'),
-                  data: referenceNumber,
-                  version: QrVersions.auto,
-                  size: 200,
-                  backgroundColor: AppColors.of(context).qrBackground,
-                  errorStateBuilder: (context, error) => const SizedBox(
-                    width: 200,
-                    height: 200,
-                    child: Center(
-                      child: Text(
-                        'The QR code could not be drawn. Show the Reference '
-                        'Number instead.',
-                        textAlign: TextAlign.center,
+              child: AppHero(
+                tag: AppHeroTags.bookingQr(referenceNumber),
+                child: Container(
+                  padding: const EdgeInsets.all(AppSpacing.s12),
+                  decoration: BoxDecoration(
+                    color: AppColors.of(context).qrBackground,
+                    borderRadius: AppRadii.mediumRadius,
+                  ),
+                  child: QrImageView(
+                    key: ValueKey('qr:$referenceNumber'),
+                    data: referenceNumber,
+                    version: QrVersions.auto,
+                    size: 200,
+                    backgroundColor: AppColors.of(context).qrBackground,
+                    errorStateBuilder: (context, error) => const SizedBox(
+                      width: 200,
+                      height: 200,
+                      child: Center(
+                        child: Text(
+                          'The QR code could not be drawn. Show the Reference '
+                          'Number instead.',
+                          textAlign: TextAlign.center,
+                        ),
                       ),
                     ),
                   ),

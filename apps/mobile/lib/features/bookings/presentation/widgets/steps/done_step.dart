@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:mobile/core/theme/app_colors.dart';
 import 'package:mobile/core/theme/app_styles.dart';
 import 'package:mobile/features/bookings/data/booking_failures.dart';
 import 'package:mobile/features/bookings/data/booking_format.dart';
@@ -15,6 +14,7 @@ import 'package:mobile/features/payments/presentation/widgets/pay_launcher.dart'
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
 import 'package:mobile/shared/widgets/app_dialog.dart';
+import 'package:mobile/shared/widgets/app_motion.dart';
 import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:mobile/shared/widgets/status_chip.dart';
 
@@ -87,7 +87,6 @@ class _DoneStepState extends ConsumerState<DoneStep> {
     ];
     final plural = booking.items.length > 1;
     final needsPayment = booking.totalCentavos > 0 && booking.isPendingPayment;
-    final success = AppColors.of(context).tone(StatusTone.good);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -97,7 +96,7 @@ class _DoneStepState extends ConsumerState<DoneStep> {
           liveRegion: true,
           child: Row(
             children: [
-              Icon(Icons.check_circle, color: success.solid),
+              const SuccessCheck(size: AppSizes.iconMedium),
               const SizedBox(width: AppSpacing.s8),
               Expanded(
                 child: Text(

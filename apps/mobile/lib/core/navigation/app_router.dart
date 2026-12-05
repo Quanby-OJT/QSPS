@@ -393,11 +393,13 @@ GoRouter appRouter(Ref ref) {
       ),
       GoRoute(
         path: AppRoutes.book,
-        builder: (context, state) => const BookingWizardScreen(),
+        pageBuilder: appPageBuilder(
+          (context, state) => const BookingWizardScreen(),
+        ),
       ),
       GoRoute(
         path: AppRoutes.reschedule,
-        builder: (context, state) {
+        pageBuilder: appPageBuilder((context, state) {
           final args = state.extra;
           if (args is! RescheduleArgs) {
             return const Scaffold(
@@ -405,31 +407,31 @@ GoRouter appRouter(Ref ref) {
             );
           }
           return RescheduleScreen(args: args);
-        },
+        }),
       ),
       GoRoute(
         path: AppRoutes.pay,
-        builder: (context, state) {
+        pageBuilder: appPageBuilder((context, state) {
           final args = state.extra;
           if (args is! PayArgs) {
             return const Scaffold(body: Center(child: Text('Nothing to pay')));
           }
           return PaymentScreen(args: args);
-        },
+        }),
       ),
       GoRoute(
         path: AppRoutes.checkout,
-        builder: (context, state) {
+        pageBuilder: appPageBuilder((context, state) {
           final args = state.extra;
           if (args is! CheckoutArgs) {
             return const Scaffold(body: Center(child: Text('Nothing to pay')));
           }
           return CheckoutBrowserScreen(args: args);
-        },
+        }),
       ),
       GoRoute(
         path: AppRoutes.receipt,
-        builder: (context, state) {
+        pageBuilder: appPageBuilder((context, state) {
           final args = state.extra;
           if (args is! ReceiptArgs) {
             return const Scaffold(
@@ -437,20 +439,22 @@ GoRouter appRouter(Ref ref) {
             );
           }
           return ReceiptScreen(args: args);
-        },
+        }),
       ),
       ...expediteRoutes,
       GoRoute(
         path: AppRoutes.scan,
-        builder: (context, state) => const ScannerScreen(),
+        pageBuilder: appPageBuilder((context, state) => const ScannerScreen()),
       ),
       GoRoute(
         path: AppRoutes.verifyByNumber,
-        builder: (context, state) => const VerifyByNumberScreen(),
+        pageBuilder: appPageBuilder(
+          (context, state) => const VerifyByNumberScreen(),
+        ),
       ),
       GoRoute(
         path: AppRoutes.verification,
-        builder: (context, state) {
+        pageBuilder: appPageBuilder((context, state) {
           final args = state.extra;
           if (args is! VerificationArgs) {
             return const Scaffold(
@@ -458,15 +462,17 @@ GoRouter appRouter(Ref ref) {
             );
           }
           return VerificationScreen(args: args);
-        },
+        }),
       ),
       GoRoute(
         path: AppRoutes.documents,
-        builder: (context, state) => const DocumentsScreen(),
+        pageBuilder: appPageBuilder(
+          (context, state) => const DocumentsScreen(),
+        ),
       ),
       GoRoute(
         path: AppRoutes.document,
-        builder: (context, state) {
+        pageBuilder: appPageBuilder((context, state) {
           final args = state.extra;
           if (args is! DocumentArgs) {
             return const Scaffold(
@@ -474,15 +480,17 @@ GoRouter appRouter(Ref ref) {
             );
           }
           return DocumentScreen(args: args);
-        },
+        }),
       ),
       GoRoute(
         path: AppRoutes.transactions,
-        builder: (context, state) => const TransactionsScreen(),
+        pageBuilder: appPageBuilder(
+          (context, state) => const TransactionsScreen(),
+        ),
       ),
       GoRoute(
         path: AppRoutes.transactionDetail,
-        builder: (context, state) {
+        pageBuilder: appPageBuilder((context, state) {
           final bookingId = int.tryParse(
             state.pathParameters['bookingId'] ?? '',
           );
@@ -492,12 +500,14 @@ GoRouter appRouter(Ref ref) {
             );
           }
           return TransactionDetailScreen(bookingId: bookingId);
-        },
+        }),
       ),
       GoRoute(
         path: AppRoutes.paymentReturn,
-        builder: (context, state) => PaymentReturnScreen(
-          paymentId: paymentIdFrom(state.uri.queryParameters['paymentId']),
+        pageBuilder: appPageBuilder(
+          (context, state) => PaymentReturnScreen(
+            paymentId: paymentIdFrom(state.uri.queryParameters['paymentId']),
+          ),
         ),
       ),
       GoRoute(
@@ -512,15 +522,21 @@ GoRouter appRouter(Ref ref) {
       ),
       GoRoute(
         path: AppRoutes.completeProfile,
-        builder: (context, state) => const CompleteProfileScreen(),
+        pageBuilder: appPageBuilder(
+          (context, state) => const CompleteProfileScreen(),
+        ),
       ),
       GoRoute(
         path: AppRoutes.privacyConsent,
-        builder: (context, state) => const PrivacyConsentScreen(),
+        pageBuilder: appPageBuilder(
+          (context, state) => const PrivacyConsentScreen(),
+        ),
       ),
       GoRoute(
         path: AppRoutes.twoFactor,
-        builder: (context, state) => const TwoFactorScreen(),
+        pageBuilder: appPageBuilder(
+          (context, state) => const TwoFactorScreen(),
+        ),
       ),
       GoRoute(
         path: AppRoutes.forgotPassword,

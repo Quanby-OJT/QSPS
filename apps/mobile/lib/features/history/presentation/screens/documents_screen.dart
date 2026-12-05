@@ -12,6 +12,7 @@ import 'package:mobile/features/history/presentation/screens/document_screen.dar
 import 'package:mobile/features/history/presentation/widgets/history_widgets.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
 import 'package:mobile/shared/widgets/app_states.dart';
+import 'package:mobile/shared/widgets/app_motion.dart';
 
 /// "My Documents": every document issued to the client, newest first.
 class DocumentsScreen extends ConsumerWidget {
@@ -134,7 +135,13 @@ class _DocumentCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 2),
-          Text(document.documentNumber, style: theme.textTheme.bodyLarge),
+          AppHero(
+            tag: AppHeroTags.document(document.id),
+            child: Text(
+              document.documentNumber,
+              style: theme.textTheme.bodyLarge,
+            ),
+          ),
           const SizedBox(height: AppSpacing.s8),
           Text(
             '${document.serviceName} · ${document.locationName}',

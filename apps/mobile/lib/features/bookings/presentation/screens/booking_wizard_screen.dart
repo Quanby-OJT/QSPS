@@ -13,6 +13,7 @@ import 'package:mobile/features/bookings/presentation/widgets/steps/slot_step.da
 import 'package:mobile/features/bookings/presentation/widgets/wizard_common.dart';
 import 'package:mobile/core/theme/app_colors.dart';
 import 'package:mobile/shared/widgets/app_dialog.dart';
+import 'package:mobile/shared/widgets/app_motion.dart';
 
 /// Book an appointment (MOB-2): choose Services, a location and a date and
 /// time for each, answer the questions, review, and confirm once.
@@ -66,7 +67,10 @@ class BookingWizardScreen extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     StepHeader(step: state.step),
-                    _stepView(state.step),
+                    AppStepSwitcher(
+                      step: state.step.index,
+                      child: _stepView(state.step),
+                    ),
                   ],
                 ),
               ),

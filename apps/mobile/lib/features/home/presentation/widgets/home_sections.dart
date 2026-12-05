@@ -18,6 +18,7 @@ import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
 import 'package:mobile/shared/widgets/app_states.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:mobile/shared/widgets/app_motion.dart';
 
 /// A heading for one part of the Home tab, announced as a heading.
 class HomeSectionTitle extends StatelessWidget {
@@ -179,24 +180,27 @@ class _NextVisitCard extends StatelessWidget {
     final qr = Semantics(
       image: true,
       label: 'QR code for Reference Number ${booking.referenceNumber}',
-      child: Container(
-        padding: const EdgeInsets.all(AppSpacing.s8),
-        decoration: BoxDecoration(
-          color: colors.qrBackground,
-          borderRadius: AppRadii.smallRadius,
-        ),
-        child: QrImageView(
-          data: booking.referenceNumber,
-          version: QrVersions.auto,
-          size: _qrSize,
-          backgroundColor: colors.qrBackground,
-          eyeStyle: QrEyeStyle(
-            eyeShape: QrEyeShape.square,
-            color: colors.qrForeground,
+      child: AppHero(
+        tag: AppHeroTags.bookingQr(booking.referenceNumber),
+        child: Container(
+          padding: const EdgeInsets.all(AppSpacing.s8),
+          decoration: BoxDecoration(
+            color: colors.qrBackground,
+            borderRadius: AppRadii.smallRadius,
           ),
-          dataModuleStyle: QrDataModuleStyle(
-            dataModuleShape: QrDataModuleShape.square,
-            color: colors.qrForeground,
+          child: QrImageView(
+            data: booking.referenceNumber,
+            version: QrVersions.auto,
+            size: _qrSize,
+            backgroundColor: colors.qrBackground,
+            eyeStyle: QrEyeStyle(
+              eyeShape: QrEyeShape.square,
+              color: colors.qrForeground,
+            ),
+            dataModuleStyle: QrDataModuleStyle(
+              dataModuleShape: QrDataModuleShape.square,
+              color: colors.qrForeground,
+            ),
           ),
         ),
       ),

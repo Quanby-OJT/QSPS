@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -124,4 +126,27 @@ void main() {
       findsNothing,
     );
   });
+
+  test(
+    'every route uses the shared page (no plain builder in route files)',
+    () {
+      final routeFiles = [
+        File('lib/core/navigation/app_router.dart'),
+        ...Directory('lib/features')
+            .listSync(recursive: true)
+            .whereType<File>()
+            .where((f) => f.path.endsWith('_routes.dart')),
+      ];
+      final plain = RegExp(r'(?<![A-Za-z])builder: \(context, state\)');
+      final hits = <String>[];
+      for (final file in routeFiles) {
+        final lines = file.readAsLinesSync();
+        for (var i = 0; i < lines.length; i++) {
+          if (plain.hasMatch(lines[i])) hits.add('${file.path}:${i + 1}');
+        }
+      }
+      expect(routeFiles.length, greaterThan(2));
+      expect(hits, isEmpty, reason: hits.join('\n'));
+    },
+  );
 }

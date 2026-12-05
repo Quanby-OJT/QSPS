@@ -32,6 +32,18 @@ Page<void> appPage(
   );
 }
 
+/// Turns a plain `builder` into a `pageBuilder` that uses [appPage], for
+/// routes whose screen is picked inside a block:
+///
+/// ```dart
+/// GoRoute(
+///   path: AppRoutes.pay,
+///   pageBuilder: appPageBuilder((context, state) => PaymentScreen(...)),
+/// )
+/// ```
+GoRouterPageBuilder appPageBuilder(GoRouterWidgetBuilder builder) =>
+    (context, state) => appPage(state, builder(context, state));
+
 /// A [Page] that opens with [AppPageTransitionsBuilder].
 class AppPage<T> extends Page<T> {
   const AppPage({

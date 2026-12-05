@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile/core/navigation/app_router.dart';
-import 'package:mobile/core/theme/app_colors.dart';
 import 'package:mobile/core/theme/app_styles.dart';
 import 'package:mobile/features/bookings/data/booking_format.dart';
 import 'package:mobile/features/bookings/presentation/widgets/wizard_common.dart';
@@ -12,6 +11,7 @@ import 'package:mobile/features/payments/presentation/providers/payment_progress
 import 'package:mobile/features/payments/presentation/screens/receipt_screen.dart';
 import 'package:mobile/features/payments/presentation/widgets/payment_brand.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
+import 'package:mobile/shared/widgets/app_motion.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
 import 'package:mobile/shared/widgets/app_states.dart';
 import 'package:mobile/shared/widgets/status_chip.dart';
@@ -391,10 +391,7 @@ class _Outcome extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(
-                  Icons.check_circle,
-                  color: AppColors.of(context).tone(StatusTone.good).solid,
-                ),
+                const SuccessCheck(size: AppSizes.iconMedium),
                 const SizedBox(width: AppSpacing.s8),
                 Expanded(
                   child: Text(
