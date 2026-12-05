@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 
+import { staffBookingsContract } from "./staff-bookings.contract.js"
 import {
 	StaffBookingLookupSchema,
 	StaffBookingSchema,
@@ -7,7 +8,6 @@ import {
 	StaffRescheduleSchema,
 	StaffRescheduleSlotsRequestSchema,
 } from "./staff-bookings.schema.js"
-import { staffBookingsContract } from "./staff-bookings.contract.js"
 
 const REASON = "  Slot closed for a typhoon; client agreed by phone  "
 

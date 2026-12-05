@@ -115,7 +115,6 @@ export const bookingsContract = {
 		})
 		.output(BookingSchema.nullable()),
 
-
 	cancel: oc
 		.route({
 			method: "POST",

@@ -224,7 +224,9 @@ describe("mobile app version policies (MOB-6)", () => {
 		const play = "https://play.google.com/store/apps/details?id=ph.gov.boq.qsps"
 		expect(validatePolicyValue("mobile.android_store_url", play).ok).toBe(true)
 		expect(validatePolicyValue("mobile.ios_store_url", "").ok).toBe(true)
-		expect(validatePolicyValue("mobile.ios_store_url", "http://apps.apple.com/app/id1").ok).toBe(false)
+		expect(validatePolicyValue("mobile.ios_store_url", "http://apps.apple.com/app/id1").ok).toBe(
+			false
+		)
 		expect(validatePolicyValue("mobile.ios_store_url", "not a link").ok).toBe(false)
 	})
 })

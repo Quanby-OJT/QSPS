@@ -37,7 +37,6 @@ import {
 import { dateLabel, manilaDateKey, slotTimeRange } from "@/features/schedules/lib/calendar"
 import { feeInPesos } from "@/features/services/lib/fee"
 
-
 function newIdempotencyKey(): string {
 	return crypto.randomUUID()
 }
@@ -353,7 +352,7 @@ function ReschedulePanel({
 							aria-checked={slot.id === slotId}
 							disabled={!slot.assignable}
 							onClick={() => setSlotId(slot.id)}
-							className="border-border hover:bg-muted/60 focus-visible:ring-ring/50 aria-checked:border-primary aria-checked:bg-primary/5 bg-background rounded-md border px-3 py-2 text-left text-sm outline-none transition-colors focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50"
+							className="border-border hover:bg-muted/60 focus-visible:ring-ring/50 aria-checked:border-primary aria-checked:bg-primary/5 bg-background rounded-md border px-3 py-2 text-left text-sm transition-colors outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50"
 						>
 							<span className="block font-medium">{slotTimeRange(slot)}</span>
 							<span className="text-muted-foreground block text-xs">

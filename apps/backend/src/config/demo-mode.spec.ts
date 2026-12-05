@@ -1,5 +1,5 @@
-import { DEMO_MODE_RULE_CASES } from "@repo/contracts/demo-mode"
 import { isDemoMode as authIsDemoMode } from "@repo/auth/sms"
+import { DEMO_MODE_RULE_CASES } from "@repo/contracts/demo-mode"
 
 import { DEFAULT_DEMO_BANNER_TEXT, demoModeStartupWarning, isDemoModeValue } from "./demo-mode"
 import { env } from "./env.config"

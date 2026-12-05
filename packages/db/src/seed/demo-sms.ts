@@ -30,9 +30,7 @@ export const demoSmsModule: SeedModule = {
 			summary["demo sms: sample messages"] = "skipped (DEMO_MODE off)"
 			return
 		}
-		const [existing] = await tx
-			.select({ count: sql<number>`count(*)::int` })
-			.from(demoSmsMessages)
+		const [existing] = await tx.select({ count: sql<number>`count(*)::int` }).from(demoSmsMessages)
 		if ((existing?.count ?? 0) > 0) {
 			summary["demo sms: sample messages"] = 0
 			return

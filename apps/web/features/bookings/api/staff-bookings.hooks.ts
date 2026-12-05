@@ -9,8 +9,8 @@ import type {
 	StaffSlot,
 } from "@repo/contracts"
 
-import { env } from "@/env"
 import { readError } from "@/features/bookings/api/bookings.hooks"
+import { env } from "@/env"
 
 const API_BASE = `${env.NEXT_PUBLIC_API_BASE_URL}/${env.NEXT_PUBLIC_API_VERSION}`
 

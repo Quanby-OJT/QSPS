@@ -6,8 +6,8 @@ import {
 	canReinstate,
 	canStaffReschedule,
 	reasonReady,
-	staffCancelReasonLabel,
 	staffBookingStatusLabel,
+	staffCancelReasonLabel,
 	staffSlotLabel,
 } from "./staff-bookings"
 
