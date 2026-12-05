@@ -11,6 +11,7 @@ import { countDemoTables } from "./counts.js"
 import { prepareDemoSeed } from "./demo-env.js"
 import { referenceModule } from "./reference.js"
 import { manilaDayOf } from "./time.js"
+import { transactionsModule } from "./transactions.js"
 import { usersModule } from "./users.js"
 
 /**
@@ -26,7 +27,7 @@ import { usersModule } from "./users.js"
  */
 
 /** Modules in run order. */
-const DEMO_SEED_MODULES: SeedModule[] = [referenceModule, usersModule]
+const DEMO_SEED_MODULES: SeedModule[] = [referenceModule, usersModule, transactionsModule]
 
 async function seedDemo(): Promise<void> {
 	const plan = prepareDemoSeed(process.env, process.argv.slice(2))

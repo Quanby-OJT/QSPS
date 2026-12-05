@@ -141,6 +141,30 @@ fixture owned by `seed-dev-fixtures.ts`, not part of the demo.
 | `client.delete@example.test`         | No active booking or refund: can delete their account (AUTH-5). There is no separate "pending deletion" state in QSPS: deletion is immediate. |
 | `client01` … `client24@example.test` | History clients (bookings over the last 12 months), fake mobiles `+63 917 000 02xx`.                                                          |
 
+### History and live work (`seed/transactions.ts`, RON-283)
+
+Generated once, deterministically (seeded random), relative to the day of the
+run (Asia/Manila). A re-run finds the seeded bookings and adds nothing.
+
+TOR: R014 (partial), R033-R051, R057-R060, R088-R090, R094-R099, R106, R107,
+R109, R115, R124, R128, R132-R142, R173, R209, R217, R221, R232-R237. There is
+no support-ticket table, so none are seeded.
+
+| Dataset                    | What is seeded                                                                                                                                                                                                                     |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 13 months of bookings      | Every weekday for the last ~395 days: Manila busiest, then Cebu, Davao and Clark. Completed, hold expired, client cancelled, no-show, forfeited, refunded, refund rejected, expedite rejected; regular, walk-in, VIP and expedite. |
+| Payments and receipts      | Cashier (onsite: cash/card/check) and online on the **fake** provider, built only through `buildSeedPayment(...)`; a receipt and payment events per paid booking.                                                                  |
+| Documents                  | Certificates for completed bookings with real `document_sequences` numbers; a few revoked. The summary prints one valid and one revoked number to try on `/verify`.                                                                |
+| Today                      | Unpaid bookings waiting at the Manila and Cebu cashiers (until 19:00), a processing queue with one item in every state, the **full** slot (next weekday 09:00, Manila Yellow Fever, 2 of 2).                                       |
+| Upcoming                   | 24 future bookings incl. on-hold, VIP and expedite pending/approved/rejected.                                                                                                                                                      |
+| Refunds and exceptions     | Refund requests in every state; payment exceptions open, rebooked and refund requested.                                                                                                                                            |
+| Collection reports         | `collecting.mnl`: days ≥ 7 ago verified (with deposit), 3-6 days ago closed, the last days still open. Cashier sessions for the cashiers.                                                                                          |
+| Change approvals           | Two pending service-fee changes by `admin` (approve as `admin2`; `admin` cannot approve their own), one approved channel change, one rejected policy change.                                                                       |
+| Notifications and policies | Confirmation and payment emails (sent and failed); policy acceptances.                                                                                                                                                             |
+| Audit log                  | Sign-ins, failed sign-ins, data entry, changes, approvals, payments and configuration, chained so `pnpm audit:verify` passes. Older rows fall outside the seeded retention windows, so the archive job has work.                   |
+
+Reports (dashboard, schedule and sales) show data for day, week, month and year.
+
 ## Tests
 
 - `pnpm -F @repo/db test`: guard, environment, payment builder and audit-hash specs.
