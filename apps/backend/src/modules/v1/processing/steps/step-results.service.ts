@@ -271,8 +271,7 @@ export class StepResultsService {
 			bookingItemId,
 			staffId,
 			"step_result.print",
-			scope,
-			{ requireStation: false }
+			scope
 		)
 
 		const [item] = await db

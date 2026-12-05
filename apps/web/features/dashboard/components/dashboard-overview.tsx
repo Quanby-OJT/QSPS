@@ -5,6 +5,7 @@ import Link from "next/link"
 import { ArrowRight01Icon, UserGroupIcon, UserMultipleIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react"
 
+import { Alert, AlertDescription, AlertTitle } from "@/core/components/ui/alert"
 import {
 	Card,
 	CardContent,
@@ -15,10 +16,11 @@ import {
 import { Skeleton } from "@/core/components/ui/skeleton"
 import { useIsQueryLoading } from "@/services/tanstack-query/use-query-loading"
 import { UnpaidBookingCard } from "@/features/bookings/components/unpaid-booking-card"
+import { useChangeApproversQuery } from "@/features/change-approvals/api/change-requests.hooks"
+import { CustomizableDashboard } from "@/features/dashboard/components/customizable-dashboard"
 import { canAccess, type AccessProfile } from "@/features/dashboard/lib/access"
 import { getAccessibleNavItems } from "@/features/dashboard/lib/nav-items"
 import { ClientLocationPicker } from "@/features/locations/components/client-location-picker"
-import { CustomizableDashboard } from "@/features/dashboard/components/customizable-dashboard"
 import { useRolesQuery, useUsersQuery } from "@/features/user-management/api/rbac.hooks"
 
 interface DashboardOverviewProps {
@@ -39,6 +41,9 @@ export function DashboardOverview({ user, access }: DashboardOverviewProps) {
 	const canManageRoles = canAccess(access, { requiredPermission: "users.roles:manage" })
 	// BKG-2: the client's booking awaiting payment, with pay and cancel.
 	const canReadOwnBookings = canAccess(access, { requiredPermission: "bookings.own:read" })
+	// RON-254: approvers are warned while fewer than two exist.
+	const canApproveChanges = canAccess(access, { requiredPermission: "settings.changes:approve" })
+	const approvers = useChangeApproversQuery(canApproveChanges)
 
 	// Ask only for what the caller may read: a refused request is a 403 and a
 	// denied audit entry on every Dashboard visit (found in ADM-3 testing).
@@ -58,7 +63,7 @@ export function DashboardOverview({ user, access }: DashboardOverviewProps) {
 			<header className="bg-navy text-navy-foreground relative overflow-hidden rounded-xl p-6 sm:p-8">
 				<div
 					aria-hidden
-					className="bg-gold/10 pointer-events-none absolute -right-16 -top-16 size-56 rounded-full"
+					className="bg-gold/10 pointer-events-none absolute -top-16 -right-16 size-56 rounded-full"
 				/>
 				<div className="relative flex flex-wrap items-center justify-between gap-6">
 					<div className="min-w-0">
@@ -76,7 +81,7 @@ export function DashboardOverview({ user, access }: DashboardOverviewProps) {
 								{access.roles.map(role => (
 									<span
 										key={role}
-										className="border-gold/40 text-gold rounded-full border px-2.5 py-0.5 text-xs font-medium uppercase tracking-wide"
+										className="border-gold/40 text-gold rounded-full border px-2.5 py-0.5 text-xs font-medium tracking-wide uppercase"
 									>
 										{role}
 									</span>
@@ -93,6 +98,19 @@ export function DashboardOverview({ user, access }: DashboardOverviewProps) {
 					/>
 				</div>
 			</header>
+
+			{canApproveChanges && approvers.data?.belowMinimum ? (
+				<Alert variant="destructive">
+					<AlertTitle>Change approvals need a second approver</AlertTitle>
+					<AlertDescription>
+						Only {approvers.data.approverCount} active{" "}
+						{approvers.data.approverCount === 1 ? "account can" : "accounts can"} approve held
+						changes, and nobody may approve their own. Add a second Super Admin (or give another
+						account settings.changes:approve) so held changes can be approved. Changes already
+						waiting can be approved once they exist.
+					</AlertDescription>
+				</Alert>
+			) : null}
 
 			{canCreateOwnBookings && canReadOwnBookings ? <UnpaidBookingCard /> : null}
 
@@ -137,7 +155,7 @@ export function DashboardOverview({ user, access }: DashboardOverviewProps) {
 								<Link
 									key={item.href}
 									href={item.href}
-									className="group/action border-border hover:border-primary/40 hover:bg-primary/5 focus-visible:border-ring focus-visible:ring-ring/50 flex items-center gap-3 rounded-lg border p-3 outline-none transition-all hover:-translate-y-0.5 hover:shadow-sm focus-visible:ring-[3px] motion-reduce:hover:translate-y-0"
+									className="group/action border-border hover:border-primary/40 hover:bg-primary/5 focus-visible:border-ring focus-visible:ring-ring/50 flex items-center gap-3 rounded-lg border p-3 transition-all outline-none hover:-translate-y-0.5 hover:shadow-sm focus-visible:ring-[3px] motion-reduce:hover:translate-y-0"
 								>
 									<div className="bg-primary/10 text-primary group-hover/action:bg-primary group-hover/action:text-primary-foreground flex size-10 shrink-0 items-center justify-center rounded-lg transition-colors">
 										<HugeiconsIcon icon={item.icon} strokeWidth={2} className="size-5" />
@@ -176,7 +194,7 @@ function StatCard({ icon, label, value, hint, isLoading, isError }: StatCardProp
 		<Card className="border-t-gold border-t-4">
 			<CardHeader>
 				<div className="flex items-center justify-between gap-2">
-					<CardDescription className="text-xs font-semibold uppercase tracking-wide">
+					<CardDescription className="text-xs font-semibold tracking-wide uppercase">
 						{label}
 					</CardDescription>
 					<div className="bg-navy text-gold flex size-9 items-center justify-center rounded-lg">

@@ -1730,6 +1730,8 @@ export type ChangeRequestType =
 	| "policy_value"
 	| "role_permissions"
 	| "payment_channel"
+	/** RON-253: switching approval off for one of the types above; always held. */
+	| "approval_setting"
 
 /**
  * A major configuration change held until a holder of `settings.changes:approve`
@@ -1782,6 +1784,25 @@ export const changeRequests = createTable(
 			sql`${t.status} <> 'rejected' or ${t.rejectionReason} is not null`
 		),
 	]
+)
+
+/**
+ * RON-289 (TOR R066, demo only): text messages the demo SMS adapter recorded
+ * instead of sending. Written only while DEMO_MODE is on; read by the Demo SMS
+ * inbox. Nothing here ever leaves the system.
+ */
+export const demoSmsMessages = createTable(
+	"demo_sms_messages",
+	t => ({
+		id: t.serial("id").primaryKey(),
+		/** E.164 destination, as the real adapter would have sent it. */
+		recipient: t.text("recipient").notNull(),
+		/** The `SMS_SENDER_NAME` mask the message shows as coming from. */
+		sender: t.text("sender").notNull(),
+		body: t.text("body").notNull(),
+		createdAt: t.timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+	}),
+	t => [index("demo_sms_messages_created_idx").on(t.createdAt)]
 )
 
 // ============================================================================

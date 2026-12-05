@@ -1,12 +1,15 @@
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto"
 import { eq } from "drizzle-orm"
 
-import type { DBClient } from "@repo/db/client"
+import { createDBClient, type DBClient } from "@repo/db/client"
 import { smsCodeLimits } from "@repo/db/schema"
 
+import { isDemoMode } from "./demo-mode.js"
+import { DEMO_SMS_DEFAULT_SENDER, DemoSmsSender } from "./sms/adapters/demo-sms.sender.js"
 import { HttpSmsSender, type SmsSender } from "./sms/adapters/http-sms.sender.js"
 
 export type { SmsSender }
+export { DEMO_SMS_DEFAULT_SENDER, DemoSmsSender, isDemoMode }
 export const SMS_CODE_TTL_MS = 5 * 60_000
 export const SMS_CODE_LIMIT = 3
 export const SMS_CODE_WINDOW_MS = 15 * 60_000
@@ -94,8 +97,37 @@ export async function reserveSmsCode(
 	})
 }
 
-/** No production sender is assumed. Only the adapter imports provider details. */
-export function createSmsSender(environment: NodeJS.ProcessEnv = process.env): SmsSender {
+const SENDER_NAME = /^[A-Za-z0-9 ]{1,11}$/
+
+let demoDb: DBClient | undefined
+
+/**
+ * RON-289: the sender mask the demo inbox shows. SMS_SENDER_NAME when it is a
+ * valid mask (what the real gateway would show), otherwise "QSPS".
+ */
+export function demoSmsSenderName(environment: NodeJS.ProcessEnv = process.env): string {
+	const sender = environment.SMS_SENDER_NAME?.trim()
+	return sender && SENDER_NAME.test(sender) ? sender : DEMO_SMS_DEFAULT_SENDER
+}
+
+/**
+ * No production sender is assumed. Only the adapter imports provider details.
+ *
+ * RON-289: with DEMO_MODE on, every message goes to the demo inbox
+ * (`demo_sms_messages`) and never to a gateway, even when SMS_PROVIDER is set.
+ * With DEMO_MODE off this is unchanged: the HTTP gateway is the only adapter,
+ * and without one SMS stays disabled. Callers still reserve with
+ * `reserveSmsCode` first, so the send limits apply in both modes.
+ */
+export function createSmsSender(
+	environment: NodeJS.ProcessEnv = process.env,
+	db?: Pick<DBClient, "insert">
+): SmsSender {
+	if (isDemoMode(environment)) {
+		// One shared client for the process, opened on the first demo send.
+		const target = db ?? (demoDb ??= createDBClient(environment.DATABASE_URL))
+		return new DemoSmsSender(target, demoSmsSenderName(environment))
+	}
 	if (environment.SMS_PROVIDER !== "http") throw new Error("SMS provider is not configured")
 	const endpoint = new URL(environment.SMS_API_URL ?? "")
 	const loopback = ["127.0.0.1", "localhost", "[::1]"].includes(endpoint.hostname)
@@ -106,7 +138,7 @@ export function createSmsSender(environment: NodeJS.ProcessEnv = process.env): S
 		throw new Error("SMS provider requires HTTPS")
 	const token = environment.SMS_API_TOKEN?.trim()
 	const sender = environment.SMS_SENDER_NAME?.trim()
-	if (!token || !sender || !/^[A-Za-z0-9 ]{1,11}$/.test(sender))
+	if (!token || !sender || !SENDER_NAME.test(sender))
 		throw new Error("SMS provider credentials or sender name are missing")
 	return new HttpSmsSender(endpoint, token, sender)
 }

@@ -99,14 +99,14 @@ export class KioskController {
 export class KioskDevicesController {
 	constructor(private readonly kioskService: KioskService) {}
 
-	@RequirePermissions("settings.payment-channels:manage")
+	@RequirePermissions("settings.kiosks:manage")
 	@Implement(v1.kioskDevices.list)
 	async list() {
 		return implement(v1.kioskDevices.list).handler(() => this.kioskService.list())
 	}
 
 	@StrictThrottle()
-	@RequirePermissions("settings.payment-channels:manage")
+	@RequirePermissions("settings.kiosks:manage")
 	@Implement(v1.kioskDevices.register)
 	async register(@Session() session?: UserSession) {
 		return implement(v1.kioskDevices.register).handler(({ input }) =>
@@ -115,7 +115,7 @@ export class KioskDevicesController {
 	}
 
 	@StrictThrottle()
-	@RequirePermissions("settings.payment-channels:manage")
+	@RequirePermissions("settings.kiosks:manage")
 	@Implement(v1.kioskDevices.revoke)
 	async revoke(@Session() session?: UserSession) {
 		return implement(v1.kioskDevices.revoke).handler(({ input }) =>

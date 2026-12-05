@@ -27,7 +27,7 @@ import { RequirePermissions } from "@/shared/decorators/require-permissions.deco
 
 import { ProcessingService } from "../processing.service"
 import { fieldsByTemplate, readableStepAnswers } from "./item-steps"
-import { PE_SERVICE_CODE, decryptPeAnswers, latestPeResults, peEvaluation } from "./pe-results"
+import { decryptPeAnswers, latestPeResults, PE_SERVICE_CODE, peEvaluation } from "./pe-results"
 
 function actorId(session?: UserSession): string {
 	const id = session?.user?.id
@@ -72,8 +72,7 @@ export class PeResultsController {
 				itemId,
 				staffId,
 				"pe_results.release",
-				await this.scope.resolve(staffId),
-				{ requireStation: false }
+				await this.scope.resolve(staffId)
 			)
 
 			const evaluationOwner = await db.transaction(async tx => {
@@ -128,7 +127,9 @@ export class PeResultsController {
 					targetId: String(itemId),
 					reason: "not_evaluation_author",
 				})
-				throw new ForbiddenException("Only the staff member who recorded the evaluation can release it")
+				throw new ForbiddenException(
+					"Only the staff member who recorded the evaluation can release it"
+				)
 			}
 			return { released }
 		})
@@ -181,7 +182,10 @@ export class PeResultsController {
 			})
 			response.setHeader("Cache-Control", "private, no-store")
 			response.setHeader("Content-Type", "application/pdf")
-			response.setHeader("Content-Disposition", 'attachment; filename="physical-examination-results.pdf"')
+			response.setHeader(
+				"Content-Disposition",
+				'attachment; filename="physical-examination-results.pdf"'
+			)
 			response.end(data)
 		})
 	}
@@ -210,7 +214,10 @@ export class PeResultsController {
 				return { released, reference: item.reference, sections: [] }
 			}
 
-			const fields = await fieldsByTemplate(tx, results.map(row => row.formTemplateId))
+			const fields = await fieldsByTemplate(
+				tx,
+				results.map(row => row.formTemplateId)
+			)
 			return {
 				released,
 				reference: item.reference,

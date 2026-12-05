@@ -211,7 +211,7 @@ describe("navItems", () => {
 					label: "Kiosks",
 					href: "/kiosks",
 					section: "Administration",
-					requiredPermission: "settings.payment-channels:manage",
+					requiredPermission: "settings.kiosks:manage",
 				}),
 				expect.objectContaining({
 					label: "Policies",
@@ -432,11 +432,17 @@ describe("navItems", () => {
 			"Turnover export",
 		])
 
+		// RON-256: payment channels and kiosks are separate keys now.
 		expect(
 			getAccessibleNavItems({ roles: [], permissions: ["settings.payment-channels:manage"] }).map(
 				item => item.label
 			)
-		).toEqual(["Dashboard", "Payment Channels", "Kiosks"])
+		).toEqual(["Dashboard", "Payment Channels"])
+		expect(
+			getAccessibleNavItems({ roles: [], permissions: ["settings.kiosks:manage"] }).map(
+				item => item.label
+			)
+		).toEqual(["Dashboard", "Kiosks"])
 
 		expect(
 			getAccessibleNavItems({
