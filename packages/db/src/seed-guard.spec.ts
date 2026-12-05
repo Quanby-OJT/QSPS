@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest"
 
+import { DEMO_MODE_RULE_CASES } from "@repo/contracts/demo-mode"
+
 import {
 	ALLOW_REMOTE_SEED_ENV,
 	assertSeedAllowed,
@@ -93,12 +95,13 @@ describe("assertSeedAllowed with DEMO_MODE (RON-280)", () => {
 	})
 })
 
+/** Section 9 item 1: the same shared table every DEMO_MODE reader runs. */
 describe("isDemoMode", () => {
-	it.each(["true", "TRUE", "True", "1", " true "])("treats %j as on", value => {
+	it.each(DEMO_MODE_RULE_CASES.on)("treats %j as on", value => {
 		expect(isDemoMode(value)).toBe(true)
 	})
 
-	it.each([undefined, "", "false", "0", "yes", "on", "2"])("treats %j as off", value => {
+	it.each(DEMO_MODE_RULE_CASES.off)("treats %j as off", value => {
 		expect(isDemoMode(value)).toBe(false)
 	})
 })

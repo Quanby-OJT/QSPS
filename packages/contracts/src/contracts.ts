@@ -841,6 +841,12 @@ export type {
 export { BUSINESS_TIMEZONE } from "./common/business-time.js"
 export type { BusinessTimezone } from "./common/business-time.js"
 export * from "./common/privacy-notice.js"
+// RON-290: the one DEMO_MODE rule and the simulated-provider rule, shared by backend, auth and seed.
+export {
+	DEMO_MODE_RULE_CASES,
+	isDemoModeValue,
+	isSimulatedProviderCode,
+} from "./common/demo-mode.js"
 
 // FRM-2: answering a Service's questionnaire while booking.
 export {

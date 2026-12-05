@@ -1,16 +1,31 @@
-import { DEFAULT_DEMO_BANNER_TEXT, demoModeStartupWarning, isDemoModeValue } from "./demo-mode"
+import { DEMO_MODE_RULE_CASES } from "@repo/contracts/demo-mode"
+import { isDemoMode as authIsDemoMode } from "@repo/auth/sms"
 
+import { DEFAULT_DEMO_BANNER_TEXT, demoModeStartupWarning, isDemoModeValue } from "./demo-mode"
+import { env } from "./env.config"
+
+/**
+ * Integration (section 9 item 1): every DEMO_MODE reader runs the same shared
+ * table from `@repo/contracts`. Surrounding spaces are ignored, so " true" is on.
+ */
 describe("isDemoModeValue (RON-290: the one DEMO_MODE rule)", () => {
-	it.each(["true", "TRUE", "True", "1"])("is on for %p", value => {
+	it.each(DEMO_MODE_RULE_CASES.on)("is on for %j", value => {
 		expect(isDemoModeValue(value)).toBe(true)
 	})
 
-	it.each([undefined, null, "", "false", "0", "yes", "on", " true", "true ", "2"])(
-		"is off for %p",
-		value => {
-			expect(isDemoModeValue(value)).toBe(false)
+	it.each([...DEMO_MODE_RULE_CASES.off, null])("is off for %j", value => {
+		expect(isDemoModeValue(value)).toBe(false)
+	})
+
+	it("agrees with the auth package's reader on every shared case", () => {
+		for (const value of [...DEMO_MODE_RULE_CASES.on, ...DEMO_MODE_RULE_CASES.off]) {
+			expect(isDemoModeValue(value)).toBe(authIsDemoMode({ DEMO_MODE: value }))
 		}
-	)
+	})
+
+	it("is what env.DEMO_MODE was parsed with", () => {
+		expect(env.DEMO_MODE).toBe(isDemoModeValue(process.env.DEMO_MODE))
+	})
 })
 
 describe("demoModeStartupWarning (RON-290 AC4)", () => {

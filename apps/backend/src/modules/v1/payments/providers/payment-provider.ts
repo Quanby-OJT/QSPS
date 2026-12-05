@@ -1,3 +1,5 @@
+import { isSimulatedProviderCode as sharedIsSimulatedProviderCode } from "@repo/contracts/demo-mode"
+
 /**
  * The one interface every payment gateway sits behind (PRD decision B2,
  * TOR §X.D: no lock-in).
@@ -139,10 +141,11 @@ export const ONSITE_PROVIDER_CODE = "onsite"
  * RON-290: provider codes that only ever belong to simulators: the original
  * fake gateway and the demo brands (`demo-gcash`, `demo-maya`, ...). Used to
  * flag stored payments whose provider is not registered right now, and by
- * the backfill in the demo_payments_schema migration (same rule).
+ * the backfill in the demo_payments_schema migration (same rule). The rule
+ * lives in `@repo/contracts` so the demo seed flags its payments the same way.
  */
 export function isSimulatedProviderCode(code: string): boolean {
-	return code === "fake" || code.startsWith("demo-")
+	return sharedIsSimulatedProviderCode(code)
 }
 
 /** Nest injection token for the registry's provider list. */

@@ -435,7 +435,7 @@ Segregation of duties: the collector gets 403 (audited, reason `segregation_of_d
 
 ## Demo mode (RON-290)
 
-One switch, `DEMO_MODE`, turns every simulator on. It is on only when the value is `true` or `1` (any letter case) and off by default. The same rule is read by the seed guard (`packages/db`) and the demo SMS adapter (`packages/auth`).
+One switch, `DEMO_MODE`, turns every simulator on. It is on only when the value is `true` or `1` (any letter case, surrounding spaces ignored) and off by default. The rule lives once in `@repo/contracts/demo-mode` (`isDemoModeValue`); the API, the seed guard (`packages/db`) and the demo SMS adapter (`packages/auth`) all delegate to it.
 
 | `DEMO_MODE` | What happens |
 | --- | --- |

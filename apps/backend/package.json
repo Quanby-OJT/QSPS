@@ -156,6 +156,7 @@
 		"moduleNameMapper": {
 			"^@repo/db/(.*)$": "<rootDir>/../../../packages/db/src/$1",
 			"^@repo/auth/(.*)$": "<rootDir>/../../../packages/auth/src/$1",
+			"^@repo/contracts/demo-mode$": "<rootDir>/../../../packages/contracts/src/common/demo-mode.ts",
 			"^@repo/contracts$": "<rootDir>/../../../packages/contracts/src",
 			"^@repo/observability$": "<rootDir>/../../../packages/observability/src/index.ts",
 			"^@/(.*)$": "<rootDir>/$1",

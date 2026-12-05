@@ -8,6 +8,23 @@
 	"type": "module",
 	"main": "./dist/index.js",
 	"types": "./dist/index.d.ts",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		},
+		"./demo-mode": {
+			"types": "./dist/common/demo-mode.d.ts",
+			"default": "./dist/common/demo-mode.js"
+		}
+	},
+	"typesVersions": {
+		"*": {
+			"demo-mode": [
+				"./dist/common/demo-mode.d.ts"
+			]
+		}
+	},
 	"scripts": {
 		"build": "tsc",
 		"dev": "tsc --watch",
