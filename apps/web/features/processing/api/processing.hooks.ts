@@ -2,25 +2,27 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
-import type {
-	ApprovalDecision,
-	ApprovalQueue,
-	ApprovalQueueView,
-	AssessmentOutcome,
-	BiologicalCertificationDetails,
-	BiologicalPermitDetails,
-	CheckInResponse,
-	DocumentSummary,
-	FormAnswers,
-	HaccpDetails,
-	HumanRemainsDetails,
-	IcvIssueDetails,
-	ItemStep,
-	MedicalExemptionDetails,
-	ProcessingItem,
-	ProcessingQueue,
-	SanitaryPermitDetails,
-	ShipSanitationDetails,
+import {
+	CheckInPaymentRequiredDataSchema,
+	type ApprovalDecision,
+	type ApprovalQueue,
+	type ApprovalQueueView,
+	type AssessmentOutcome,
+	type BiologicalCertificationDetails,
+	type BiologicalPermitDetails,
+	type CheckInPaymentRequiredData,
+	type CheckInResponse,
+	type DocumentSummary,
+	type FormAnswers,
+	type HaccpDetails,
+	type HumanRemainsDetails,
+	type IcvIssueDetails,
+	type ItemStep,
+	type MedicalExemptionDetails,
+	type ProcessingItem,
+	type ProcessingQueue,
+	type SanitaryPermitDetails,
+	type ShipSanitationDetails,
 } from "@repo/contracts"
 
 import { ApiError } from "@/core/lib/api-error"
@@ -40,16 +42,43 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
 
 	if (!response.ok) {
 		let message = `Request failed (${response.status})`
+		let data: unknown
 		try {
-			const body = (await response.json()) as { message?: string; error?: { message?: string } }
+			const body = (await response.json()) as {
+				message?: string
+				error?: { message?: string }
+				data?: unknown
+			}
 			message = body?.message ?? body?.error?.message ?? message
+			data = body?.data
 		} catch {
 			// Error bodies may be empty or non-JSON.
+		}
+		// An unpaid Booking's check-in refusal names its items in Scope.
+		const paymentRequired = CheckInPaymentRequiredDataSchema.safeParse(data)
+		if (paymentRequired.success) {
+			throw new CheckInPaymentRequiredError(response.status, message, paymentRequired.data)
 		}
 		throw new ApiError(response.status, message)
 	}
 
 	return (await response.json()) as T
+}
+
+/**
+ * Check-in refused because the Booking is not paid. Carries the
+ * Booking and its items inside the caller's Scope, so the screen can link to
+ * each item (and offer the Request for Payment) without checking in.
+ */
+export class CheckInPaymentRequiredError extends ApiError {
+	constructor(
+		status: number,
+		message: string,
+		readonly details: CheckInPaymentRequiredData
+	) {
+		super(status, message)
+		this.name = "CheckInPaymentRequiredError"
+	}
 }
 
 /** JSON turns dates into text; these types are the responses as they arrive. */

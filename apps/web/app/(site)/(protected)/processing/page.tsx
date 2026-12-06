@@ -10,10 +10,10 @@ export const metadata: Metadata = {
 
 export default async function ProcessingPage() {
 	const access = await getAccess()
-	const canUseOffline = canAccess(
-		{ roles: access.roles, permissions: access.permissions },
-		{ requiredPermission: "processing.offline:use" }
-	)
+	const holder = { roles: access.roles, permissions: access.permissions }
+	const canUseOffline = canAccess(holder, { requiredPermission: "processing.offline:use" })
+	// The Request for Payment offered when check-in is refused as unpaid.
+	const canPrint = canAccess(holder, { requiredPermission: "certificates.documents:print" })
 
-	return <ProcessingQueue canUseOffline={canUseOffline} />
+	return <ProcessingQueue canUseOffline={canUseOffline} canPrint={canPrint} />
 }

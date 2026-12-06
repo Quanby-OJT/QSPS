@@ -32,11 +32,13 @@ import { formatReferenceInput } from "@/core/lib/reference-number"
 import { cn } from "@/core/lib/utils"
 import { useIsQueryLoading } from "@/services/tanstack-query/use-query-loading"
 import {
+	CheckInPaymentRequiredError,
 	fetchProcessingItem,
 	processingKeys,
 	useCheckInMutation,
 	useProcessingQueueQuery,
 } from "@/features/processing/api/processing.hooks"
+import { CheckInPaymentRequired } from "@/features/processing/components/check-in-payment-required"
 import { OfflineBanner } from "@/features/processing/components/offline-banner"
 import { PendingOperationsPanel } from "@/features/processing/components/pending-operations-panel"
 import { itemStatusLabel } from "@/features/processing/lib/labels"
@@ -47,7 +49,14 @@ import { manilaDateKey, slotTimeRange } from "@/features/schedules/lib/calendar"
  * Processing queue (PRC-1 & OFF-1): today's Booking Items at the staff user's
  * Location, and a box to check a client in.
  */
-export function ProcessingQueue({ canUseOffline = false }: { canUseOffline?: boolean }) {
+export function ProcessingQueue({
+	canUseOffline = false,
+	canPrint = false,
+}: {
+	canUseOffline?: boolean
+	/** Holds `certificates.documents:print` (Request for Payment on an unpaid check-in). */
+	canPrint?: boolean
+}) {
 	const router = useRouter()
 	const queryClient = useQueryClient()
 	const isOnline = useOnlineStatus()
@@ -57,6 +66,8 @@ export function ProcessingQueue({ canUseOffline = false }: { canUseOffline?: boo
 	// means the first Location in their Scope (the server's default).
 	const [activeLocationId, setActiveLocationId] = useState<number | undefined>(undefined)
 	const inputRef = useRef<HTMLInputElement>(null)
+	// The last check-in refused because the Booking is not paid.
+	const [unpaid, setUnpaid] = useState<CheckInPaymentRequiredError | null>(null)
 
 	const queue = useProcessingQueueQuery(date, activeLocationId)
 	const checkIn = useCheckInMutation()
@@ -86,6 +97,7 @@ export function ProcessingQueue({ canUseOffline = false }: { canUseOffline?: boo
 
 	async function checkInByReference(value: string) {
 		if (!value || offlineBlocked) return
+		setUnpaid(null)
 		try {
 			const result = await checkIn.mutateAsync({
 				referenceNumber: value,
@@ -98,7 +110,12 @@ export function ProcessingQueue({ canUseOffline = false }: { canUseOffline?: boo
 				router.push(`/processing/${first.bookingItemId}` as Route)
 			}
 		} catch (error) {
-			toast.error(error instanceof Error ? error.message : "Could not check the client in")
+			if (error instanceof CheckInPaymentRequiredError) {
+				// Shown under the check-in box with links to the booking's items.
+				setUnpaid(error)
+			} else {
+				toast.error(error instanceof Error ? error.message : "Could not check the client in")
+			}
 			inputRef.current?.select()
 		}
 	}
@@ -148,6 +165,15 @@ export function ProcessingQueue({ canUseOffline = false }: { canUseOffline?: boo
 					{checkIn.isPending ? "Checking in…" : "Check in"}
 				</Button>
 			</form>
+
+			{unpaid ? (
+				<CheckInPaymentRequired
+					message={unpaid.message}
+					details={unpaid.details}
+					canPrint={canPrint}
+					onDismiss={() => setUnpaid(null)}
+				/>
+			) : null}
 
 			<div className="flex flex-wrap items-end justify-between gap-3">
 				<div className="flex flex-wrap items-end gap-3">
