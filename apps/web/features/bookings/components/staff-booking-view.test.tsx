@@ -113,3 +113,33 @@ describe("StaffBookingView mark-paid override (RON-292)", () => {
 		expect(screen.getByText(/cannot reinstate, cancel or mark bookings paid/)).toBeInTheDocument()
 	})
 })
+
+describe("StaffBookingView Open in Processing", () => {
+	async function find(canOpenProcessing: boolean) {
+		lookupState.data = booking("pending_payment")
+		const user = userEvent.setup()
+		render(
+			<StaffBookingView
+				canReschedule={false}
+				canOverride={false}
+				canOpenProcessing={canOpenProcessing}
+			/>
+		)
+		await user.type(screen.getByLabelText("Reference Number"), "QSPS-261202-AB12CD")
+		await user.click(screen.getByRole("button", { name: "Find booking" }))
+	}
+
+	it("links each service to its processing item page, even before payment", async () => {
+		await find(true)
+
+		const link = screen.getByRole("link", { name: "Open Yellow fever vaccination in Processing" })
+		expect(link).toHaveAttribute("href", "/processing/41")
+		expect(link).toHaveTextContent("Open in Processing")
+	})
+
+	it("hides the link from staff who cannot open processing items", async () => {
+		await find(false)
+
+		expect(screen.queryByRole("link", { name: /in Processing/ })).not.toBeInTheDocument()
+	})
+})

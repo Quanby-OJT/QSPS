@@ -1,6 +1,8 @@
 "use client"
 
 import { useState, type FormEvent } from "react"
+import type { Route } from "next"
+import Link from "next/link"
 import { Search01Icon } from "@hugeicons/core-free-icons"
 import { toast } from "sonner"
 
@@ -8,11 +10,12 @@ import { isBookingReference, type StaffBooking, type StaffBookingItem } from "@r
 
 import { PageHeader } from "@/core/components/page-header"
 import { Badge } from "@/core/components/ui/badge"
-import { Button } from "@/core/components/ui/button"
+import { Button, buttonVariants } from "@/core/components/ui/button"
 import { Input } from "@/core/components/ui/input"
 import { Label } from "@/core/components/ui/label"
 import { Textarea } from "@/core/components/ui/textarea"
 import { ApiError } from "@/core/lib/api-error"
+import { cn } from "@/core/lib/utils"
 import {
 	useMarkPaidMutation,
 	useOverrideCancelMutation,
@@ -53,6 +56,11 @@ interface StaffBookingViewProps {
 	canReschedule: boolean
 	/** Holds `bookings.all:override`. */
 	canOverride: boolean
+	/**
+	 * May open a Booking Item's processing page (`processing.queue:read`),
+	 * e.g. to print the Request for Payment before the client has paid.
+	 */
+	canOpenProcessing?: boolean
 }
 
 /**
@@ -64,7 +72,11 @@ interface StaffBookingViewProps {
  * a reason, is audited, and notifies the client. The API checks the keys and
  * the Scope again; the buttons only follow them.
  */
-export function StaffBookingView({ canReschedule, canOverride }: StaffBookingViewProps) {
+export function StaffBookingView({
+	canReschedule,
+	canOverride,
+	canOpenProcessing = false,
+}: StaffBookingViewProps) {
 	const [typed, setTyped] = useState("")
 	const [referenceNumber, setReferenceNumber] = useState<string | null>(null)
 	const [formError, setFormError] = useState<string | null>(null)
@@ -136,6 +148,7 @@ export function StaffBookingView({ canReschedule, canOverride }: StaffBookingVie
 					booking={lookup.data}
 					canReschedule={canReschedule}
 					canOverride={canOverride}
+					canOpenProcessing={canOpenProcessing}
 				/>
 			)}
 		</section>
@@ -146,10 +159,12 @@ function BookingDetail({
 	booking,
 	canReschedule,
 	canOverride,
+	canOpenProcessing,
 }: {
 	booking: StaffBooking
 	canReschedule: boolean
 	canOverride: boolean
+	canOpenProcessing: boolean
 }) {
 	const cancelReason = staffCancelReasonLabel(booking.cancelReason)
 	const showReinstate = canOverride && canReinstate(booking)
@@ -213,6 +228,7 @@ function BookingDetail({
 						booking={booking}
 						item={item}
 						canReschedule={canReschedule && canStaffReschedule(booking, item)}
+						canOpenProcessing={canOpenProcessing}
 					/>
 				))}
 			</div>
@@ -232,10 +248,12 @@ function ItemRow({
 	booking,
 	item,
 	canReschedule,
+	canOpenProcessing,
 }: {
 	booking: StaffBooking
 	item: StaffBookingItem
 	canReschedule: boolean
+	canOpenProcessing: boolean
 }) {
 	const [open, setOpen] = useState(false)
 
@@ -256,6 +274,15 @@ function ItemRow({
 				</div>
 				<div className="flex items-center gap-2">
 					<Badge variant="outline">{itemStatusLabel(item.status)}</Badge>
+					{canOpenProcessing ? (
+						<Link
+							href={`/processing/${item.id}` as Route}
+							className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+							aria-label={`Open ${item.serviceName} in Processing`}
+						>
+							Open in Processing
+						</Link>
+					) : null}
 					{canReschedule && !open ? (
 						<Button type="button" size="sm" variant="outline" onClick={() => setOpen(true)}>
 							Reschedule

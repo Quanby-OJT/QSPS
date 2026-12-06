@@ -15,11 +15,14 @@ export const metadata: Metadata = {
 export default async function ManageBookingsPage() {
 	const access = await getAccess()
 	const profile = { roles: access.roles, permissions: access.permissions }
+	// The processing item page needs processing.queue:read (the API also checks the Scope).
+	const canOpenProcessing = canAccess(profile, { requiredPermission: "processing.queue:read" })
 
 	return (
 		<StaffBookingView
 			canReschedule={canAccess(profile, { requiredPermission: "bookings.all:reschedule" })}
 			canOverride={canAccess(profile, { requiredPermission: "bookings.all:override" })}
+			canOpenProcessing={canOpenProcessing}
 		/>
 	)
 }
