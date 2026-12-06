@@ -16,11 +16,13 @@ jest.mock("@/common/policy/policy.service", () => ({
 
 jest.mock("@orpc/server", () => ({
 	ORPCError: class ORPCError extends Error {
+		public readonly data: unknown
 		constructor(
 			public readonly code: string,
-			options: { message: string }
+			options: { message: string; data?: unknown }
 		) {
 			super(options.message)
+			this.data = options.data
 		}
 	},
 }))
@@ -365,7 +367,13 @@ describe("ProcessingService", () => {
 		})
 
 		it("refuses an unpaid booking with 'Payment required' and audits the denial", async () => {
-			selects([{ id: 31 }], [{ locationId: 2 }])
+			const inScopeItem = {
+				bookingItemId: 44,
+				serviceName: "Physical Examination",
+				locationName: "BOQ Manila",
+				status: "booked",
+			}
+			selects([{ id: 31 }], [{ locationId: 2 }], [inScopeItem])
 			bookingService.checkInItems.mockResolvedValue({
 				ok: false,
 				reason: "payment_required",
@@ -374,9 +382,19 @@ describe("ProcessingService", () => {
 
 			const error = (await processingService
 				.checkIn(input, "staff-1", MANILA_SCOPE)
-				.catch((reason: unknown) => reason)) as { code: string; message: string }
+				.catch((reason: unknown) => reason)) as { code: string; message: string; data: unknown }
 			expect(error.code).toBe("CONFLICT")
-			expect(error.message).toContain("Payment required")
+			expect(error.message).toBe(
+				"Payment required: booking QSPS-261117-AB12CD is not paid yet, so the client cannot be checked in."
+			)
+			// The refusal names the Booking and its items in the caller's Scope.
+			expect(error.data).toEqual({
+				reason: "payment_required",
+				bookingId: 31,
+				referenceNumber: "QSPS-261117-AB12CD",
+				items: [inScopeItem],
+			})
+			expect(db.select).toHaveBeenCalledTimes(3)
 			expect(auditService.record).toHaveBeenCalledWith(
 				expect.objectContaining({
 					domain: "processing",

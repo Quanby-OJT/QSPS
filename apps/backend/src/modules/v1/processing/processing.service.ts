@@ -8,6 +8,8 @@ import type {
 	BookingItemIdParam,
 	BookingStatus,
 	CheckInInput,
+	CheckInPaymentRequiredData,
+	CheckInRefusedItem,
 	CheckInResponse,
 	DecideApprovalInput,
 	OverrideItemInput,
@@ -283,8 +285,18 @@ export class ProcessingService {
 				booking.id,
 				"payment_required"
 			)
+			// Name the Booking and its items inside the caller's Scope, so
+			// staff can open one (e.g. to print the Request for Payment) without
+			// checking the client in. Items outside the Scope are left out.
+			const data: CheckInPaymentRequiredData = {
+				reason: "payment_required",
+				bookingId: booking.id,
+				referenceNumber: input.referenceNumber,
+				items: await this.bookingItemsInScope(booking.id, scope),
+			}
 			throw new ORPCError("CONFLICT", {
 				message: `Payment required: booking ${input.referenceNumber} is not paid yet, so the client cannot be checked in.`,
+				data,
 			})
 		}
 
@@ -719,6 +731,33 @@ export class ProcessingService {
 	 * when the caller's Scope covers it; otherwise the booking's own Locations
 	 * that the Scope covers, earliest item first. Null when none is covered.
 	 */
+	/** A Booking's items whose Location and Service Category are in the caller's Scope. */
+	private async bookingItemsInScope(
+		bookingId: number,
+		scope: ResolvedScope
+	): Promise<CheckInRefusedItem[]> {
+		return db
+			.select({
+				bookingItemId: bookingItems.id,
+				serviceName: services.name,
+				locationName: locations.name,
+				status: bookingItems.status,
+			})
+			.from(bookingItems)
+			.innerJoin(services, eq(services.id, bookingItems.serviceId))
+			.innerJoin(locations, eq(locations.id, bookingItems.locationId))
+			.where(
+				and(
+					eq(bookingItems.bookingId, bookingId),
+					scopeCondition(scope, {
+						serviceCategoryId: services.serviceCategoryId,
+						locationId: bookingItems.locationId,
+					})
+				)
+			)
+			.orderBy(asc(bookingItems.id))
+	}
+
 	private async checkInLocation(
 		bookingId: number,
 		input: CheckInInput,
