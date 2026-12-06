@@ -4,7 +4,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import type {
 	BookingForm,
-	ExpediteQueueFilter,
+	ExpediteDates,
+	ExpediteQueueRequest,
 	ExpediteRequest,
 	ExpediteSettings,
 	ExpediteSlot,
@@ -14,6 +15,7 @@ import type {
 } from "@repo/contracts"
 
 import { readError } from "@/features/bookings/api/bookings.hooks"
+import { expediteQueueSearch } from "@/features/bookings/lib/expedite"
 import { env } from "@/env"
 
 const API_BASE = `${env.NEXT_PUBLIC_API_BASE_URL}/${env.NEXT_PUBLIC_API_VERSION}`
@@ -32,7 +34,9 @@ export const expediteKeys = {
 	mine: ["expedite", "mine"] as const,
 	policies: (serviceId: number) => ["expedite", "policies", serviceId] as const,
 	form: (serviceId: number) => ["expedite", "form", serviceId] as const,
-	queue: (filter: ExpediteQueueFilter) => ["expedite", "queue", filter] as const,
+	queue: (filter: ExpediteQueueRequest) => ["expedite", "queue", filter] as const,
+	dates: (serviceId: number, locationId: number, month: string) =>
+		["expedite", "dates", serviceId, locationId, month] as const,
 	slots: (bookingId: number, date: string) => ["expedite", "slots", bookingId, date] as const,
 }
 
@@ -126,6 +130,31 @@ export function useExpediteSettingsQuery() {
 	})
 }
 
+/**
+ * RON-297: which dates of a month can be requested for a Service at a
+ * Location (the one expedite date rule, applied by the API). Null asks nothing.
+ */
+export function useExpediteDatesQuery(
+	serviceId: number | null,
+	locationId: number | null,
+	month: string
+) {
+	return useQuery({
+		queryKey: expediteKeys.dates(serviceId ?? 0, locationId ?? 0, month),
+		enabled: serviceId !== null && locationId !== null,
+		queryFn: () =>
+			getJson<ExpediteDates>(
+				`/expedite/dates?${new URLSearchParams({
+					serviceId: String(serviceId),
+					locationId: String(locationId),
+					month,
+				}).toString()}`
+			),
+		staleTime: 0,
+		refetchOnMount: "always",
+	})
+}
+
 /** The client's own requests, newest first. */
 export function useMyExpediteRequestsQuery() {
 	return useQuery({
@@ -168,18 +197,18 @@ export function useRequestExpediteMutation() {
 			toExpediteRequest(
 				await postJson<ExpediteRequestJson>("/expedite/requests", input, idempotencyKey)
 			),
-		onSuccess: () => void queryClient.invalidateQueries({ queryKey: expediteKeys.mine }),
+		onSuccess: () => void queryClient.invalidateQueries({ queryKey: expediteKeys.all }),
 	})
 }
 
-/** Staff: waiting or decided requests inside the caller's Scope. */
-export function useExpediteQueueQuery(filter: ExpediteQueueFilter) {
+/** Staff: requests inside the caller's Scope, by status, Service, Location and requested date. */
+export function useExpediteQueueQuery(filter: ExpediteQueueRequest) {
 	return useQuery({
 		queryKey: expediteKeys.queue(filter),
 		queryFn: async () =>
-			(await getJson<StaffExpediteRequestJson[]>(`/expedite/queue?status=${filter}`)).map(
-				toStaffRequest
-			),
+			(
+				await getJson<StaffExpediteRequestJson[]>(`/expedite/queue?${expediteQueueSearch(filter)}`)
+			).map(toStaffRequest),
 		staleTime: 0,
 		refetchOnMount: "always",
 	})

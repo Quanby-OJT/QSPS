@@ -1,8 +1,9 @@
 import { z } from "zod"
 
 import { FORM_UPLOAD_KEY_PATTERN } from "../forms/form-answers.js"
-import { BusinessDateSchema } from "../schedules/schedules.schema.js"
+import { BusinessDateSchema, BusinessMonthSchema } from "../schedules/schedules.schema.js"
 import { BookingItemFormInputSchema, BookingStatusSchema } from "./bookings.schema.js"
+import { EXPEDITE_DATE_STATUSES } from "./expedite-dates.js"
 
 /**
  * Expedite Bookings (BKG-6, TOR §VIII.2 and §VIII.3). A client with
@@ -24,6 +25,41 @@ export const MAX_EXPEDITE_REJECTION_LENGTH = 500
 /** Whether clients may send expedite requests now (Policy `booking.expedite_enabled`). */
 export const ExpediteSettingsSchema = z.object({
 	enabled: z.boolean(),
+	/** RON-297: Policy `booking.expedite_short_notice_hours`. */
+	shortNoticeHours: z.number().int().min(0).optional(),
+	/** RON-297: Policy `booking.expedite_max_days_ahead`. */
+	maxDaysAhead: z.number().int().min(0).optional(),
+})
+
+/** RON-297: the date calendar for one Service at one Location in one Manila month. */
+export const ExpediteDatesRequestSchema = z.object({
+	serviceId: z.coerce.number().int().positive(),
+	locationId: z.coerce.number().int().positive(),
+	month: BusinessMonthSchema,
+})
+
+export const ExpediteDateStatusSchema = z.enum(EXPEDITE_DATE_STATUSES)
+
+/** One date of the calendar, classified by `classifyExpediteDate` (expedite-dates.ts). */
+export const ExpediteDateSchema = z.object({
+	/** YYYY-MM-DD, Manila */
+	date: z.string(),
+	status: ExpediteDateStatusSchema,
+	/** Whether an expedite request may be sent for this date now. */
+	requestable: z.boolean(),
+	/** Slots still open for normal booking; book one of them instead. */
+	openSlotCount: z.number().int().min(0),
+})
+
+export const ExpediteDatesSchema = z.object({
+	month: z.string(),
+	/** Today in Manila, YYYY-MM-DD. */
+	today: z.string(),
+	enabled: z.boolean(),
+	shortNoticeHours: z.number().int().min(0),
+	maxDaysAhead: z.number().int().min(0),
+	/** Every date of the month, in order. */
+	dates: z.array(ExpediteDateSchema),
 })
 
 /** The optional travel document: an upload made through the expedite upload route. */
@@ -102,12 +138,30 @@ export const StaffExpediteRequestSchema = ExpediteRequestSchema.extend({
 	decidedByName: z.string().nullable(),
 })
 
-export const EXPEDITE_QUEUE_FILTERS = ["pending", "decided"] as const
+/**
+ * Queue lists: waiting (`pending`), decided either way (`decided`), only
+ * `approved`, only `rejected`, or `all`.
+ */
+export const EXPEDITE_QUEUE_FILTERS = ["pending", "decided", "approved", "rejected", "all"] as const
 
-/** Waiting requests (oldest first), or decided ones (latest decision first, last 100). */
-export const ExpediteQueueRequestSchema = z.object({
-	status: z.enum(EXPEDITE_QUEUE_FILTERS).default("pending"),
-})
+/**
+ * Waiting requests (oldest first), or the others (newest first, at most 200).
+ * RON-297: optionally only one Service, one Location, and a range of requested dates.
+ */
+export const ExpediteQueueRequestSchema = z
+	.object({
+		status: z.enum(EXPEDITE_QUEUE_FILTERS).default("pending"),
+		serviceId: z.coerce.number().int().positive().optional(),
+		locationId: z.coerce.number().int().positive().optional(),
+		/** First requested date to include, YYYY-MM-DD. */
+		dateFrom: BusinessDateSchema.optional(),
+		/** Last requested date to include, YYYY-MM-DD. */
+		dateTo: BusinessDateSchema.optional(),
+	})
+	.refine(({ dateFrom, dateTo }) => !dateFrom || !dateTo || dateFrom <= dateTo, {
+		path: ["dateTo"],
+		message: "The end date must be on or after the start date",
+	})
 
 export const ExpediteBookingIdSchema = z.object({
 	bookingId: z.coerce.number().int().positive(),
@@ -149,6 +203,9 @@ export const RejectExpediteSchema = z.object({
 })
 
 export type ExpediteSettings = z.infer<typeof ExpediteSettingsSchema>
+export type ExpediteDatesRequest = z.infer<typeof ExpediteDatesRequestSchema>
+export type ExpediteDate = z.infer<typeof ExpediteDateSchema>
+export type ExpediteDates = z.infer<typeof ExpediteDatesSchema>
 export type ExpediteTravelDocumentInput = z.infer<typeof ExpediteTravelDocumentInputSchema>
 export type RequestExpediteInput = z.infer<typeof RequestExpediteSchema>
 export type ExpediteAssignedSlot = z.infer<typeof ExpediteAssignedSlotSchema>

@@ -9,7 +9,8 @@ import { PolicyDocumentSummarySchema } from "@repo/contracts"
 import { isDemoModeValue } from "@repo/contracts/demo-mode"
 
 import { DEMO_COUNTED_TABLES } from "./counts.js"
-import { DEMO_POLICY_KEYS } from "./reference.js"
+import { EXPEDITE_DEMO_CLIENT_IDS, EXPEDITE_SUMMARY_KEY } from "./expedite-demo.js"
+import { BOOKABLE_SERVICE_CODES, DEMO_POLICY_KEYS } from "./reference.js"
 import { SETTLEMENT_SUMMARY_KEY } from "./settlement.js"
 
 /**
@@ -131,6 +132,63 @@ describe.skipIf(!enabled)("db:seed:demo against a throwaway database", () => {
 		for (const row of pending.rows) {
 			expect(approverIds.filter(id => id !== row.requested_by).length).toBeGreaterThan(0)
 		}
+	}, 600_000)
+
+	// RON-297 AC8: a fully booked Water Testing date at Cebu, a closed day, and
+	// expedite requests in every state that follow the expedite date rule.
+	it("leaves a fully booked Water Testing date at Cebu, a closed day, and requests in every state", async () => {
+		if (!lastOutput) runSeedDemo()
+		const line = lastOutput.split(/\r?\n/).find(row => row.includes(EXPEDITE_SUMMARY_KEY))
+		const fullDate = /(\d{4}-\d{2}-\d{2})/.exec(line ?? "")?.[1]
+		expect(fullDate).toBeDefined()
+
+		// Every slot of every bookable service at the four stations is full that day.
+		const day = await pool.query<{ code: string; location: string; slots: string; open: string }>(
+			`select s.code, l.code as location, count(*)::text as slots,
+			        count(*) filter (where not ss.is_disabled and ss.booked_count < ss.capacity)::text as open
+			 from schedule_slots ss
+			 join services s on s.id = ss.service_id
+			 join locations l on l.id = ss.location_id
+			 where l.code in ('MNL', 'CEB', 'DVO', 'CRK') and s.code = any($2)
+			   and (ss.starts_at at time zone 'UTC' at time zone 'Asia/Manila')::date = $1::date
+			 group by s.code, l.code`,
+			[fullDate, BOOKABLE_SERVICE_CODES]
+		)
+		expect(day.rows.length).toBe(24)
+		for (const row of day.rows) {
+			expect(Number(row.slots)).toBeGreaterThan(0)
+			expect(row.open).toBe("0")
+		}
+		expect(
+			day.rows.find(row => row.code === "WATER-TESTING" && row.location === "CEB")
+		).toBeDefined()
+
+		// A closed day: every slot blocked.
+		const closed = await pool.query<{ open: string }>(
+			`select count(*) filter (where not is_disabled)::text as open
+			 from schedule_slots where disabled_reason = 'Station closed for a holiday (demo)'`
+		)
+		expect(closed.rows[0]?.open).toBe("0")
+
+		const states = await pool.query<{ client_id: string; status: string; decided: boolean }>(
+			`select b.client_id, b.status, er.decided_at is not null as decided
+			 from expedite_requests er join bookings b on b.id = er.booking_id
+			 where b.client_id = any($1)`,
+			[Object.values(EXPEDITE_DEMO_CLIENT_IDS)]
+		)
+		const byClient = new Map(states.rows.map(row => [row.client_id, row]))
+		expect(byClient.get(EXPEDITE_DEMO_CLIENT_IDS.pending)).toMatchObject({
+			status: "pending_approval",
+			decided: false,
+		})
+		expect(byClient.get(EXPEDITE_DEMO_CLIENT_IDS.approved)).toMatchObject({
+			status: "pending_payment",
+			decided: true,
+		})
+		expect(byClient.get(EXPEDITE_DEMO_CLIENT_IDS.rejected)).toMatchObject({
+			status: "rejected",
+			decided: true,
+		})
 	}, 600_000)
 
 	/** Every stored policy version, shaped as GET /bookings/policies returns it. */

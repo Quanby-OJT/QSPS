@@ -103,13 +103,29 @@ describe("ExpediteService (BKG-6)", () => {
 		service = new ExpediteService(
 			bookingService as unknown as BookingService,
 			audit as unknown as AuditService,
-			{ get: jest.fn().mockResolvedValue(true) } as unknown as PolicyService,
+			{
+				get: jest.fn((key: string) =>
+					Promise.resolve(
+						(
+							{
+								"booking.expedite_enabled": true,
+								"booking.expedite_short_notice_hours": 0,
+								"booking.expedite_max_days_ahead": 90,
+							} as Record<string, unknown>
+						)[key]
+					)
+				),
+			} as unknown as PolicyService,
 			storage as unknown as FileStorage
 		)
 	})
 
-	it("reads whether requests are open from the Policy", async () => {
-		await expect(service.settings()).resolves.toEqual({ enabled: true })
+	it("reads the Expedite Policy: open, short-notice window and horizon", async () => {
+		await expect(service.settings()).resolves.toEqual({
+			enabled: true,
+			shortNoticeHours: 0,
+			maxDaysAhead: 90,
+		})
 	})
 
 	it("creates the request through BookingService and shows it to the client", async () => {

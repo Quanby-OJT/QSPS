@@ -1,11 +1,13 @@
 import { Inject, Injectable, Logger, Optional } from "@nestjs/common"
 import { ORPCError } from "@orpc/server"
-import { and, asc, desc, eq, gte, inArray, isNotNull, lt, type SQL } from "drizzle-orm"
+import { and, asc, desc, eq, gte, inArray, isNotNull, lt, lte, ne, type SQL } from "drizzle-orm"
 import { alias } from "drizzle-orm/pg-core"
 
 import type {
 	BookingStatus,
-	ExpediteQueueFilter,
+	ExpediteDates,
+	ExpediteDatesRequest,
+	ExpediteQueueRequest,
 	ExpediteRequest,
 	ExpediteSettings,
 	ExpediteSlot,
@@ -41,8 +43,8 @@ import { manilaDateTimeToUtc } from "../schedules/manila-time"
 
 const AUDIT_DOMAIN_BOOKINGS = "bookings"
 const MS_PER_DAY = 86_400_000
-/** How many decided requests the queue shows. */
-const MAX_DECIDED = 100
+/** How many decided (or all) requests the queue shows. */
+const MAX_LISTED = 200
 
 /** Extensions for the travel document download, by its real type. */
 const DOCUMENT_EXTENSIONS: Record<string, string> = {
@@ -130,8 +132,19 @@ export class ExpediteService {
 		@Optional() @Inject(FILE_STORAGE) private readonly storage?: FileStorage
 	) {}
 
+	/** The Expedite Policy as the client form needs it (R111, RON-297). */
 	async settings(): Promise<ExpediteSettings> {
-		return { enabled: await this.policyService.get("booking.expedite_enabled") }
+		const [enabled, shortNoticeHours, maxDaysAhead] = await Promise.all([
+			this.policyService.get("booking.expedite_enabled"),
+			this.policyService.get("booking.expedite_short_notice_hours"),
+			this.policyService.get("booking.expedite_max_days_ahead"),
+		])
+		return { enabled, shortNoticeHours, maxDaysAhead }
+	}
+
+	/** RON-297: which dates of a month can be requested, by the one expedite date rule. */
+	async dates(input: ExpediteDatesRequest, now: Date = new Date()): Promise<ExpediteDates> {
+		return this.bookingService.expediteDates(input, now)
 	}
 
 	/** The caller's own requests, newest first. */
@@ -156,26 +169,50 @@ export class ExpediteService {
 		return toClientView(row, null)
 	}
 
-	/** Waiting requests oldest first, or the latest decided ones, inside the Scope. */
+	/**
+	 * Requests inside the Scope: waiting ones oldest first, or the others
+	 * (decided, approved, rejected, all) newest first. RON-297: optionally one
+	 * Service, one Location and a range of requested dates.
+	 */
 	async queue(
-		filter: ExpediteQueueFilter,
+		filter: ExpediteQueueRequest | ExpediteQueueRequest["status"],
 		scope: ResolvedScope = NATIONWIDE_SCOPE
 	): Promise<StaffExpediteRequest[]> {
+		const input: ExpediteQueueRequest = typeof filter === "string" ? { status: filter } : filter
 		const inside = scopeCondition(scope, {
 			serviceCategoryId: services.serviceCategoryId,
 			locationId: expediteRequests.locationId,
 		})
+		const narrowed = and(
+			inside,
+			input.serviceId === undefined ? undefined : eq(expediteRequests.serviceId, input.serviceId),
+			input.locationId === undefined
+				? undefined
+				: eq(expediteRequests.locationId, input.locationId),
+			input.dateFrom === undefined
+				? undefined
+				: gte(expediteRequests.requestedDate, input.dateFrom),
+			input.dateTo === undefined ? undefined : lte(expediteRequests.requestedDate, input.dateTo)
+		)
+		const decided = isNotNull(expediteRequests.decidedAt)
+		const byStatus: Record<ExpediteQueueRequest["status"], SQL | undefined> = {
+			pending: eq(bookings.status, "pending_approval"),
+			decided,
+			approved: and(decided, ne(bookings.status, "rejected")),
+			rejected: and(decided, eq(bookings.status, "rejected")),
+			all: undefined,
+		}
+		const where = and(byStatus[input.status], narrowed)
 		const rows =
-			filter === "pending"
-				? await this.select(and(eq(bookings.status, "pending_approval"), inside), [
-						asc(bookings.createdAt),
-						asc(bookings.id),
-					])
-				: await this.select(
-						and(isNotNull(expediteRequests.decidedAt), inside),
-						[desc(expediteRequests.decidedAt), desc(bookings.id)],
-						MAX_DECIDED
-					)
+			input.status === "pending"
+				? await this.select(where, [asc(bookings.createdAt), asc(bookings.id)])
+				: input.status === "all"
+					? await this.select(where, [desc(bookings.createdAt), desc(bookings.id)], MAX_LISTED)
+					: await this.select(
+							where,
+							[desc(expediteRequests.decidedAt), desc(bookings.id)],
+							MAX_LISTED
+						)
 		const slots = await this.assignedSlots(rows.map(row => row.bookingId))
 		return rows.map(row => toStaffView(row, slots.get(row.bookingId) ?? null))
 	}

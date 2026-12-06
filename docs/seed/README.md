@@ -71,6 +71,7 @@ and `packages/db/src/seed/demo-env.spec.ts`.
 | `payments.ts`          | `buildSeedPayment(...)`: the only place a seeded `payments` row is built.                  |
 | `random.ts`, `time.ts` | Deterministic randomness and Asia/Manila calendar helpers.                                 |
 | `counts.ts`            | The tables whose counts are printed and compared.                                          |
+| `expedite-demo.ts`     | RON-297: the fully booked day, the closed day and the expedite requests (below).           |
 
 Idempotency rules: reference rows are upserted on their natural key; seeded
 accounts keep their existing password (to apply a new `SEED_DEFAULT_PASSWORD`,
@@ -148,6 +149,8 @@ fixture owned by `seed-dev-fixtures.ts`, not part of the demo.
 | `client.mobile@example.test`         | Verified mobile `+63 917 000 0104`, SMS notifications on.                                                                                     |
 | `client.legacy@example.test`         | Migrated from the legacy system, not yet claimed: no password. Signing in sends the set-password link (claim).                                |
 | `client.delete@example.test`         | No active booking or refund: can delete their account (AUTH-5). There is no separate "pending deletion" state in QSPS: deletion is immediate. |
+| `client.expedite@example.test`       | RON-297: no booking at all, verified mobile `+63 917 000 0105` with SMS on. Use it to send an expedite request (one active schedule per client, RON-250, stops a client who has a booking). Decisions arrive by email and in the demo SMS inbox. |
+| `client.expedite.pending@`, `.approved@`, `.rejected@example.test` | RON-297: own the seeded expedite requests below, one per state. |
 | `client01` … `client24@example.test` | History clients (bookings over the last 12 months), fake mobiles `+63 917 000 02xx`.                                                          |
 
 ### History and live work (`seed/transactions.ts`, RON-283)
@@ -175,6 +178,23 @@ no support-ticket table, so none are seeded.
 | Audit log                  | Sign-ins, failed sign-ins, data entry, changes, approvals, payments and configuration, chained so `pnpm audit:verify` passes. Older rows fall outside the seeded retention windows, so the archive job has work.                   |
 
 Reports (dashboard, schedule and sales) show data for day, week, month and year.
+
+### Expedite booking (`seed/expedite-demo.ts`, RON-297)
+
+TOR: R088, R106, R111. Runs after the history; the summary prints both days.
+
+| Dataset | What is seeded |
+| --- | --- |
+| Fully booked day | The first weekday a week from today: every slot of every bookable service at Manila, Cebu, Davao and Clark is full (an empty slot gets capacity 1 and one unpaid "pay at the cashier" booking by a history client; a partly booked one gets its capacity lowered to its bookings). Includes **Water Testing at Cebu**. |
+| Closed day | The next weekday: every slot of every bookable service at the four stations is blocked ("Station closed for a holiday (demo)"). |
+| Expedite requests | Waiting: Water Testing at Cebu on the fully booked day. Approved: Water Testing at Davao, placed one over capacity on the fully booked day, to pay at the cashier. Rejected: Sanitary Permit at Clark on the closed day, with the reason. Audited; the decided ones have their email. |
+
+Try it: sign in as `client.expedite@example.test`, open **Expedite request**,
+pick Cebu and Water Testing: the fully booked day is marked Unavailable and
+can be requested, and an Available day says to book it normally. Then approve
+or reject it as `admin@qsps.local` on **Expedite requests**. A re-run finds
+the days it already prepared (today or later) and changes nothing; the
+requests are written once per database.
 
 ## Tests
 

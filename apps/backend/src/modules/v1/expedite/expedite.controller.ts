@@ -56,6 +56,13 @@ export class ExpediteController {
 		return implement(v1.expedite.settings).handler(() => this.expediteService.settings())
 	}
 
+	// RON-297: the calendar of dates that can be requested.
+	@RequirePermissions("bookings.expedite:request")
+	@Implement(v1.expedite.dates)
+	async dates() {
+		return implement(v1.expedite.dates).handler(({ input }) => this.expediteService.dates(input))
+	}
+
 	@RequirePermissions("bookings.expedite:request")
 	@Implement(v1.expedite.policies)
 	async policies() {
@@ -103,7 +110,7 @@ export class ExpediteController {
 	@Implement(v1.expedite.queue)
 	async queue(@Session() session?: UserSession) {
 		return implement(v1.expedite.queue).handler(async ({ input }) =>
-			this.expediteService.queue(input.status, await this.scopeOf(session))
+			this.expediteService.queue(input, await this.scopeOf(session))
 		)
 	}
 

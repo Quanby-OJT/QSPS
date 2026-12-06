@@ -18,7 +18,7 @@ import { type IconSvgElement } from "@hugeicons/react"
 
 import { type PermissionName } from "@repo/contracts"
 
-import { canAccess, type AccessProfile, type RoleRequirement } from "./access"
+import { canAccess, isClientAccess, type AccessProfile, type RoleRequirement } from "./access"
 
 type DashboardHref = `/${string}`
 
@@ -29,6 +29,11 @@ export interface DashboardNavItem {
 	section?: string
 	requiredPermission?: PermissionName | readonly PermissionName[]
 	requiredRole?: RoleRequirement
+	/**
+	 * RON-297: shown only to client accounts (the Client role), never to staff,
+	 * even a Super Admin who holds every permission.
+	 */
+	clientOnly?: boolean
 }
 
 export const navItems: readonly DashboardNavItem[] = [
@@ -44,11 +49,13 @@ export const navItems: readonly DashboardNavItem[] = [
 		requiredPermission: "bookings.own:create",
 	},
 	{
-		// BKG-6: ask for a date with no open slots.
+		// BKG-6: ask for a date with no open slots. RON-297: clients only; staff
+		// manage requests on "Expedite requests".
 		label: "Expedite request",
 		href: "/book/expedite",
 		icon: Clock01Icon,
 		requiredPermission: "bookings.expedite:request",
+		clientOnly: true,
 	},
 	{
 		label: "My transactions",
@@ -320,10 +327,12 @@ export function getDashboardRouteTitle(pathname: string): string {
 }
 
 export function getAccessibleNavItems(access: AccessProfile): DashboardNavItem[] {
-	return navItems.filter(item =>
-		canAccess(access, {
-			requiredPermission: item.requiredPermission,
-			requiredRole: item.requiredRole,
-		})
+	return navItems.filter(
+		item =>
+			(!item.clientOnly || isClientAccess(access)) &&
+			canAccess(access, {
+				requiredPermission: item.requiredPermission,
+				requiredRole: item.requiredRole,
+			})
 	)
 }

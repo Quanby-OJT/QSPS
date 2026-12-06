@@ -1,4 +1,4 @@
-import { ADMIN_ROLE, type PermissionName } from "@repo/contracts"
+import { ADMIN_ROLE, CLIENT_ROLE, type PermissionName } from "@repo/contracts"
 
 export interface AccessProfile {
 	roles: readonly string[]
@@ -62,4 +62,9 @@ export function canAccess(access: AccessProfile, item: AccessRequirement): boole
 	}
 
 	return requiredPermissions.some(permission => hasPermission(access, permission))
+}
+
+/** RON-297: whether the account is a client (holds the Client role). */
+export function isClientAccess(access: Pick<AccessProfile, "roles">): boolean {
+	return access.roles.includes(CLIENT_ROLE)
 }

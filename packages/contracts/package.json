@@ -16,12 +16,19 @@
 		"./demo-mode": {
 			"types": "./dist/common/demo-mode.d.ts",
 			"default": "./dist/common/demo-mode.js"
+		},
+		"./expedite-dates": {
+			"types": "./dist/modules/v1/bookings/expedite-dates.d.ts",
+			"default": "./dist/modules/v1/bookings/expedite-dates.js"
 		}
 	},
 	"typesVersions": {
 		"*": {
 			"demo-mode": [
 				"./dist/common/demo-mode.d.ts"
+			],
+			"expedite-dates": [
+				"./dist/modules/v1/bookings/expedite-dates.d.ts"
 			]
 		}
 	},

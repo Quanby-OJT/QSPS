@@ -41,6 +41,8 @@ export const SMS_EVENT_TEXT: Partial<Record<NotificationTemplate, string>> = {
 	booking_confirmed: "Booking confirmed",
 	payment_received: "Payment received",
 	booking_cancelled: "Booking cancelled",
+	// RON-297: the client hears of an approval or rejection by SMS too.
+	expedite_decision: "Expedite request decided",
 }
 
 /**

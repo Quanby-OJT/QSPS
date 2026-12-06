@@ -10,6 +10,7 @@ import type { SeedContext, SeedModule } from "./context.js"
 import { countDemoTables } from "./counts.js"
 import { prepareDemoSeed } from "./demo-env.js"
 import { demoSmsModule } from "./demo-sms.js"
+import { expediteDemoModule } from "./expedite-demo.js"
 import { referenceModule } from "./reference.js"
 import { settlementModule } from "./settlement.js"
 import { manilaDayOf } from "./time.js"
@@ -33,6 +34,8 @@ const DEMO_SEED_MODULES: SeedModule[] = [
 	referenceModule,
 	usersModule,
 	transactionsModule,
+	// RON-297: after the history, so it sees the slots' bookings.
+	expediteDemoModule,
 	settlementModule,
 	demoSmsModule,
 ]

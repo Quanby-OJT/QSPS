@@ -16,12 +16,21 @@ import type {
 	BookingStatus,
 	BookingSummary,
 	CreateBookingInput,
+	ExpediteDates,
+	ExpediteDatesRequest,
 	FormSubmission,
 	MyBookingsResponse,
 	RequestExpediteInput,
 	RescheduleBookingItemInput,
 	UpdateBookingItemFormInput,
 } from "@repo/contracts"
+// RON-297: the one expedite date rule. A subpath import: backend Jest cannot
+// load the package's main entry at run time.
+import {
+	classifyExpediteDate,
+	type ExpediteDateRules,
+	type ExpediteDateSlot,
+} from "@repo/contracts/expedite-dates"
 import {
 	bookingItems,
 	bookings,
@@ -54,7 +63,12 @@ import type {
 	LegacyImportOutcome,
 } from "@/modules/v1/migration/import-rules"
 import { loadPoliciesForServices } from "@/modules/v1/policies/policy-document-rules"
-import { manilaDateOf, manilaDateTimeToUtc } from "@/modules/v1/schedules/manila-time"
+import {
+	eachDate,
+	manilaDateOf,
+	manilaDateTimeToUtc,
+	manilaMonthRange,
+} from "@/modules/v1/schedules/manila-time"
 
 import {
 	IN_FLIGHT_PAYMENT_STATUSES,
@@ -148,17 +162,55 @@ export function activeBookingOf(clientId: string, now: Date): SQL | undefined {
 	)
 }
 
-/** RON-250: the typed refusal of a client checkout, naming the active Booking. */
-export function activeBookingError(active: {
-	id: number
-	referenceNumber: string
-	status: BookingStatus
-}): ORPCError<typeof ACTIVE_BOOKING_EXISTS, ActiveBookingErrorData> {
+/** RON-297: the slot fields the expedite date rule reads, for one Service at one Location. */
+async function loadExpediteSlots(
+	reader: Reader,
+	serviceId: number,
+	locationId: number,
+	from: Date,
+	to: Date
+): Promise<ExpediteDateSlot[]> {
+	return reader
+		.select({
+			startsAt: scheduleSlots.startsAt,
+			capacity: scheduleSlots.capacity,
+			bookedCount: scheduleSlots.bookedCount,
+			isDisabled: scheduleSlots.isDisabled,
+		})
+		.from(scheduleSlots)
+		.where(
+			and(
+				eq(scheduleSlots.serviceId, serviceId),
+				eq(scheduleSlots.locationId, locationId),
+				gte(scheduleSlots.startsAt, from),
+				lt(scheduleSlots.startsAt, to)
+			)
+		)
+}
+
+/**
+ * RON-250: the typed refusal of a client checkout, naming the active Booking.
+ * RON-297: an expedite request is refused the same way (`for: "expedite"`),
+ * since approving it would give the client a second active Booking.
+ */
+export function activeBookingError(
+	active: {
+		id: number
+		referenceNumber: string
+		status: BookingStatus
+	},
+	options: { for?: "checkout" | "expedite" } = {}
+): ORPCError<typeof ACTIVE_BOOKING_EXISTS, ActiveBookingErrorData> {
 	const reason: ActiveBookingReason = active.status === "pending_payment" ? "unpaid" : "upcoming"
+	const expedite = options.for === "expedite"
 	const message =
 		reason === "unpaid"
-			? `You already have a booking awaiting payment (${active.referenceNumber}). Pay or cancel it before booking again. One booking can hold several services.`
-			: `You already have an upcoming appointment (${active.referenceNumber}). You can book again after it is completed or its date has passed. One booking can hold several services.`
+			? expedite
+				? `You already have a booking awaiting payment (${active.referenceNumber}). Pay or cancel it before requesting an expedite booking. One booking holds one schedule at a time.`
+				: `You already have a booking awaiting payment (${active.referenceNumber}). Pay or cancel it before booking again. One booking can hold several services.`
+			: expedite
+				? `You already have an upcoming appointment (${active.referenceNumber}). You can request an expedite booking after it is completed or its date has passed, or cancel it first.`
+				: `You already have an upcoming appointment (${active.referenceNumber}). You can book again after it is completed or its date has passed. One booking can hold several services.`
 	return new ORPCError(ACTIVE_BOOKING_CODE, {
 		status: 409,
 		message,
@@ -1907,15 +1959,77 @@ export class BookingService {
 		})
 	}
 
+	/** RON-297: the Expedite Policy values the expedite date rule reads (TOR R111). */
+	async expediteDateRules(): Promise<ExpediteDateRules> {
+		const [enabled, shortNoticeHours, maxDaysAhead] = await Promise.all([
+			this.policyService.get("booking.expedite_enabled"),
+			this.policyService.get("booking.expedite_short_notice_hours"),
+			this.policyService.get("booking.expedite_max_days_ahead"),
+		])
+		return { enabled, shortNoticeHours, maxDaysAhead }
+	}
+
+	/**
+	 * RON-297: every date of one Manila month for a Service at a Location,
+	 * classified by `classifyExpediteDate` (@repo/contracts). The client's
+	 * calendar reads this; `requestExpedite` applies the same rule to one date.
+	 * An inactive Service or Location answers 404.
+	 */
+	async expediteDates(input: ExpediteDatesRequest, now: Date = new Date()): Promise<ExpediteDates> {
+		const rules = await this.expediteDateRules()
+		const [service] = await db
+			.select({ isActive: services.isActive })
+			.from(services)
+			.where(eq(services.id, input.serviceId))
+			.limit(1)
+		const [location] = await db
+			.select({ isActive: locations.isActive })
+			.from(locations)
+			.where(eq(locations.id, input.locationId))
+			.limit(1)
+		if (!service?.isActive || !location?.isActive) {
+			throw new ORPCError("NOT_FOUND", { message: "This service is not offered at this location" })
+		}
+
+		const { start, end } = manilaMonthRange(input.month)
+		const slots = await loadExpediteSlots(db, input.serviceId, input.locationId, start, end)
+		const byDate = new Map<string, ExpediteDateSlot[]>()
+		for (const slot of slots) {
+			const date = manilaDateOf(slot.startsAt)
+			byDate.set(date, [...(byDate.get(date) ?? []), slot])
+		}
+
+		const today = manilaDateOf(now)
+		const lastDate = manilaDateOf(new Date(end.getTime() - 1))
+		return {
+			month: input.month,
+			today,
+			...rules,
+			dates: eachDate(`${input.month}-01`, lastDate).map(date => ({
+				date,
+				...classifyExpediteDate({ date, today, now, slots: byDate.get(date) ?? [], rules }),
+			})),
+		}
+	}
+
 	/**
 	 * BKG-6: a client asks for a date that has no open slot for a Service at a
 	 * Location. Creates a Booking with `kind = expedite` in `pending_approval`
 	 * and its `expedite_requests` row. It has no Booking Item and takes no place
 	 * in any slot until staff approve it (`approveExpedite`).
 	 *
+	 * RON-297: clients only (a staff account gets 403). The date must be
+	 * requestable under the one expedite date rule (`classifyExpediteDate` in
+	 * @repo/contracts, the same rule `expediteDates` serves to the calendar):
+	 * a past date or one beyond `booking.expedite_max_days_ahead` is 400, a date
+	 * with an open slot is 409 with `data.openSlots`.
+	 *
 	 * Refused (409) when the Policy `booking.expedite_enabled` is off, when the
-	 * date still has an open slot for the Service there, or when the client
-	 * already has a request waiting. The policies and the questionnaire are
+	 * date still has an open slot for the Service there, when the client
+	 * already has a request waiting, or (RON-250) when the client already holds
+	 * an active Booking: approving would give them a second one. The typed
+	 * error is `ACTIVE_BOOKING_EXISTS`, as for a checkout. A waiting request
+	 * does not itself count as active. The policies and the questionnaire are
 	 * checked as for a normal booking (ADM-9, FRM-2); the answers are kept on
 	 * the request and become the item's Form Submission on approval. The
 	 * optional travel document must be the client's own upload and is moved
@@ -1929,13 +2043,31 @@ export class BookingService {
 		if (!actorId) {
 			throw new ORPCError("UNAUTHORIZED", { message: "Sign in to request an expedite booking" })
 		}
-		if (!(await this.policyService.get("booking.expedite_enabled"))) {
+		const rules = await this.expediteDateRules()
+		if (!rules.enabled) {
 			throw new ORPCError("CONFLICT", {
 				message: "Expedite requests are not being accepted right now. Choose an open slot instead.",
 			})
 		}
-		if (input.requestedDate < manilaDateOf(now)) {
-			throw new ORPCError("BAD_REQUEST", { message: "Choose today or a later date" })
+		const today = manilaDateOf(now)
+		if (input.requestedDate < today) {
+			throw new ORPCError("BAD_REQUEST", {
+				message: "Choose today or a later date",
+				data: { field: "requestedDate" },
+			})
+		}
+		const outOfRange = classifyExpediteDate({
+			date: input.requestedDate,
+			today,
+			now,
+			slots: [],
+			rules,
+		})
+		if (outOfRange.status === "too_far") {
+			throw new ORPCError("BAD_REQUEST", {
+				message: `Choose a date within ${rules.maxDaysAhead} ${rules.maxDaysAhead === 1 ? "day" : "days"} from today`,
+				data: { field: "requestedDate" },
+			})
 		}
 		const travelDocument = input.travelDocument ?? null
 		if (travelDocument && !(await this.uploads?.ownsUpload(travelDocument.fileKey, actorId))) {
@@ -1948,7 +2080,18 @@ export class BookingService {
 		return db.transaction(async tx => {
 			// Same lock as create: one request at a time per client, so the
 			// one-waiting-request check below holds.
-			await tx.select({ id: users.id }).from(users).where(eq(users.id, actorId)).for("update")
+			const [actor] = await tx
+				.select({ id: users.id, accountType: users.accountType })
+				.from(users)
+				.where(eq(users.id, actorId))
+				.for("update")
+			// RON-297: clients file expedite requests; staff decide them.
+			if (actor && actor.accountType !== "client") {
+				throw new ORPCError("FORBIDDEN", {
+					message:
+						"Expedite requests are sent by clients. Staff review them on the Expedite requests page.",
+				})
+			}
 
 			const [waiting] = await tx
 				.select({ referenceNumber: bookings.referenceNumber })
@@ -1960,6 +2103,20 @@ export class BookingService {
 					message: `You already have an expedite request waiting for approval (${waiting.referenceNumber}). Wait for BOQ's decision before sending another.`,
 				})
 			}
+
+			// RON-250 (R232): one active schedule per client. Checked at request
+			// time so the client hears it now, and again on approval.
+			const [active] = await tx
+				.select({
+					id: bookings.id,
+					referenceNumber: bookings.referenceNumber,
+					status: bookings.status,
+				})
+				.from(bookings)
+				.where(activeBookingOf(actorId, now))
+				.orderBy(sql`(${bookings.status} = 'pending_payment') desc`, desc(bookings.createdAt))
+				.limit(1)
+			if (active) throw activeBookingError(active, { for: "expedite" })
 
 			const [service] = await tx
 				.select()
@@ -1978,28 +2135,27 @@ export class BookingService {
 				throw new ORPCError("CONFLICT", { message: "This location is not taking bookings" })
 			}
 
-			// The date must show no open slot: one not disabled, not started, with room.
+			// RON-297: the date must be unavailable under the one expedite date
+			// rule (no open slot: none that is enabled, has room and starts after
+			// the short-notice cutoff).
 			const dayStart = manilaDateTimeToUtc(input.requestedDate, "00:00")
 			const dayEnd = new Date(dayStart.getTime() + MS_PER_DAY)
-			const [open] = await tx
-				.select({ id: scheduleSlots.id })
-				.from(scheduleSlots)
-				.where(
-					and(
-						eq(scheduleSlots.serviceId, service.id),
-						eq(scheduleSlots.locationId, location.id),
-						gte(scheduleSlots.startsAt, dayStart),
-						lt(scheduleSlots.startsAt, dayEnd),
-						gt(scheduleSlots.startsAt, now),
-						eq(scheduleSlots.isDisabled, false),
-						lt(scheduleSlots.bookedCount, scheduleSlots.capacity)
-					)
-				)
-				.limit(1)
-			if (open) {
+			const daySlots = await loadExpediteSlots(tx, service.id, location.id, dayStart, dayEnd)
+			const verdict = classifyExpediteDate({
+				date: input.requestedDate,
+				today,
+				now,
+				slots: daySlots,
+				rules,
+			})
+			if (verdict.status === "available") {
 				throw new ORPCError("CONFLICT", {
 					message: `${service.name} still has open slots at ${location.name} on this date. Book one of them instead.`,
-					data: { openSlots: true },
+					data: {
+						openSlots: true,
+						openSlotCount: verdict.openSlotCount,
+						field: "requestedDate",
+					},
 				})
 			}
 
@@ -2097,6 +2253,8 @@ export class BookingService {
 						requestedDate: input.requestedDate,
 						totalCentavos: booking.totalCentavos,
 						hasTravelDocument: travelDocumentKey !== null && travelDocumentKey !== undefined,
+						// RON-297: why the date could be requested.
+						dateStatus: verdict.status,
 						...(prepared ? { formTemplateId: prepared.formTemplateId } : {}),
 						acceptedPolicies: acceptedPolicies.map(policy => ({
 							policyDocumentId: policy.id,
@@ -2120,9 +2278,10 @@ export class BookingService {
 	 * `pending_payment` with the usual hold. The client is notified.
 	 *
 	 * The caller checks permission and Scope first. Refused (409) once the
-	 * request was decided, when the client already has another booking
-	 * awaiting payment, or for a slot that is disabled, started, or for another
-	 * Service or Location.
+	 * request was decided, when the client already holds another active
+	 * Booking (RON-250: unpaid, or paid with an appointment still to come; they
+	 * may have booked normally while waiting), or for a slot that is disabled,
+	 * started, or for another Service or Location.
 	 */
 	async approveExpedite(
 		bookingId: number,
@@ -2167,14 +2326,19 @@ export class BookingService {
 				throw new ORPCError("NOT_FOUND", { message: "Expedite request not found" })
 			}
 
-			const [unpaid] = await tx
-				.select({ referenceNumber: bookings.referenceNumber })
+			// RON-250 (R232): approving must not give the client a second active Booking.
+			const [active] = await tx
+				.select({ referenceNumber: bookings.referenceNumber, status: bookings.status })
 				.from(bookings)
-				.where(and(eq(bookings.clientId, booking.clientId), eq(bookings.status, "pending_payment")))
+				.where(activeBookingOf(booking.clientId, now))
+				.orderBy(sql`(${bookings.status} = 'pending_payment') desc`, desc(bookings.createdAt))
 				.limit(1)
-			if (unpaid) {
+			if (active) {
 				throw new ORPCError("CONFLICT", {
-					message: `The client has another booking awaiting payment (${unpaid.referenceNumber}). It must be paid or cancelled before this request can be approved.`,
+					message:
+						active.status === "pending_payment"
+							? `The client has another booking awaiting payment (${active.referenceNumber}). It must be paid or cancelled before this request can be approved.`
+							: `The client already has an upcoming appointment (${active.referenceNumber}). One active schedule per client: reject this request, or approve it after that appointment.`,
 				})
 			}
 
