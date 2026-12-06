@@ -9,6 +9,7 @@ import 'package:mobile/core/constants/firebase_constants.dart';
 import 'package:mobile/core/constants/posthog_constants.dart';
 import 'package:mobile/core/constants/redacted_fields.dart';
 import 'package:mobile/core/constants/sentry_constants.dart';
+import 'package:mobile/core/network/network_status.dart';
 import 'package:mobile/features/auth/presentation/providers/auth_provider.dart';
 import 'package:mobile/features/push/presentation/providers/push_providers.dart';
 import 'package:mobile/services/analytics/analytics_identity_marker.dart';
@@ -129,6 +130,10 @@ Future<void> _bootstrap() async {
         dioProvider.overrideWithValue(apiClient.dio),
         // Sign-out purges the very jar the client writes to.
         cookieJarProvider.overrideWithValue(apiClient.cookieJar),
+        // The offline banner listens to the phone's connectivity.
+        connectivitySourceProvider.overrideWithValue(
+          PluginConnectivitySource(),
+        ),
       ],
       child: const App(),
     ),

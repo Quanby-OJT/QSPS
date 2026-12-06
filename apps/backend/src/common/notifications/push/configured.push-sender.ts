@@ -8,6 +8,8 @@ import type { PushMessage, PushResult, PushSender } from "./push-sender"
  *
  * - `PUSH_PROVIDER=fcm` with `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL` and
  *   `FCM_PRIVATE_KEY` (a Firebase service account) sends through Firebase.
+ * - `PUSH_PROVIDER=socket` never reaches this function: the notifications
+ *   module provides `SocketPushSender` instead (see `isSocketPush`).
  * - Unset outside production: the development sender logs that a push was
  *   serialized, without the token or the text, and sends nothing.
  * - Unset in production: every send fails, so the outbox retries and then

@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/features/bookings/data/booking_failures.dart';
 import 'package:mobile/features/history/data/history_cache.dart';
@@ -37,10 +38,10 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
+    FlutterSecureStorage.setMockInitialValues({});
     clock = DateTime.utc(2026, 12, 2, 8);
     repository = FakeHistoryRepository();
-    cache = HistoryCache(prefs, now: () => clock);
+    cache = HistoryCache(now: () => clock);
     service = HistoryService(repository: repository, cache: cache);
   });
 
@@ -53,7 +54,7 @@ void main() {
       expect(result.fromCache, isFalse);
       expect(result.cachedAt, isNull);
       expect(result.value.summary.referenceNumber, 'QSPS-261202-R98T4S');
-      expect(cache.read('user-1', 'booking.98'), isNotNull);
+      expect(await cache.read('user-1', 'booking.98'), isNotNull);
     });
 
     test('is asked for again every time, never taken from the copy', () async {
@@ -136,7 +137,7 @@ void main() {
 
         // The refusal also deleted the copy, so a later lost connection cannot
         // bring the booking back.
-        expect(cache.read('user-1', 'booking.98'), isNull);
+        expect(await cache.read('user-1', 'booking.98'), isNull);
       },
     );
 
@@ -154,7 +155,7 @@ void main() {
           service.myBookings('user-1'),
           throwsA(isA<BookingFailure>()),
         );
-        expect(cache.read('user-1', 'bookings'), isNull);
+        expect(await cache.read('user-1', 'bookings'), isNull);
       },
     );
 
@@ -170,7 +171,7 @@ void main() {
           service.bookingDetail('user-1', 98),
           throwsA(isA<BookingFailure>()),
         );
-        expect(cache.read('user-1', 'booking.98'), isNotNull);
+        expect(await cache.read('user-1', 'booking.98'), isNotNull);
       },
     );
   });
@@ -189,7 +190,7 @@ void main() {
           ),
         ),
       );
-      expect(cache.read('user-1', 'booking.98'), isNull);
+      expect(await cache.read('user-1', 'booking.98'), isNull);
     });
 
     test('a saved one that no longer reads is dropped', () async {
@@ -200,7 +201,7 @@ void main() {
         service.bookingDetail('user-1', 98),
         throwsA(isA<HistoryNetworkFailure>()),
       );
-      expect(cache.read('user-1', 'booking.98'), isNull);
+      expect(await cache.read('user-1', 'booking.98'), isNull);
     });
   });
 

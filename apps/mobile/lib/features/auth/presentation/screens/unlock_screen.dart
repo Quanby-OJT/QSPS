@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile/features/auth/presentation/providers/app_lock_provider.dart';
 import 'package:mobile/features/auth/presentation/providers/auth_provider.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
+import 'package:mobile/features/auth/presentation/widgets/auth_layout.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// Shown when the app is reopened with a saved session and the user turned on
 /// fingerprint / face unlock (MOB-1). The system prompt opens by itself; the
@@ -50,25 +52,16 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
+            padding: AuthStyles.padding(context),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Icon(
-                  Icons.fingerprint,
-                  size: 72,
-                  color: theme.colorScheme.primary,
-                ),
+                const AuthHeroIcon(icon: Icons.fingerprint),
                 const SizedBox(height: 32),
-                Text(
-                  'QSPS is locked',
-                  style: theme.textTheme.headlineLarge?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.9),
-                    letterSpacing: -0.5,
-                    height: 1.1,
-                  ),
+                AppText(
+                  AppString.qspsIsLocked,
+                  style: AuthStyles.title(theme),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 8),
@@ -80,7 +73,7 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
                   style: theme.textTheme.bodyLarge?.copyWith(
                     color: _failed
                         ? theme.colorScheme.error
-                        : theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                        : theme.colorScheme.onSurfaceVariant,
                     height: 1.47,
                   ),
                   textAlign: TextAlign.center,
@@ -89,13 +82,13 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
                 AppButton(
                   onPressed: _busy ? null : _unlock,
                   isLoading: _busy,
-                  child: const Text('Unlock'),
+                  child: const AppText(AppString.unlock),
                 ),
                 const SizedBox(height: 16),
                 AppTextButton(
                   onPressed: () =>
                       ref.read(authStateProvider.notifier).signOut(),
-                  child: const Text('Sign out'),
+                  child: const AppText(AppString.signOut),
                 ),
               ],
             ),

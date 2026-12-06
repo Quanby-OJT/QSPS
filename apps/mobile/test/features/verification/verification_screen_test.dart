@@ -171,7 +171,7 @@ void main() {
         scannedRequest('https://qsps.boq.gov.ph/receipts/verify/$token'),
       );
 
-      expect(find.text('Cannot verify this code'), findsOneWidget);
+      expect(find.text('Invalid e-Receipt'), findsOneWidget);
       expect(find.text('Valid e-Receipt'), findsNothing);
     });
 

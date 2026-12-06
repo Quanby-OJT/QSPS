@@ -360,11 +360,24 @@ The server sends a push to every phone the client registered. A token Firebase r
 
 iOS needs an Apple Push Notification service key in the Firebase project and the Push Notifications capability in Xcode, both under an Apple developer team (MOB-6). Until then only Android receives pushes.
 
+### Realtime notifications (Socket.IO)
+
+Without Firebase, notifications can arrive over Socket.IO while the app is open. Run the backend with `PUSH_PROVIDER=socket` and build the app with:
+
+```bash
+flutter run   --dart-define=API_BASE_URL=http://10.0.2.2:3000/api   --dart-define=REALTIME_NOTIFICATIONS=true
+```
+
+- After sign-in, with push on, the app connects to `/realtime` (path `/api/socket.io`) with its session cookie. It disconnects on sign-out or when push is turned off, reconnects by itself with backoff after a dropped connection, and reconnects when the app returns to the foreground.
+- The phone registers a random install id (`socket:...`) as its "token", so the server's push on/off rules work as with Firebase. It says nothing about the phone.
+- A notification shows as an in-app banner with a **View** action while the app is in the foreground, and as a phone notification while the app runs in the background. Both open the same screen as a tapped push.
+- **A closed app receives nothing.** That needs FCM/APNs. See the backend README, "Realtime notifications (Socket.IO)".
+
 ### Code map
 
 `lib/features/push/`
 
-- `data/`: the push service wrapper (`push_messaging.dart`), token registration, the server calls, the on/off preference, and where a tap goes (`push_routes.dart`)
+- `data/`: the push service wrapper (`push_messaging.dart`), token registration, the server calls, the on/off preference, and where a tap goes (`push_routes.dart`); the realtime client (`realtime_notifications.dart`, `realtime_socket.dart`) and its install id (`install_id_push_messaging.dart`)
 - `presentation/providers/`: wiring into the app (registration after sign-in, foreground display, tap navigation)
 - `presentation/widgets/`: the Settings switch
 

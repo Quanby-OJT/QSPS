@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile/core/theme/app_styles.dart';
 import 'package:mobile/features/bookings/data/booking_format.dart';
+import 'package:mobile/features/bookings/data/booking_models.dart';
 import 'package:mobile/features/bookings/presentation/providers/booking_wizard_controller.dart';
 import 'package:mobile/features/bookings/presentation/providers/bookings_providers.dart';
 import 'package:mobile/features/bookings/presentation/widgets/wizard_common.dart';
+import 'package:mobile/shared/widgets/app_states.dart';
 
 /// Step 1: which Service to book.
 class ServiceStep extends ConsumerWidget {
@@ -28,7 +30,7 @@ class ServiceStep extends ConsumerWidget {
         ),
         const SizedBox(height: AppSpacing.s16),
         services.when(
-          loading: () => const LoadingView(label: 'Loading services'),
+          loading: () => const StepSkeleton(label: 'Loading services'),
           error: (_, _) => LoadFailedView(
             message: 'The services could not be loaded.',
             onRetry: () => ref.invalidate(availableServicesProvider),
@@ -42,33 +44,38 @@ class ServiceStep extends ConsumerWidget {
               );
             }
             if (list.isEmpty) {
-              return const Text('No services can be booked yet.');
+              return EmptyState(
+                icon: Icons.medical_services_outlined,
+                title: 'No services yet',
+                message: 'No services can be booked yet.',
+                actionLabel: 'Check again',
+                onAction: () => ref.invalidate(availableServicesProvider),
+              );
             }
-            return Column(
-              children: [
-                for (final service in list)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.s12),
-                    child: Builder(
-                      builder: (context) {
-                        final added = state.cart.any(
-                          (item) => item.serviceId == service.id,
-                        );
-                        return ChoiceTile(
-                          title: service.name,
-                          subtitle: added
-                              ? 'Already in this booking'
-                              : '${service.categoryName} · '
-                                    '${formatPesos(service.feeCentavos)}',
-                          selected: state.pickedService?.id == service.id,
-                          onTap: added
-                              ? null
-                              : () => controller.pickService(service),
-                        );
-                      },
-                    ),
-                  ),
-              ],
+            return SearchableChoices<BookableService>(
+              items: list,
+              searchLabel: 'Search services',
+              noMatchText: 'No service matches your search.',
+              matches: (service, query) =>
+                  service.name.toLowerCase().contains(query) ||
+                  service.categoryName.toLowerCase().contains(query),
+              itemBuilder: (context, service) {
+                final added = state.cart.any(
+                  (item) => item.serviceId == service.id,
+                );
+                return ChoiceTile(
+                  title: service.name,
+                  subtitle: added
+                      ? 'Already in this booking'
+                      : [
+                          if (service.categoryName.isNotEmpty)
+                            service.categoryName,
+                          'Fee ${formatPesos(service.feeCentavos)}',
+                        ].join(' · '),
+                  selected: state.pickedService?.id == service.id,
+                  onTap: added ? null : () => controller.pickService(service),
+                );
+              },
             );
           },
         ),

@@ -13,11 +13,15 @@ final bookingsRepositoryProvider = Provider<BookingsRepository>((ref) {
 /// A failed request becomes [Lookup.failed] and not an error state, so the
 /// screen shows its own "try again" and nothing retries behind the user's back.
 class Lookup<T> {
-  const Lookup.loaded(T this.data) : failure = null;
-  const Lookup.failed(String this.failure) : data = null;
+  const Lookup.loaded(T this.data) : failure = null, noConnection = false;
+  const Lookup.failed(String this.failure, {this.noConnection = false})
+    : data = null;
 
   final T? data;
   final String? failure;
+
+  /// The failure was no answer from the server (offline), not a refusal.
+  final bool noConnection;
 
   bool get failed => failure != null;
 }

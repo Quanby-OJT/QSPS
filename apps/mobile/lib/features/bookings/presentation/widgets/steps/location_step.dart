@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile/core/theme/app_styles.dart';
+import 'package:mobile/features/bookings/data/booking_models.dart';
 import 'package:mobile/features/bookings/presentation/providers/booking_wizard_controller.dart';
 import 'package:mobile/features/bookings/presentation/providers/bookings_providers.dart';
 import 'package:mobile/features/bookings/presentation/widgets/wizard_common.dart';
+import 'package:mobile/shared/widgets/app_states.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// Step 2: which Bureau location.
 class LocationStep extends ConsumerWidget {
@@ -20,8 +23,8 @@ class LocationStep extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Choose a location',
+        AppText(
+          AppString.chooseALocation,
           style: theme.textTheme.titleLarge?.copyWith(
             fontWeight: FontWeight.w700,
           ),
@@ -29,7 +32,7 @@ class LocationStep extends ConsumerWidget {
         if (service != null) ...[
           const SizedBox(height: 4),
           Text(
-            'For ${service.name}',
+            context.l10n.forService(service.name),
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -37,7 +40,7 @@ class LocationStep extends ConsumerWidget {
         ],
         const SizedBox(height: AppSpacing.s16),
         locations.when(
-          loading: () => const LoadingView(label: 'Loading locations'),
+          loading: () => const StepSkeleton(label: 'Loading locations'),
           error: (_, _) => LoadFailedView(
             message: 'The locations could not be loaded.',
             onRetry: () => ref.invalidate(availableLocationsProvider),
@@ -51,21 +54,27 @@ class LocationStep extends ConsumerWidget {
               );
             }
             if (list.isEmpty) {
-              return const Text('No locations are open for booking yet.');
+              return EmptyState(
+                icon: Icons.location_off_outlined,
+                title: 'No locations yet',
+                message: 'No locations are open for booking yet.',
+                actionLabel: 'Check again',
+                onAction: () => ref.invalidate(availableLocationsProvider),
+              );
             }
-            return Column(
-              children: [
-                for (final location in list)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.s12),
-                    child: ChoiceTile(
-                      title: location.name,
-                      subtitle: location.address,
-                      selected: state.pickedLocation?.id == location.id,
-                      onTap: () => controller.pickLocation(location),
-                    ),
-                  ),
-              ],
+            return SearchableChoices<BookableLocation>(
+              items: list,
+              searchLabel: 'Search locations',
+              noMatchText: 'No location matches your search.',
+              matches: (location, query) =>
+                  location.name.toLowerCase().contains(query) ||
+                  location.address.toLowerCase().contains(query),
+              itemBuilder: (context, location) => ChoiceTile(
+                title: location.name,
+                subtitle: location.address,
+                selected: state.pickedLocation?.id == location.id,
+                onTap: () => controller.pickLocation(location),
+              ),
             );
           },
         ),

@@ -1,12 +1,15 @@
-import 'package:awesome_snackbar_content/awesome_snackbar_content.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mobile/core/widgets/offline_banner.dart';
 import 'package:mobile/core/constants/privacy_notice_constants.dart';
 import 'package:mobile/features/auth/presentation/providers/auth_provider.dart';
 import 'package:mobile/features/auth/presentation/utils/auth_error_message.dart';
 import 'package:mobile/features/profile/presentation/providers/client_profile_provider.dart';
-import 'package:mobile/shared/utils/show_app_snack.dart';
+import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
+import 'package:mobile/core/theme/app_styles.dart';
+import 'package:mobile/shared/layout/app_layout.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// Asks a signed-in client to accept the current Privacy Notice (MOB-1, PRC-2b).
 ///
@@ -25,6 +28,8 @@ class _PrivacyConsentScreenState extends ConsumerState<PrivacyConsentScreen> {
   bool _saving = false;
 
   Future<void> _handleAccept() async {
+    // Read-only offline mode (R023): saving needs the server.
+    if (!ensureOnline(context)) return;
     if (!_accepted || _saving) return;
 
     setState(() => _saving = true);
@@ -32,11 +37,11 @@ class _PrivacyConsentScreenState extends ConsumerState<PrivacyConsentScreen> {
       await ref.read(clientProfileProvider.notifier).acceptPrivacyNotice();
     } catch (error) {
       if (!mounted) return;
-      showAppSnack(
+      AppToast.show(
         context,
         title: 'Could not save',
         message: authErrorMessage(error),
-        type: ContentType.failure,
+        type: AppToastType.error,
       );
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -51,7 +56,7 @@ class _PrivacyConsentScreenState extends ConsumerState<PrivacyConsentScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+            padding: contentPadding(context, vertical: AppSpacing.s24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -61,8 +66,8 @@ class _PrivacyConsentScreenState extends ConsumerState<PrivacyConsentScreen> {
                   color: theme.colorScheme.primary,
                 ),
                 const SizedBox(height: 32),
-                Text(
-                  'Privacy Notice',
+                AppText(
+                  AppString.privacyNotice,
                   style: theme.textTheme.headlineMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                     color: theme.colorScheme.onSurface.withValues(alpha: 0.9),
@@ -87,21 +92,19 @@ class _PrivacyConsentScreenState extends ConsumerState<PrivacyConsentScreen> {
                       : (value) => setState(() => _accepted = value ?? false),
                   controlAffinity: ListTileControlAffinity.leading,
                   contentPadding: EdgeInsets.zero,
-                  title: const Text(
-                    'I have read and accept the Privacy Notice',
-                  ),
+                  title: const AppText(AppString.iHaveReadAndAcceptThe),
                 ),
                 const SizedBox(height: 16),
                 AppButton(
                   onPressed: _accepted && !_saving ? _handleAccept : null,
                   isLoading: _saving,
-                  child: const Text('Accept and continue'),
+                  child: const AppText(AppString.acceptAndContinue),
                 ),
                 const SizedBox(height: 16),
                 AppTextButton(
                   onPressed: () =>
                       ref.read(authStateProvider.notifier).signOut(),
-                  child: const Text('Sign out'),
+                  child: const AppText(AppString.signOut),
                 ),
               ],
             ),

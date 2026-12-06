@@ -7,6 +7,7 @@ import 'package:mobile/features/bookings/data/booking_models.dart';
 import 'package:mobile/features/bookings/presentation/providers/booking_wizard_controller.dart';
 import 'package:mobile/features/bookings/presentation/widgets/wizard_common.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// Step 6: every fee, the written policies, and the one confirm.
 class ReviewStep extends ConsumerWidget {
@@ -36,27 +37,64 @@ class ReviewStep extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Review your booking',
+        AppText(
+          AppString.reviewYourBooking,
           style: theme.textTheme.titleLarge?.copyWith(
             fontWeight: FontWeight.w700,
           ),
         ),
         const SizedBox(height: AppSpacing.s16),
+        _SectionHeader(
+          title: 'Services and times',
+          editLabel: 'Edit services',
+          onEdit: state.submitting
+              ? null
+              : () => controller.goTo(WizardStep.cart),
+        ),
         AppCard(
           padding: const EdgeInsets.all(AppSpacing.s16),
-          child: BookingFeeLines(
-            lines: lines,
-            totalCentavos: cartTotalCentavos(cart),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              BookingFeeLines(
+                key: const ValueKey('review-fee-lines'),
+                lines: lines,
+                totalCentavos: cartTotalCentavos(cart),
+              ),
+              const SizedBox(height: AppSpacing.s8),
+              Text(
+                kReviewFeeNote,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
           ),
         ),
+        if (state.itemsWithForms.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.s16),
+          _SectionHeader(
+            title: 'Your answers',
+            editLabel: 'Edit answers',
+            onEdit: state.submitting
+                ? null
+                : () => controller.goTo(WizardStep.questions),
+          ),
+          AppCard(
+            padding: const EdgeInsets.all(AppSpacing.s16),
+            child: Text(
+              context.l10n.answeredFor(
+                state.itemsWithForms.map((e) => e.item.serviceName).join(', '),
+              ),
+              style: theme.textTheme.bodyMedium,
+            ),
+          ),
+        ],
         const SizedBox(height: AppSpacing.s16),
         _Policies(state: state),
         const SizedBox(height: AppSpacing.s16),
-        Text(
-          'Confirming reserves every slot above together, under one Reference '
-          'Number. You do not need to pay now, but an unpaid booking is held '
-          'for a limited time.',
+        AppText(
+          AppString.confirmingReservesEverySlotAboveTogether,
           style: theme.textTheme.bodyMedium?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -85,8 +123,57 @@ class ReviewStep extends ConsumerWidget {
           onNext: state.canConfirm ? () => controller.confirm() : null,
           isLoading: state.submitting,
           nextLabel: 'Confirm booking',
+          needsConnection: true,
         ),
       ],
+    );
+  }
+}
+
+/// Shown under the review total: the online convenience fee depends on the
+/// payment channel, so it is added on the payment screen and on the
+/// e-Receipt, never guessed here.
+const String kReviewFeeNote =
+    'This is the total of the service fees. If you pay online, the channel '
+    'you choose may add a convenience fee, shown before you pay.';
+
+/// A section title with an edit link on the right.
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader({
+    required this.title,
+    required this.editLabel,
+    required this.onEdit,
+  });
+
+  final String title;
+  final String editLabel;
+  final VoidCallback? onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.s4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          TextButton.icon(
+            onPressed: onEdit,
+            style: TextButton.styleFrom(
+              minimumSize: const Size(0, AppSizes.minTapTarget),
+            ),
+            icon: const Icon(Icons.edit_outlined, size: AppSizes.iconSmall),
+            label: Text(editLabel),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -112,7 +199,7 @@ class _Policies extends ConsumerWidget {
           const SizedBox(height: AppSpacing.s8),
           OutlinedButton(
             onPressed: controller.retryPolicies,
-            child: const Text('Try again'),
+            child: const AppText(AppString.tryAgain),
           ),
         ],
       );
@@ -125,8 +212,8 @@ class _Policies extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Booking terms',
+        AppText(
+          AppString.bookingTerms,
           style: theme.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.w700,
           ),
@@ -204,13 +291,13 @@ class _PolicyCard extends StatelessWidget {
                 controlAffinity: ListTileControlAffinity.leading,
                 value: accepted,
                 onChanged: (value) => onAcceptedChanged(value ?? false),
-                title: Text('I have read and accept "${policy.title}".'),
+                title: Text(context.l10n.iHaveReadAndAccept(policy.title)),
               )
             else
               Padding(
                 padding: const EdgeInsets.only(top: AppSpacing.s8),
-                child: Text(
-                  'For your information.',
+                child: AppText(
+                  AppString.forYourInformation,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),

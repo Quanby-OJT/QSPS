@@ -3,6 +3,10 @@ import 'package:mobile/core/theme/app_styles.dart';
 import 'package:mobile/features/history/data/history_labels.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:mobile/core/theme/app_colors.dart';
+import 'package:mobile/shared/widgets/app_motion.dart';
+import 'package:mobile/shared/layout/app_layout.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// The booking's Reference Number as a QR code, to show at the Bureau.
 ///
@@ -42,26 +46,28 @@ class BookingQrCard extends StatelessWidget {
             Semantics(
               image: true,
               label: 'QR code for Reference Number $referenceNumber',
-              child: Container(
-                padding: const EdgeInsets.all(AppSpacing.s12),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: AppRadii.mediumRadius,
-                ),
-                child: QrImageView(
-                  key: ValueKey('qr:$referenceNumber'),
-                  data: referenceNumber,
-                  version: QrVersions.auto,
-                  size: 200,
-                  backgroundColor: Colors.white,
-                  errorStateBuilder: (context, error) => const SizedBox(
-                    width: 200,
-                    height: 200,
-                    child: Center(
-                      child: Text(
-                        'The QR code could not be drawn. Show the Reference '
-                        'Number instead.',
-                        textAlign: TextAlign.center,
+              child: AppHero(
+                tag: AppHeroTags.bookingQr(referenceNumber),
+                child: Container(
+                  padding: const EdgeInsets.all(AppSpacing.s12),
+                  decoration: BoxDecoration(
+                    color: AppColors.of(context).qrBackground,
+                    borderRadius: AppRadii.mediumRadius,
+                  ),
+                  child: QrImageView(
+                    key: ValueKey('qr:$referenceNumber'),
+                    data: referenceNumber,
+                    version: QrVersions.auto,
+                    size: 200,
+                    backgroundColor: AppColors.of(context).qrBackground,
+                    errorStateBuilder: (context, error) => const SizedBox(
+                      width: 200,
+                      height: 200,
+                      child: Center(
+                        child: AppText(
+                          AppString.theQrCodeCouldNotBe,
+                          textAlign: TextAlign.center,
+                        ),
                       ),
                     ),
                   ),
@@ -69,8 +75,8 @@ class BookingQrCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.s12),
-            Text(
-              'Show this QR code at the Bureau of Quarantine.',
+            AppText(
+              AppString.showThisQrCodeAtThe,
               textAlign: TextAlign.center,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
@@ -78,24 +84,27 @@ class BookingQrCard extends StatelessWidget {
             ),
           ] else
             Text(
-              'This booking is ${bookingStatusLabel(status).toLowerCase()}, '
-              'so its QR code is no longer used.',
+              context.l10n.thisBookingIsSoItsQr(
+                bookingStatusLabel(status).toLowerCase(),
+              ),
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium,
             ),
           const SizedBox(height: AppSpacing.s16),
-          Text(
-            'Reference Number',
+          AppText(
+            AppString.referenceNumber,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
-          SelectableText(
-            referenceNumber,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.5,
+          MinTapHeight(
+            child: SelectableText(
+              referenceNumber,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.5,
+              ),
             ),
           ),
         ],

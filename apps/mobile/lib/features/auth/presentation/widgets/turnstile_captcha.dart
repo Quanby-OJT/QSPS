@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:mobile/core/constants/captcha_constants.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// Cloudflare Turnstile challenge in a small WebView (AUTH-3).
 ///
@@ -96,12 +97,15 @@ class _TurnstileCaptchaState extends State<TurnstileCaptcha> {
     if (_failed) {
       return Column(
         children: [
-          Text(
-            'The security check could not load. Check your connection, then try again.',
+          AppText(
+            AppString.theSecurityCheckCouldNotLoad,
             style: TextStyle(color: Theme.of(context).colorScheme.error),
             textAlign: TextAlign.center,
           ),
-          TextButton(onPressed: _retry, child: const Text('Try again')),
+          TextButton(
+            onPressed: _retry,
+            child: const AppText(AppString.tryAgain),
+          ),
         ],
       );
     }

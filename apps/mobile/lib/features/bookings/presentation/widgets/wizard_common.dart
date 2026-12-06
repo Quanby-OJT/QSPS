@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mobile/core/network/network_status.dart';
 import 'package:mobile/core/theme/app_styles.dart';
+import 'package:mobile/core/widgets/offline_banner.dart';
 import 'package:mobile/features/bookings/data/booking_format.dart';
 import 'package:mobile/features/bookings/presentation/providers/booking_wizard_controller.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
+import 'package:mobile/shared/widgets/app_states.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// One line of a booking summary: a Service, where and when, and its fee.
 class FeeLine {
@@ -72,8 +77,8 @@ class BookingFeeLines extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: Text(
-                'Total',
+              child: AppText(
+                AppString.total,
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
@@ -120,7 +125,7 @@ class StepHeader extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Step $number of $total · $title',
+            context.l10n.stepOf(number, total, title),
             style: theme.textTheme.labelLarge?.copyWith(
               color: theme.colorScheme.primary,
               fontWeight: FontWeight.w600,
@@ -258,6 +263,9 @@ class ProblemBanner extends StatelessWidget {
 }
 
 /// "Something went wrong while loading", with a way to try again.
+///
+/// The shared [ErrorState], kept under this name for the booking,
+/// payment, history and verification screens.
 class LoadFailedView extends StatelessWidget {
   const LoadFailedView({
     super.key,
@@ -270,25 +278,14 @@ class LoadFailedView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        ProblemBanner(
-          title: 'Something went wrong while loading.',
-          message: message,
-        ),
-        const SizedBox(height: AppSpacing.s12),
-        AppButton(
-          onPressed: onRetry,
-          isSecondary: true,
-          child: const Text('Try again'),
-        ),
-      ],
-    );
+    return ErrorState(message: message, onRetry: onRetry);
   }
 }
 
 /// A centred spinner with a short line under it.
+///
+/// Only for work the user started (e.g. "Reserving your slots"). For list or
+/// detail data use skeletons ([AppSkeletonList]).
 class LoadingView extends StatelessWidget {
   const LoadingView({super.key, required this.label});
 
@@ -312,6 +309,26 @@ class LoadingView extends StatelessWidget {
   }
 }
 
+/// A step's list while it loads: choice-tile shaped placeholders, announced
+/// to screen readers as [label].
+class StepSkeleton extends StatelessWidget {
+  const StepSkeleton({super.key, required this.label, this.count = 3});
+
+  final String label;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppSkeletonList(
+      semanticLabel: label,
+      itemCount: count,
+      shrinkWrap: true,
+      padding: EdgeInsets.zero,
+      itemBuilder: (_, _) => const SkeletonCard(lines: 1, showChip: false),
+    );
+  }
+}
+
 /// Back and next, at the bottom of a step.
 class WizardActions extends StatelessWidget {
   const WizardActions({
@@ -321,6 +338,7 @@ class WizardActions extends StatelessWidget {
     this.onBack,
     this.backLabel = 'Back',
     this.isLoading = false,
+    this.needsConnection = false,
   });
 
   final VoidCallback? onNext;
@@ -329,25 +347,138 @@ class WizardActions extends StatelessWidget {
   final String backLabel;
   final bool isLoading;
 
+  /// Next sends something to the server (confirm, pay): offline it is
+  /// disabled, with a note saying why (read-only offline mode, R023).
+  final bool needsConnection;
+
   @override
   Widget build(BuildContext context) {
+    if (!needsConnection) return _build(onNext, offline: false);
+    return Consumer(
+      builder: (context, ref, _) {
+        final offline = ref.watch(isOfflineProvider);
+        return _build(offline ? null : onNext, offline: offline);
+      },
+    );
+  }
+
+  Widget _build(VoidCallback? next, {required bool offline}) {
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacing.s24),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (onBack != null) ...[
-            AppTextButton(onPressed: onBack, child: Text(backLabel)),
-            const SizedBox(width: AppSpacing.s8),
-          ],
-          Expanded(
-            child: AppButton(
-              onPressed: onNext,
-              isLoading: isLoading,
-              child: Text(nextLabel),
-            ),
+          Row(
+            children: [
+              if (onBack != null) ...[
+                AppTextButton(onPressed: onBack, child: Text(backLabel)),
+                const SizedBox(width: AppSpacing.s8),
+              ],
+              Expanded(
+                child: AppButton(
+                  onPressed: next,
+                  isLoading: isLoading,
+                  child: Text(nextLabel),
+                ),
+              ),
+            ],
           ),
+          if (offline) const OfflineActionNote(show: true),
         ],
       ),
+    );
+  }
+}
+
+/// How many choices a list needs before it gets a search box.
+const int kSearchThreshold = 5;
+
+/// A list of choices that can be narrowed by typing, once it is long enough
+/// to need it ([kSearchThreshold]). [matches] says whether an item fits the
+/// typed text (already lower-cased and trimmed).
+class SearchableChoices<T> extends StatefulWidget {
+  const SearchableChoices({
+    super.key,
+    required this.items,
+    required this.matches,
+    required this.itemBuilder,
+    required this.searchLabel,
+    this.noMatchText = 'Nothing matches your search.',
+  });
+
+  final List<T> items;
+  final bool Function(T item, String query) matches;
+  final Widget Function(BuildContext context, T item) itemBuilder;
+
+  /// "Search services": the field's label, also read by screen readers.
+  final String searchLabel;
+  final String noMatchText;
+
+  @override
+  State<SearchableChoices<T>> createState() => _SearchableChoicesState<T>();
+}
+
+class _SearchableChoicesState<T> extends State<SearchableChoices<T>> {
+  final TextEditingController _query = TextEditingController();
+
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final searchable = widget.items.length > kSearchThreshold;
+    final query = _query.text.trim().toLowerCase();
+    final shown = query.isEmpty
+        ? widget.items
+        : [
+            for (final item in widget.items)
+              if (widget.matches(item, query)) item,
+          ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (searchable) ...[
+          TextField(
+            controller: _query,
+            onChanged: (_) => setState(() {}),
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              labelText: widget.searchLabel,
+              prefixIcon: const Icon(Icons.search),
+              border: const OutlineInputBorder(),
+              suffixIcon: query.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Clear search',
+                      icon: const Icon(Icons.close),
+                      onPressed: () => setState(_query.clear),
+                    ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.s12),
+        ],
+        if (shown.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.s16),
+            child: Text(
+              widget.noMatchText,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          )
+        else
+          for (final item in shown)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.s12),
+              child: widget.itemBuilder(context, item),
+            ),
+      ],
     );
   }
 }

@@ -1,30 +1,53 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../core/theme/app_styles.dart';
 
+/// The app's main button: full-width friendly, 52 px tall, BOQ
+/// blue. [isSecondary] gives a quiet tonal button; [isDestructive] a red one
+/// for actions that delete or cancel. [isLoading] swaps the label for a
+/// spinner and disables the button. A press gives a light haptic tick.
 class AppButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final Widget child;
   final bool isSecondary;
+  final bool isDestructive;
   final bool isLoading;
+
+  /// Optional leading icon.
+  final IconData? icon;
 
   const AppButton({
     super.key,
     required this.onPressed,
     required this.child,
     this.isSecondary = false,
+    this.isDestructive = false,
     this.isLoading = false,
+    this.icon,
   });
+
+  void _press() {
+    HapticFeedback.lightImpact();
+    onPressed?.call();
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    final color = isSecondary
-        ? theme.colorScheme.surfaceContainerHigh
-        : theme.colorScheme.primary;
-    final onColor = isSecondary
-        ? theme.colorScheme.onSurface
-        : theme.colorScheme.onPrimary;
+    final scheme = theme.colorScheme;
+    final Color color;
+    final Color onColor;
+    if (isDestructive) {
+      color = scheme.error;
+      onColor = scheme.onError;
+    } else if (isSecondary) {
+      color = scheme.surfaceContainerHigh;
+      onColor = scheme.onSurface;
+    } else {
+      color = scheme.primary;
+      onColor = scheme.onPrimary;
+    }
 
     return Semantics(
       button: true,
@@ -32,10 +55,10 @@ class AppButton extends StatelessWidget {
       child: AnimatedContainer(
         duration: AppMotion.durationFast,
         curve: AppMotion.enterCurve,
-        height: 56,
+        height: AppSizes.buttonHeight,
         decoration: BoxDecoration(borderRadius: AppRadii.smallRadius),
         child: FilledButton(
-          onPressed: isLoading ? null : onPressed,
+          onPressed: isLoading || onPressed == null ? null : _press,
           style: FilledButton.styleFrom(
             backgroundColor: color,
             foregroundColor: onColor,
@@ -55,11 +78,20 @@ class AppButton extends StatelessWidget {
                   ),
                 )
               : DefaultTextStyle(
-                  style: theme.textTheme.bodyLarge!.copyWith(
+                  style: theme.textTheme.labelLarge!.copyWith(
                     color: onColor,
                     fontWeight: FontWeight.w600,
                   ),
-                  child: child,
+                  child: icon == null
+                      ? child
+                      : Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(icon, size: AppSizes.iconSmall + 2),
+                            const SizedBox(width: AppSpacing.s8),
+                            Flexible(child: child),
+                          ],
+                        ),
                 ),
         ),
       ),
@@ -85,7 +117,7 @@ class AppTextButton extends StatelessWidget {
       onPressed: onPressed,
       style: TextButton.styleFrom(
         foregroundColor: theme.colorScheme.primary,
-        minimumSize: const Size(48, 48), // Accessibility minimum
+        minimumSize: const Size(AppSizes.minTapTarget, AppSizes.minTapTarget),
         shape: RoundedRectangleBorder(borderRadius: AppRadii.smallRadius),
         textStyle: theme.textTheme.bodyLarge?.copyWith(
           fontWeight: FontWeight.w600,

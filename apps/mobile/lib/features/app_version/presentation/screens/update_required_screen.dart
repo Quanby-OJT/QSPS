@@ -3,6 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile/features/app_version/presentation/providers/version_gate_provider.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:mobile/shared/widgets/app_toast.dart';
+import 'package:mobile/features/auth/presentation/widgets/auth_layout.dart';
+import 'package:mobile/core/theme/app_styles.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// Opens a store address outside the app. Overridden in tests.
 final storeLauncherProvider = Provider<Future<bool> Function(Uri)>(
@@ -21,7 +25,6 @@ class UpdateRequiredScreen extends ConsumerWidget {
     WidgetRef ref,
     String url,
   ) async {
-    final messenger = ScaffoldMessenger.of(context);
     var opened = false;
     try {
       opened = await ref.read(storeLauncherProvider)(Uri.parse(url));
@@ -29,9 +32,9 @@ class UpdateRequiredScreen extends ConsumerWidget {
       opened = false;
     }
     if (!opened) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Could not open the store.')),
-      );
+      // The screen stays (it cannot be left), so the context is still here.
+      if (!context.mounted) return;
+      AppToast.error(context, 'Could not open the store.');
     }
   }
 
@@ -45,42 +48,35 @@ class UpdateRequiredScreen extends ConsumerWidget {
       child: Scaffold(
         body: SafeArea(
           child: Padding(
-            padding: const EdgeInsets.all(24),
+            padding: AuthStyles.padding(context),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Icon(
-                  Icons.system_update_alt,
-                  size: 64,
-                  color: theme.colorScheme.primary,
-                ),
-                const SizedBox(height: 24),
-                Text(
-                  'Update required',
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
+                const AuthHeroIcon(icon: Icons.system_update_alt),
+                const SizedBox(height: AppSpacing.s24),
+                AppText(
+                  AppString.updateRequired,
+                  style: AuthStyles.title(theme),
                   textAlign: TextAlign.center,
                 ),
-                const SizedBox(height: 12),
-                Text(
-                  'This version of QSPS is no longer supported. '
-                  'Update the app to continue.',
-                  style: theme.textTheme.bodyLarge,
+                const SizedBox(height: AppSpacing.s12),
+                AppText(
+                  AppString.thisVersionOfQspsIsNo,
+                  style: AuthStyles.subtitle(theme),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 32),
                 if (storeUrl != null)
                   AppButton(
                     onPressed: () => _openStore(context, ref, storeUrl),
-                    child: const Text('Update now'),
+                    child: const AppText(AppString.updateNow),
                   )
                 else
-                  Text(
-                    'Open the app store on your phone and update QSPS.',
+                  AppText(
+                    AppString.openTheAppStoreOnYour,
                     style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
                     textAlign: TextAlign.center,
                   ),
@@ -88,7 +84,7 @@ class UpdateRequiredScreen extends ConsumerWidget {
                 AppTextButton(
                   onPressed: () =>
                       ref.read(versionGateProvider.notifier).recheck(),
-                  child: const Text('Check again'),
+                  child: const AppText(AppString.checkAgain),
                 ),
               ],
             ),

@@ -1,13 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mobile/core/widgets/offline_banner.dart';
 import 'package:mobile/core/theme/app_styles.dart';
 import 'package:mobile/features/bookings/data/booking_format.dart';
 import 'package:mobile/features/bookings/data/booking_models.dart';
 import 'package:mobile/features/bookings/presentation/providers/bookings_providers.dart';
+import 'package:mobile/features/bookings/presentation/widgets/cancel_booking_button.dart';
 import 'package:mobile/features/bookings/presentation/widgets/reschedule_launcher.dart';
 import 'package:mobile/features/payments/presentation/widgets/pay_launcher.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
+import 'package:mobile/shared/widgets/app_states.dart';
+import 'package:mobile/shared/layout/app_layout.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// The client's booking awaiting payment, on the Home tab, with a way to move
 /// each of its items to another time. Nothing is shown when there is none.
@@ -17,33 +22,31 @@ class UnpaidBookingCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final unpaid = ref.watch(unpaidBookingProvider);
-    final theme = Theme.of(context);
+
+    // A failed check shows an inline error with Try again
+    // instead of the card silently disappearing.
+    Widget failed() => Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.s12),
+      child: ErrorState(
+        compact: true,
+        message: 'Could not check for a booking awaiting payment.',
+        onRetry: () => ref.invalidate(unpaidBookingProvider),
+      ),
+    );
 
     return unpaid.when(
-      loading: () => const SizedBox.shrink(),
-      error: (_, _) => const SizedBox.shrink(),
+      // Quiet while it loads: most users have no unpaid booking, so a big
+      // placeholder would only flash and vanish. A slim line marks the spot.
+      loading: () => Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.s12),
+        child: Semantics(
+          label: 'Checking for a booking awaiting payment',
+          child: const SkeletonCard(lines: 1, showChip: false),
+        ),
+      ),
+      error: (_, _) => failed(),
       data: (lookup) {
-        if (lookup.failed) {
-          return Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.s12),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Could not check for a booking awaiting payment.',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.error,
-                    ),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () => ref.invalidate(unpaidBookingProvider),
-                  child: const Text('Try again'),
-                ),
-              ],
-            ),
-          );
-        }
+        if (lookup.failed) return failed();
         final booking = lookup.data;
         if (booking == null) return const SizedBox.shrink();
         return Padding(
@@ -77,8 +80,8 @@ class _UnpaidDetails extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  'Booking awaiting payment',
+                child: AppText(
+                  AppString.bookingAwaitingPayment,
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -91,17 +94,19 @@ class _UnpaidDetails extends StatelessWidget {
               ),
             ],
           ),
-          Text(
-            'Reference Number',
+          AppText(
+            AppString.referenceNumber,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
-          SelectableText(
-            booking.referenceNumber,
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.5,
+          MinTapHeight(
+            child: SelectableText(
+              booking.referenceNumber,
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.5,
+              ),
             ),
           ),
           const Divider(height: AppSpacing.s24),
@@ -111,31 +116,37 @@ class _UnpaidDetails extends StatelessWidget {
               child: _ItemRow(booking: booking, item: item),
             ),
           Text(
-            'Total ${formatPesos(booking.totalCentavos)}',
+            context.l10n.total2(formatPesos(booking.totalCentavos)),
             style: theme.textTheme.bodyLarge?.copyWith(
               fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: AppSpacing.s8),
           if (booking.payOnsite)
-            Text(
-              'You chose to pay at the BOQ cashier. Arrive early: an unpaid '
-              'booking is cancelled shortly before its slot starts.',
+            AppText(
+              AppString.youChoseToPayAtThe,
               style: theme.textTheme.bodyMedium,
             )
           else if (deadline != null)
             Text(
-              'Pay by ${deadlineLabel(deadline)} or the booking is cancelled '
-              'and the slot is released.',
+              context.l10n.payByOrTheBookingIs(deadlineLabel(deadline)),
               style: theme.textTheme.bodyMedium,
             ),
           if (booking.totalCentavos > 0) ...[
             const SizedBox(height: AppSpacing.s12),
             AppButton(
               onPressed: () => openPayment(context, booking),
-              child: const Text('Pay online'),
+              child: const AppText(AppString.payOnline),
             ),
           ],
+          if (booking.isPendingPayment) ...[
+            const SizedBox(height: AppSpacing.s4),
+            CancelBookingButton(
+              bookingId: booking.id,
+              referenceNumber: booking.referenceNumber,
+            ),
+          ],
+          const OfflineActionNote(),
         ],
       ),
     );
@@ -173,7 +184,7 @@ class _ItemRow extends StatelessWidget {
                 ),
               ),
               Text(
-                'Rescheduled ${item.rescheduleCount} $times',
+                context.l10n.rescheduled(item.rescheduleCount, times),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -186,7 +197,7 @@ class _ItemRow extends StatelessWidget {
             padding: const EdgeInsets.only(left: AppSpacing.s8),
             child: OutlinedButton(
               onPressed: () => openReschedule(context, booking, item),
-              child: const Text('Reschedule'),
+              child: const AppText(AppString.reschedule),
             ),
           ),
       ],

@@ -1,4 +1,4 @@
-import 'package:awesome_snackbar_content/awesome_snackbar_content.dart';
+import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:mobile/features/auth/presentation/utils/auth_error_message.dart';
 import 'package:mobile/features/auth/presentation/utils/auth_validation.dart';
@@ -9,8 +9,12 @@ import 'package:mobile/features/auth/presentation/widgets/turnstile_captcha.dart
 import 'package:mobile/core/constants/captcha_constants.dart';
 import 'package:mobile/core/constants/privacy_notice_constants.dart';
 import 'package:mobile/core/navigation/app_router.dart';
+import 'package:mobile/shared/widgets/app_form.dart';
 import 'package:mobile/shared/widgets/app_text_field.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
+import 'package:mobile/shared/widgets/app_dialog.dart';
+import 'package:mobile/features/auth/presentation/widgets/auth_layout.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
@@ -19,14 +23,13 @@ class RegisterScreen extends ConsumerStatefulWidget {
   ConsumerState<RegisterScreen> createState() => _RegisterScreenState();
 }
 
-class _RegisterScreenState extends ConsumerState<RegisterScreen> {
+class _RegisterScreenState extends ConsumerState<RegisterScreen>
+    with SubmitGuard {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
-  bool _obscurePassword = true;
-  bool _obscureConfirmPassword = true;
 
   /// The Privacy Notice box. The backend refuses a sign-up without the
   /// notice version, so the form does not submit until it is ticked.
@@ -58,8 +61,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     super.dispose();
   }
 
-  Future<void> _handleSignUp() async {
-    final formValid = _formKey.currentState!.validate();
+  /// One request at a time, however often Sign Up or Done is pressed.
+  Future<void> _handleSignUp() => guardSubmit(_signUp);
+
+  Future<void> _signUp() async {
+    if (ref.read(authStateProvider).isLoading) return;
+    final formValid = AppForm.validateAndReveal(_formKey);
     if (!_acceptedPrivacy) setState(() => _showPrivacyError = true);
     if (!formValid || !_acceptedPrivacy) return;
     if (!_captchaReady) return;
@@ -80,98 +87,66 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     final authState = ref.read(authStateProvider);
     if (authState.hasError) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            elevation: 0,
-            behavior: SnackBarBehavior.floating,
-            backgroundColor: Colors.transparent,
-            content: AwesomeSnackbarContent(
-              title: 'Sign Up Failed',
-              message: authErrorMessage(authState.error),
-              contentType: ContentType.failure,
-            ),
-          ),
-        );
+      AppToast.error(
+        context,
+        authErrorMessage(authState.error),
+        title: 'Sign up failed',
+      );
     } else if (authState.hasValue && authState.value == null) {
       // No session and no error: the account must verify its email first.
       // The address travels as route data, not in the route's address, so
       // it never lands in navigation logs or analytics.
       if (!context.mounted) return;
+      AppForm.finishAutofill();
       context.push(AppRoutes.checkEmail, extra: _emailController.text.trim());
     } else if (authState.hasValue && authState.value != null) {
-      // Sign up succeeded â€“ go_router redirect will handle navigation.
+      // Sign up succeeded: go_router redirect will handle navigation.
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            elevation: 0,
-            behavior: SnackBarBehavior.floating,
-            backgroundColor: Colors.transparent,
-            content: AwesomeSnackbarContent(
-              title: 'Account Created!',
-              message: 'Welcome aboard â€” your account is ready.',
-              contentType: ContentType.success,
-            ),
-          ),
-        );
+      AppForm.finishAutofill();
+      AppToast.success(
+        context,
+        'Welcome aboard. Your account is ready.',
+        title: 'Account created',
+      );
     }
   }
 
   void _showPrivacyNotice() {
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Privacy Notice'),
-        content: const SingleChildScrollView(
-          child: Text(PrivacyNoticeConstants.text),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Close'),
-          ),
-        ],
-      ),
+    AppDialog.info(
+      context,
+      title: 'Privacy Notice',
+      message: PrivacyNoticeConstants.text,
+      icon: Icons.privacy_tip_outlined,
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authStateProvider);
-    final isLoading = authState.isLoading;
+    final isLoading = authState.isLoading || isSubmitting;
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Create Account')),
+      appBar: AppBar(title: const AppText(AppString.createAccount)),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Form(
-              key: _formKey,
+            padding: AuthStyles.padding(context),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            child: AppForm(
+              formKey: _formKey,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    'Join QSPS',
-                    style: theme.textTheme.headlineLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.9),
-                      letterSpacing: -0.5,
-                      height: 1.1,
-                    ),
+                  AppText(
+                    AppString.joinQsps,
+                    style: AuthStyles.title(theme),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 8),
-                  Text(
-                    'Create an account to get started',
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                      height: 1.47,
-                    ),
+                  AppText(
+                    AppString.createAnAccountToGetStarted,
+                    style: AuthStyles.subtitle(theme),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 48),
@@ -179,14 +154,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     controller: _nameController,
                     textInputAction: TextInputAction.next,
                     autofillHints: const [AutofillHints.name],
+                    textCapitalization: TextCapitalization.words,
                     labelText: 'Name',
                     prefixIcon: const Icon(Icons.person_outlined),
-                    validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
-                        return 'Name is required';
-                      }
-                      return null;
-                    },
+                    validator: AuthValidation.name,
                   ),
                   const SizedBox(height: 12),
                   AppTextField(
@@ -196,74 +167,31 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     autofillHints: const [AutofillHints.email],
                     labelText: 'Email',
                     prefixIcon: const Icon(Icons.email_outlined),
-                    validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
-                        return 'Email is required';
-                      }
-                      if (!value.contains('@')) {
-                        return 'Enter a valid email';
-                      }
-                      return null;
-                    },
+                    validator: AuthValidation.email,
                   ),
                   const SizedBox(height: 12),
                   AppTextField(
                     controller: _passwordController,
-                    obscureText: _obscurePassword,
+                    isPassword: true,
                     textInputAction: TextInputAction.next,
                     autofillHints: const [AutofillHints.newPassword],
                     labelText: 'Password',
+                    helperText: AuthValidation.passwordRules,
                     prefixIcon: const Icon(Icons.lock_outlined),
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _obscurePassword
-                            ? Icons.visibility_off
-                            : Icons.visibility,
-                      ),
-                      onPressed: () {
-                        setState(() {
-                          _obscurePassword = !_obscurePassword;
-                        });
-                      },
-                    ),
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return 'Password is required';
-                      }
-                      if (value.length < AuthValidation.passwordMinLength) {
-                        return AuthValidation.password(value);
-                      }
-                      return null;
-                    },
+                    validator: AuthValidation.password,
                   ),
                   const SizedBox(height: 12),
                   AppTextField(
                     controller: _confirmPasswordController,
-                    obscureText: _obscureConfirmPassword,
+                    isPassword: true,
                     textInputAction: TextInputAction.done,
+                    autofillHints: const [AutofillHints.newPassword],
                     labelText: 'Confirm Password',
                     prefixIcon: const Icon(Icons.lock_outlined),
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _obscureConfirmPassword
-                            ? Icons.visibility_off
-                            : Icons.visibility,
-                      ),
-                      onPressed: () {
-                        setState(() {
-                          _obscureConfirmPassword = !_obscureConfirmPassword;
-                        });
-                      },
+                    validator: (value) => AuthValidation.confirmPassword(
+                      value,
+                      _passwordController.text,
                     ),
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return 'Please confirm your password';
-                      }
-                      if (value != _passwordController.text) {
-                        return 'Passwords do not match';
-                      }
-                      return null;
-                    },
                     onFieldSubmitted: (_) => _handleSignUp(),
                   ),
                   const SizedBox(height: 16),
@@ -277,8 +205,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           }),
                     controlAffinity: ListTileControlAffinity.leading,
                     contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      'I have read and accept the Privacy Notice',
+                    title: AppText(
+                      AppString.iHaveReadAndAcceptThe,
                       style: theme.textTheme.bodyMedium,
                     ),
                   ),
@@ -286,14 +214,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     alignment: Alignment.centerLeft,
                     child: AppTextButton(
                       onPressed: _showPrivacyNotice,
-                      child: const Text('Read the Privacy Notice'),
+                      child: const AppText(AppString.readThePrivacyNotice),
                     ),
                   ),
                   if (_showPrivacyError)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
-                      child: Text(
-                        'Please accept the Privacy Notice to create an account.',
+                      child: AppText(
+                        AppString.pleaseAcceptThePrivacyNoticeTo,
                         style: theme.textTheme.labelMedium?.copyWith(
                           color: theme.colorScheme.error,
                         ),
@@ -312,23 +240,22 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         ? null
                         : _handleSignUp,
                     isLoading: isLoading,
-                    child: const Text('Sign Up'),
+                    child: const AppText(AppString.signUp),
                   ),
                   const SizedBox(height: 24),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Text(
-                        'Already have an account?',
+                      AppText(
+                        AppString.alreadyHaveAnAccount,
                         style: theme.textTheme.bodyLarge?.copyWith(
-                          color: theme.colorScheme.onSurface.withValues(
-                            alpha: 0.6,
-                          ),
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
                       AppTextButton(
                         onPressed: () => context.pop(),
-                        child: const Text('Sign In'),
+                        child: const AppText(AppString.signIn),
                       ),
                     ],
                   ),

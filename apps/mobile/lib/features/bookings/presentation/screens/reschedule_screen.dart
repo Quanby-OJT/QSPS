@@ -1,4 +1,3 @@
-import 'package:awesome_snackbar_content/awesome_snackbar_content.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,8 +8,10 @@ import 'package:mobile/features/bookings/presentation/providers/bookings_provide
 import 'package:mobile/features/bookings/presentation/providers/reschedule_controller.dart';
 import 'package:mobile/features/bookings/presentation/widgets/steps/slot_step.dart';
 import 'package:mobile/features/bookings/presentation/widgets/wizard_common.dart';
-import 'package:mobile/shared/utils/show_app_snack.dart';
+import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
+import 'package:mobile/shared/layout/app_layout.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// Reschedule one booked item to another open slot for the same Service and
 /// location (MOB-2, BKG-5). Closes with the updated Booking when it moved.
@@ -36,11 +37,11 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
   Future<void> _confirm() async {
     final updated = await ref.read(rescheduleProvider.notifier).confirm();
     if (updated == null || !mounted) return;
-    showAppSnack(
+    AppToast.show(
       context,
       title: 'Rescheduled',
       message: '${widget.args.item.serviceName} has a new time.',
-      type: ContentType.success,
+      type: AppToastType.success,
     );
     context.pop(updated);
   }
@@ -55,27 +56,28 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
     return PopScope(
       canPop: !state.submitting,
       child: Scaffold(
-        appBar: AppBar(title: const Text('Reschedule')),
+        appBar: AppBar(title: const AppText(AppString.reschedule)),
         body: SafeArea(
           child: args == null
               ? const LoadingView(label: 'Loading')
               : SingleChildScrollView(
-                  padding: const EdgeInsets.all(AppSpacing.s24),
+                  padding: contentPadding(context, vertical: AppSpacing.s24),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _CurrentSlotCard(args: args),
                       const SizedBox(height: AppSpacing.s16),
-                      Text(
-                        'Choose a new date and time',
+                      AppText(
+                        AppString.chooseANewDateAndTime,
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Only open times at ${args.item.locationName} are '
-                        'shown. Times are Philippine time.',
+                        context.l10n.onlyOpenTimesAtAreShown(
+                          args.item.locationName,
+                        ),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -109,6 +111,7 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
                         onNext: state.slot == null ? null : _confirm,
                         isLoading: state.submitting,
                         nextLabel: 'Confirm reschedule',
+                        needsConnection: true,
                       ),
                     ],
                   ),
@@ -142,13 +145,19 @@ class _CurrentSlotCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Now: ${slotDetail(item.locationName, item.startsAt, item.endsAt)}',
+            context.l10n.now(
+              slotDetail(item.locationName, item.startsAt, item.endsAt),
+            ),
             style: theme.textTheme.bodyMedium,
           ),
           const SizedBox(height: AppSpacing.s8),
           Text(
-            'Reschedules used on this item: ${item.rescheduleCount}'
-            '${limit == null ? '' : ' of $limit'}',
+            limit == null
+                ? context.l10n.reschedulesUsed(item.rescheduleCount)
+                : context.l10n.reschedulesUsedOfLimit(
+                    item.rescheduleCount,
+                    limit,
+                  ),
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -176,7 +185,8 @@ class _Availability extends ConsumerWidget {
     final availability = ref.watch(slotAvailabilityProvider(query));
 
     return availability.when(
-      loading: () => const LoadingView(label: 'Loading available times'),
+      loading: () =>
+          const StepSkeleton(label: 'Loading available times', count: 4),
       error: (_, _) => LoadFailedView(
         message: 'The available times could not be loaded.',
         onRetry: () => ref.invalidate(slotAvailabilityProvider(query)),

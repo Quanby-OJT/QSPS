@@ -4,12 +4,15 @@ import 'package:mobile/features/push/presentation/providers/push_providers.dart'
 import 'package:mobile/services/notifications/notification_service.dart';
 import 'package:mobile/shared/widgets/section_header.dart';
 import 'package:mobile/shared/widgets/settings_group.dart';
+import 'package:mobile/shared/widgets/app_toast.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// The push notification switch on the Settings tab (MOB-5).
 ///
 /// On: the phone is registered for booking, payment and document alerts. Off:
-/// the phone is removed from the server, so nothing more is sent to it. Hidden
-/// in a build without Firebase configuration.
+/// the phone is removed from the server, so nothing more is sent to it, and
+/// the realtime connection closes. Hidden in a build with neither Firebase
+/// configuration nor realtime notifications.
 class PushSettingsTile extends ConsumerStatefulWidget {
   const PushSettingsTile({super.key});
 
@@ -23,36 +26,31 @@ class _PushSettingsTileState extends ConsumerState<PushSettingsTile> {
 
   Future<void> _change(bool value) async {
     final registration = ref.read(pushRegistrationProvider);
-    final messenger = ScaffoldMessenger.of(context);
     setState(() {
       _saving = true;
       _on = value;
     });
     try {
       final allowed = await registration.setEnabled(value);
+      // Realtime notifications follow the same switch.
+      await ref.read(realtimeNotificationsProvider)?.setEnabled(value);
       if (value && !allowed) {
-        messenger.showSnackBar(
-          SnackBar(
-            content: const Text(
+        AppToast.show(
+          mounted ? context : null,
+          type: AppToastType.warning,
+          message:
               'Notifications are off for QSPS on this phone. '
               'Turn them on in your phone settings.',
-            ),
-            action: SnackBarAction(
-              label: 'Settings',
-              onPressed: NotificationService.instance.openSystemSettings,
-            ),
-          ),
+          actionLabel: 'Settings',
+          onAction: NotificationService.instance.openSystemSettings,
         );
       }
     } catch (_) {
       if (mounted) setState(() => _on = !value);
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Push notifications could not be changed. Check your internet '
-            'and try again.',
-          ),
-        ),
+      AppToast.error(
+        mounted ? context : null,
+        'Push notifications could not be changed. Check your internet '
+        'and try again.',
       );
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -77,11 +75,8 @@ class _PushSettingsTileState extends ConsumerState<PushSettingsTile> {
               type: MaterialType.transparency,
               child: SwitchListTile(
                 secondary: const Icon(Icons.notifications_active_outlined),
-                title: const Text('Booking and payment alerts'),
-                subtitle: const Text(
-                  'A notification on this phone when your booking, payment '
-                  'or document changes',
-                ),
+                title: const AppText(AppString.bookingAndPaymentAlerts),
+                subtitle: const AppText(AppString.aNotificationOnThisPhoneWhen),
                 value: on,
                 onChanged: _saving ? null : _change,
               ),

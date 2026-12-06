@@ -10,6 +10,9 @@ import 'package:mobile/features/verification/presentation/providers/verification
 import 'package:mobile/features/verification/presentation/screens/verification_screen.dart';
 import 'package:mobile/features/verification/presentation/widgets/scanner_types.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
+import 'package:mobile/core/theme/app_colors.dart';
+import 'package:mobile/shared/layout/app_layout.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// Scans the QR code on a Bureau of Quarantine document and shows whether the
 /// document is genuine.
@@ -81,7 +84,7 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> {
     final buildScanner = ref.watch(scannerViewBuilderProvider);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Verify a document'),
+        title: const AppText(AppString.verifyADocument),
         actions: [
           IconButton(
             tooltip: 'Type the code instead',
@@ -90,7 +93,7 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> {
           ),
         ],
       ),
-      backgroundColor: Colors.black,
+      backgroundColor: AppColors.of(context).cameraBackground,
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -128,6 +131,7 @@ class _ScanFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = AppColors.of(context);
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -136,18 +140,18 @@ class _ScanFrame extends StatelessWidget {
           height: 240,
           decoration: BoxDecoration(
             borderRadius: AppRadii.mediumRadius,
-            border: Border.all(color: Colors.white, width: 3),
+            border: Border.all(color: colors.onCamera, width: 3),
           ),
         ),
         const SizedBox(height: AppSpacing.s16),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s24),
-          child: Text(
-            'Point the camera at the QR code on the document.',
+          child: AppText(
+            AppString.pointTheCameraAtTheQr,
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium?.copyWith(
-              color: Colors.white,
-              shadows: const [Shadow(blurRadius: 4)],
+              color: colors.onCamera,
+              shadows: [Shadow(blurRadius: 4, color: colors.cameraBackground)],
             ),
           ),
         ),
@@ -191,7 +195,7 @@ class _ProblemView extends StatelessWidget {
       color: theme.colorScheme.surface,
       child: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.s24),
+          padding: contentPadding(context, vertical: AppSpacing.s24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -217,13 +221,16 @@ class _ProblemView extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.s24),
               if (problem != ScannerProblem.unsupported) ...[
-                AppButton(onPressed: onRetry, child: const Text('Try again')),
+                AppButton(
+                  onPressed: onRetry,
+                  child: const AppText(AppString.tryAgain),
+                ),
                 const SizedBox(height: AppSpacing.s8),
               ],
               AppButton(
                 onPressed: onTypeInstead,
                 isSecondary: true,
-                child: const Text('Type the code instead'),
+                child: const AppText(AppString.typeTheCodeInstead),
               ),
             ],
           ),

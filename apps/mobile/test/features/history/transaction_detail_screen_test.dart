@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile/core/navigation/app_router.dart';
@@ -82,7 +83,7 @@ Future<void> pump(
     ProviderScope(
       overrides: [
         historyRepositoryProvider.overrideWithValue(repository),
-        historyCacheProvider.overrideWith((ref) async => HistoryCache(prefs)),
+        historyCacheProvider.overrideWith((ref) async => HistoryCache()),
         currentUserProvider.overrideWithValue(_user),
       ],
       child: MaterialApp.router(routerConfig: router),
@@ -111,6 +112,7 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
     prefs = await SharedPreferences.getInstance();
     repository = FakeHistoryRepository();
   });
@@ -296,14 +298,13 @@ void main() {
     'with no connection a booking viewed before still shows its QR code',
     (tester) async {
       await HistoryCache(
-        prefs,
         now: () => DateTime.utc(2026, 12, 2, 1),
       ).write('user-1', 'booking.98', detailJson());
       repository.onDetail = (_) async => throw const HistoryNetworkFailure();
       await pump(tester, repository);
 
       expect(
-        find.textContaining('Showing your saved copy from'),
+        find.textContaining('Showing your saved copy. Last updated'),
         findsOneWidget,
       );
       expect(find.textContaining('may be out of date'), findsOneWidget);
@@ -318,7 +319,7 @@ void main() {
   testWidgets('a saved copy of an unpaid booking offers no Pay now', (
     tester,
   ) async {
-    await HistoryCache(prefs).write(
+    await HistoryCache().write(
       'user-1',
       'booking.98',
       bareJson(
@@ -337,14 +338,14 @@ void main() {
   testWidgets(
     'a booking that is not the client\'s says so, with no saved copy',
     (tester) async {
-      await HistoryCache(prefs).write('user-1', 'booking.98', detailJson());
+      await HistoryCache().write('user-1', 'booking.98', detailJson());
       repository.onDetail = (_) async =>
           throw refusal('Booking not found', 404);
       await pump(tester, repository);
 
       expect(find.text('Booking not found'), findsOneWidget);
       expect(find.byType(QrImageView), findsNothing);
-      expect(prefs.getKeys().where((k) => k.contains('booking.98')), isEmpty);
+      expect(await HistoryCache().read('user-1', 'booking.98'), isNull);
     },
   );
 

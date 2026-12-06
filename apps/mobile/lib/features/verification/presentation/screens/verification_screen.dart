@@ -1,16 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mobile/core/theme/app_colors.dart';
 import 'package:mobile/core/theme/app_styles.dart';
 import 'package:mobile/features/bookings/data/booking_format.dart';
 import 'package:mobile/features/bookings/data/manila_time.dart';
 import 'package:mobile/features/bookings/presentation/widgets/wizard_common.dart';
 import 'package:mobile/features/history/data/history_labels.dart';
 import 'package:mobile/features/history/presentation/widgets/history_widgets.dart';
+import 'package:mobile/features/payments/presentation/widgets/payment_brand.dart';
 import 'package:mobile/features/verification/data/verification_models.dart';
 import 'package:mobile/features/verification/presentation/providers/verification_providers.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
+import 'package:mobile/shared/widgets/app_states.dart';
+import 'package:mobile/shared/layout/app_layout.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// What the verification screen needs to open.
 class VerificationArgs {
@@ -30,7 +35,7 @@ class VerificationScreen extends ConsumerWidget {
     final result = ref.watch(verificationProvider(args.request));
 
     Widget failed(String message) => SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpacing.s24),
+      padding: contentPadding(context, vertical: AppSpacing.s24),
       child: LoadFailedView(
         message: message,
         onRetry: () => ref.invalidate(verificationProvider(args.request)),
@@ -38,10 +43,25 @@ class VerificationScreen extends ConsumerWidget {
     );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Verification')),
+      appBar: AppBar(title: const AppText(AppString.verification)),
       body: SafeArea(
         child: result.when(
-          loading: () => const LoadingView(label: 'Checking the document'),
+          // Laid out like the answer: a status banner, then a detail card.
+          loading: () => AppSkeletonList(
+            semanticLabel: 'Checking the document',
+            itemCount: 1,
+            header: const SkeletonCardFrame(
+              child: Row(
+                children: [
+                  AppSkeleton.circle(size: 40),
+                  SizedBox(width: AppSpacing.s12),
+                  Expanded(child: AppSkeleton(height: 18)),
+                ],
+              ),
+            ),
+            itemBuilder: (_, _) =>
+                const SkeletonCard(lines: 5, showChip: false),
+          ),
           error: (_, _) => failed('Something went wrong. Please try again.'),
           data: (lookup) {
             final outcome = lookup.data;
@@ -51,15 +71,14 @@ class VerificationScreen extends ConsumerWidget {
               );
             }
             return SingleChildScrollView(
-              padding: const EdgeInsets.all(AppSpacing.s24),
+              padding: contentPadding(context, vertical: AppSpacing.s24),
               child: switch (outcome) {
                 Verified(:final document) => _VerifiedView(document: document),
                 ReceiptVerified(:final receipt) => _ReceiptView(
                   receipt: receipt,
                 ),
-                NotVerifiable(:final message) => _NotVerifiableView(
-                  message: message,
-                ),
+                NotVerifiable(:final message, :final title) =>
+                  _NotVerifiableView(title: title, message: message),
               },
             );
           },
@@ -70,8 +89,9 @@ class VerificationScreen extends ConsumerWidget {
 }
 
 class _NotVerifiableView extends StatelessWidget {
-  const _NotVerifiableView({required this.message});
+  const _NotVerifiableView({required this.title, required this.message});
 
+  final String title;
   final String message;
 
   @override
@@ -83,7 +103,7 @@ class _NotVerifiableView extends StatelessWidget {
         Icon(Icons.help_outline, size: 56, color: theme.colorScheme.error),
         const SizedBox(height: AppSpacing.s12),
         Text(
-          'Cannot verify this code',
+          title,
           textAlign: TextAlign.center,
           style: theme.textTheme.titleLarge?.copyWith(
             fontWeight: FontWeight.w700,
@@ -98,7 +118,7 @@ class _NotVerifiableView extends StatelessWidget {
         const SizedBox(height: AppSpacing.s24),
         AppButton(
           onPressed: () => context.pop(),
-          child: const Text('Try again'),
+          child: const AppText(AppString.tryAgain),
         ),
       ],
     );
@@ -158,8 +178,8 @@ class _VerifiedView extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.s8),
-        Text(
-          'The holder\'s name is partly hidden to protect their privacy.',
+        AppText(
+          AppString.theHolderSNameIsPartly,
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -167,7 +187,7 @@ class _VerifiedView extends StatelessWidget {
         const SizedBox(height: AppSpacing.s24),
         AppButton(
           onPressed: () => context.pop(),
-          child: const Text('Scan another document'),
+          child: const AppText(AppString.scanAnotherDocument),
         ),
       ],
     );
@@ -182,14 +202,11 @@ class _ReceiptView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final color = receipt.isValid
-        ? Colors.green.shade700
-        : Colors.amber.shade800;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _Banner(
-          color: color,
+          tone: receipt.isValid ? StatusTone.good : StatusTone.waiting,
           icon: receipt.isValid
               ? Icons.verified_outlined
               : Icons.history_toggle_off,
@@ -198,6 +215,17 @@ class _ReceiptView extends StatelessWidget {
               ? 'This receipt was issued by the Bureau of Quarantine.'
               : 'The payment for this receipt was refunded.',
         ),
+        if (receipt.isSimulated) ...[
+          const SizedBox(height: AppSpacing.s12),
+          const Align(alignment: Alignment.centerLeft, child: DemoMarker()),
+          const SizedBox(height: AppSpacing.s4),
+          AppText(
+            AppString.thisIsADemoReceiptNo,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
         const SizedBox(height: AppSpacing.s16),
         AppCard(
           padding: const EdgeInsets.all(AppSpacing.s16),
@@ -216,8 +244,8 @@ class _ReceiptView extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.s8),
-        Text(
-          'An e-Receipt carries no personal details.',
+        AppText(
+          AppString.anEReceiptCarriesNoPersonal,
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -225,7 +253,7 @@ class _ReceiptView extends StatelessWidget {
         const SizedBox(height: AppSpacing.s24),
         AppButton(
           onPressed: () => context.pop(),
-          child: const Text('Scan another code'),
+          child: const AppText(AppString.scanAnotherCode),
         ),
       ],
     );
@@ -239,27 +267,30 @@ class _StatusBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final tone = documentTone(document.status);
-    final (Color color, IconData icon, String headline) = switch (tone) {
+    final (
+      StatusTone bannerTone,
+      IconData icon,
+      String headline,
+    ) = switch (tone) {
       StatusTone.good => (
-        Colors.green.shade700,
+        StatusTone.good,
         Icons.verified_outlined,
         'Valid document',
       ),
       StatusTone.bad => (
-        theme.colorScheme.error,
+        StatusTone.bad,
         Icons.gpp_bad_outlined,
         document.status == 'expired' ? 'Expired document' : 'Revoked document',
       ),
       _ => (
-        Colors.amber.shade800,
+        StatusTone.waiting,
         Icons.history_toggle_off,
         'Not the current document',
       ),
     };
     return _Banner(
-      color: color,
+      tone: bannerTone,
       icon: icon,
       headline: headline,
       detail: documentStatusLabel(document.status),
@@ -269,13 +300,14 @@ class _StatusBanner extends StatelessWidget {
 
 class _Banner extends StatelessWidget {
   const _Banner({
-    required this.color,
+    required this.tone,
     required this.icon,
     required this.headline,
     required this.detail,
   });
 
-  final Color color;
+  /// Status colours from the theme (AA contrast in light and dark).
+  final StatusTone tone;
   final IconData icon;
   final String headline;
   final String detail;
@@ -283,18 +315,20 @@ class _Banner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = AppColors.of(context).tone(tone);
+    final color = colors.foreground;
     return Semantics(
       liveRegion: true,
       child: Container(
         padding: const EdgeInsets.all(AppSpacing.s16),
         decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.12),
+          color: colors.background,
           borderRadius: AppRadii.mediumRadius,
-          border: Border.all(color: color.withValues(alpha: 0.5)),
+          border: Border.all(color: colors.solid.withValues(alpha: 0.5)),
         ),
         child: Row(
           children: [
-            Icon(icon, color: color, size: 40),
+            Icon(icon, color: color, size: AppSizes.iconLarge - 8),
             const SizedBox(width: AppSpacing.s12),
             Expanded(
               child: Column(
@@ -307,7 +341,10 @@ class _Banner extends StatelessWidget {
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  Text(detail, style: theme.textTheme.bodyMedium),
+                  Text(
+                    detail,
+                    style: theme.textTheme.bodyMedium?.copyWith(color: color),
+                  ),
                 ],
               ),
             ),
