@@ -1,3 +1,5 @@
+import type { Readable } from "node:stream"
+
 /**
  * Private file storage (FRM-2; AUTH-4 and BKG-6 reuse it). Keys are paths
  * such as `form-uploads/<userId>/<uuid>.pdf`. Nothing stored here is public:
@@ -15,6 +17,13 @@ export interface FileStorage {
 	delete(key: string): Promise<void>
 	/** Every file under `prefix` (a folder ending in "/"), with when it was last written. */
 	list(prefix: string): Promise<StoredFile[]>
+	/**
+	 * Store the file at the local `path` under `key` without loading it into
+	 * memory (MIG-6 turnover archives). Optional: callers fall back to `put`.
+	 */
+	putFile?(key: string, path: string, contentType: string): Promise<void>
+	/** The file as a stream, or null when nothing is stored under `key`. Optional: callers fall back to `read`. */
+	openRead?(key: string): Promise<Readable | null>
 }
 
 export interface StoredFile {

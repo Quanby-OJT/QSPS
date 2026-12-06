@@ -949,11 +949,17 @@ export {
 // MIG-6: turnover exports.
 export {
 	TURNOVER_LINK_DAYS,
+	TurnoverComponentNameSchema,
+	TurnoverComponentSchema,
+	TurnoverComponentStatusSchema,
 	TurnoverExportListSchema,
 	TurnoverExportSchema,
 	TurnoverExportStatusSchema,
 	TurnoverManifestFileSchema,
 	TurnoverManifestSchema,
+	type TurnoverComponent,
+	type TurnoverComponentName,
+	type TurnoverComponentStatus,
 	type TurnoverExport,
 	type TurnoverExportList,
 	type TurnoverExportStatus,

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto"
+import { createReadStream } from "node:fs"
 import {
 	copyFile,
 	mkdir,
@@ -10,6 +11,7 @@ import {
 	writeFile,
 } from "node:fs/promises"
 import { dirname, resolve, sep } from "node:path"
+import type { Readable } from "node:stream"
 
 import {
 	assertStorageKey,
@@ -54,6 +56,25 @@ export class LocalFileStorage implements FileStorage {
 		const temporary = `${full}.${randomUUID()}.tmp`
 		await writeFile(temporary, body)
 		await rename(temporary, full)
+	}
+
+	async putFile(key: string, path: string): Promise<void> {
+		const full = this.pathOf(key)
+		await mkdir(dirname(full), { recursive: true })
+		const temporary = `${full}.${randomUUID()}.tmp`
+		await copyFile(path, temporary)
+		await rename(temporary, full)
+	}
+
+	async openRead(key: string): Promise<Readable | null> {
+		const full = this.pathOf(key)
+		try {
+			if (!(await stat(full)).isFile()) return null
+		} catch (error) {
+			if (isNotFound(error)) return null
+			throw error
+		}
+		return createReadStream(full)
 	}
 
 	async exists(key: string): Promise<boolean> {

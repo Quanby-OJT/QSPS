@@ -3,11 +3,13 @@ import {
 	Controller,
 	ForbiddenException,
 	Get,
+	Logger,
 	NotFoundException,
 	Param,
 	ParseIntPipe,
 	Res,
 } from "@nestjs/common"
+import { pipeline } from "node:stream/promises"
 import { Implement } from "@orpc/nest"
 import { implement, ORPCError } from "@orpc/server"
 import { Session, type UserSession } from "@thallesp/nestjs-better-auth"
@@ -49,6 +51,8 @@ export class TurnoverController {
 /** The encrypted archive. A plain route because it answers with a file. */
 @Controller("v1/migration/turnover-exports")
 export class TurnoverDownloadController {
+	private readonly logger = new Logger(TurnoverDownloadController.name)
+
 	constructor(private readonly turnoverService: TurnoverService) {}
 
 	/** GET /api/v1/migration/turnover-exports/{id}/download */
@@ -73,6 +77,14 @@ export class TurnoverDownloadController {
 		response.setHeader("Content-Type", "application/octet-stream")
 		response.setHeader("Content-Disposition", `attachment; filename="${file.fileName}"`)
 		response.setHeader("Cache-Control", "private, no-store")
-		response.end(Buffer.from(file.body))
+		if (file.sizeBytes !== null) response.setHeader("Content-Length", String(file.sizeBytes))
+		// Streamed: the archive holds every stored file and the source, so it is never buffered.
+		try {
+			await pipeline(file.body, response)
+		} catch (error) {
+			// The client went away or storage failed mid-file; the headers are already sent.
+			this.logger.warn(`Turnover export ${id} download stopped: ${String(error)}`)
+			response.destroy()
+		}
 	}
 }

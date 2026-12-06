@@ -135,6 +135,10 @@ jobs:
       DOCUMENT_PAYLOAD_KEY: ${{ secrets.DOCUMENT_PAYLOAD_KEY }}
       PE_RESULTS_ENCRYPTION_KEY: ${{ secrets.PE_RESULTS_ENCRYPTION_KEY }}
       TURNOVER_EXPORT_KEY: ${{ secrets.TURNOVER_EXPORT_KEY }}
+      # Turnover release folder (RON-245). Optional, not secret.
+      TURNOVER_SOURCE_HOST_DIR: ${{ vars.TURNOVER_SOURCE_HOST_DIR }}
+      TURNOVER_SOURCE_DIR: ${{ vars.TURNOVER_SOURCE_DIR }}
+      TURNOVER_WORK_DIR: ${{ vars.TURNOVER_WORK_DIR }}
 
     steps:
       - name: Checkout code
@@ -350,7 +354,8 @@ jobs:
               # backend as "" and fail its env validation. `if` rather than
               # `&&` so an unset value does not fail this pipefail block.
               for name in STORAGE_DRIVER S3_BUCKET S3_REGION \
-                DOCUMENT_PAYLOAD_KEY PE_RESULTS_ENCRYPTION_KEY TURNOVER_EXPORT_KEY; do
+                DOCUMENT_PAYLOAD_KEY PE_RESULTS_ENCRYPTION_KEY TURNOVER_EXPORT_KEY \
+                TURNOVER_SOURCE_HOST_DIR TURNOVER_SOURCE_DIR TURNOVER_WORK_DIR; do
                 if [ -n "${!name:-}" ]; then
                   printf '%s=%s\n' "$name" "${!name}"
                 fi

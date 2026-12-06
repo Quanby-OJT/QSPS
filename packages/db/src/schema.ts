@@ -1402,7 +1402,8 @@ export const turnoverExports = createTable(
 		requestedBy: t.text("requested_by").notNull(),
 		/** FileStorage key of the encrypted archive; null until ready. Never overwritten. */
 		storageKey: t.text("storage_key").unique(),
-		sizeBytes: t.integer("size_bytes"),
+		/** bigint (RON-245): with stored files and the source bundle an archive can pass 2 GiB. */
+		sizeBytes: t.bigint("size_bytes", { mode: "number" }),
 		/** sha256 (hex) of the stored encrypted file. */
 		checksum: t.text("checksum"),
 		/** The archive's file list and row counts per table. */
