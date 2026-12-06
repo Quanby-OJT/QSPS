@@ -1,8 +1,11 @@
 import { Inject, Injectable, Optional } from "@nestjs/common"
 import { ORPCError } from "@orpc/server"
-import { and, asc, desc, eq, gt, gte, inArray, lt, sql } from "drizzle-orm"
+import { and, asc, desc, eq, gt, gte, inArray, lt, or, sql, type SQL } from "drizzle-orm"
 
 import type {
+	ACTIVE_BOOKING_EXISTS,
+	ActiveBookingErrorData,
+	ActiveBookingReason,
 	Booking,
 	BookingDetail,
 	BookingIssuedDocument,
@@ -118,6 +121,57 @@ export interface VipCheckout {
 function isVip(checkout: WalkInCheckout | VipCheckout | undefined): checkout is VipCheckout {
 	return checkout !== undefined && "kind" in checkout && checkout.kind === "vip"
 }
+
+/**
+ * RON-250 (R232): the client's Bookings that still count as active. A Booking
+ * is active while it is unpaid (`pending_payment`), or paid with at least one
+ * Service still `booked` in a slot that has not ended. Completed, cancelled,
+ * refunded, forfeited and refund-requested Bookings, and paid ones whose
+ * appointments are over or under way, do not count. One Booking may still hold
+ * several Services (BKG-3).
+ */
+export function activeBookingOf(clientId: string, now: Date): SQL | undefined {
+	const upcomingItem = and(
+		eq(bookingItems.bookingId, bookings.id),
+		eq(bookingItems.status, "booked"),
+		gt(scheduleSlots.endsAt, now)
+	)
+	return and(
+		eq(bookings.clientId, clientId),
+		or(
+			eq(bookings.status, "pending_payment"),
+			and(
+				eq(bookings.status, "paid"),
+				sql`exists (select 1 from ${bookingItems} inner join ${scheduleSlots} on ${eq(scheduleSlots.id, bookingItems.scheduleSlotId)} where ${upcomingItem})`
+			)
+		)
+	)
+}
+
+/** RON-250: the typed refusal of a client checkout, naming the active Booking. */
+export function activeBookingError(active: {
+	id: number
+	referenceNumber: string
+	status: BookingStatus
+}): ORPCError<typeof ACTIVE_BOOKING_EXISTS, ActiveBookingErrorData> {
+	const reason: ActiveBookingReason = active.status === "pending_payment" ? "unpaid" : "upcoming"
+	const message =
+		reason === "unpaid"
+			? `You already have a booking awaiting payment (${active.referenceNumber}). Pay or cancel it before booking again. One booking can hold several services.`
+			: `You already have an upcoming appointment (${active.referenceNumber}). You can book again after it is completed or its date has passed. One booking can hold several services.`
+	return new ORPCError(ACTIVE_BOOKING_CODE, {
+		status: 409,
+		message,
+		data: { bookingId: active.id, referenceNumber: active.referenceNumber, reason },
+	})
+}
+
+/**
+ * RON-250: the typed error code of `bookings.create` (contracts error map).
+ * Spelled out here, checked against the contract's type, so the service does
+ * not load the contracts package at run time.
+ */
+const ACTIVE_BOOKING_CODE: typeof ACTIVE_BOOKING_EXISTS = "ACTIVE_BOOKING_EXISTS"
 
 /** Statuses that count against the VIP daily limit: every VIP Booking still in force. */
 const VIP_COUNTED_STATUSES = ["pending_payment", "paid", "completed", "refund_requested"] as const
@@ -280,17 +334,33 @@ export class BookingService {
 			// handled one after the other, and the unpaid-booking check below holds.
 			await tx.select({ id: users.id }).from(users).where(eq(users.id, clientId)).for("update")
 
-			const [unpaid] = await tx
-				.select({ referenceNumber: bookings.referenceNumber })
-				.from(bookings)
-				.where(and(eq(bookings.clientId, clientId), eq(bookings.status, "pending_payment")))
-				.limit(1)
-			if (unpaid) {
-				throw new ORPCError("CONFLICT", {
-					message: staff
-						? `This client already has a booking awaiting payment (${unpaid.referenceNumber}). Collect its payment at the cashier, or cancel it, before booking again.`
-						: `You already have a booking awaiting payment (${unpaid.referenceNumber}). Pay or cancel it before booking again.`,
-				})
+			if (staff) {
+				// PRC-2, BKG-7: staff checkouts are exempt from the one-active-booking
+				// rule (RON-250); only an unpaid booking stops them, as before.
+				const [unpaid] = await tx
+					.select({ referenceNumber: bookings.referenceNumber })
+					.from(bookings)
+					.where(and(eq(bookings.clientId, clientId), eq(bookings.status, "pending_payment")))
+					.limit(1)
+				if (unpaid) {
+					throw new ORPCError("CONFLICT", {
+						message: `This client already has a booking awaiting payment (${unpaid.referenceNumber}). Collect its payment at the cashier, or cancel it, before booking again.`,
+					})
+				}
+			} else {
+				// RON-250 (R232): a client holds one active Booking at a time.
+				const [active] = await tx
+					.select({
+						id: bookings.id,
+						referenceNumber: bookings.referenceNumber,
+						status: bookings.status,
+					})
+					.from(bookings)
+					.where(activeBookingOf(clientId, now))
+					// The unpaid one first: paying or cancelling it is what the client can do now.
+					.orderBy(sql`(${bookings.status} = 'pending_payment') desc`, desc(bookings.createdAt))
+					.limit(1)
+				if (active) throw activeBookingError(active)
 			}
 
 			// Flow B step 2: several slots are locked in ascending id order.

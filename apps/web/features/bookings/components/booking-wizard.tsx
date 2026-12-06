@@ -23,12 +23,14 @@ import { Button } from "@/core/components/ui/button"
 import { useHydrated } from "@/core/hooks/use-hydrated"
 import { useIsQueryLoading } from "@/services/tanstack-query/use-query-loading"
 import {
+	ActiveBookingError,
 	BookingCheckoutError,
 	BookingFormError,
 	bookingFormKeys,
 	useBookingFormsQuery,
 	useCreateBookingMutation,
 } from "@/features/bookings/api/bookings.hooks"
+import { ActiveBookingNotice } from "@/features/bookings/components/active-booking-notice"
 import {
 	BookingFeeLines,
 	feeLinesFromItems,
@@ -134,6 +136,8 @@ export function BookingWizard() {
 	const [slot, setSlot] = useState<SlotAvailability | null>(null)
 	// Why the last confirm was refused, shown on the cart until the client acts.
 	const [checkoutProblem, setCheckoutProblem] = useState<string | null>(null)
+	// RON-250: the client's active booking that stopped the last confirm.
+	const [activeBooking, setActiveBooking] = useState<ActiveBookingError | null>(null)
 	// FRM-2: the client's answers, the flagged questions, and why the API refused them.
 	const [answers, setAnswers] = useState<AnswersByService>({})
 	const [formErrors, setFormErrors] = useState<ErrorsByService>({})
@@ -300,6 +304,7 @@ export function BookingWizard() {
 			setStep(STEP_QUESTIONS)
 			return
 		}
+		setActiveBooking(null)
 		try {
 			// Only versions still on screen are sent; a stale tick cannot count.
 			const shownIds = new Set((bookingPolicies.data ?? []).map(policy => policy.id))
@@ -317,7 +322,11 @@ export function BookingWizard() {
 			// for the policies, which may have changed while the client reviewed.
 			setIdempotencyKey(newIdempotencyKey())
 			setAcceptedPolicyIds(new Set())
-			if (error instanceof BookingFormError) {
+			if (error instanceof ActiveBookingError) {
+				// RON-250: one active booking at a time. The cart is kept; the notice
+				// on the review step links to the booking in the way.
+				setActiveBooking(error)
+			} else if (error instanceof BookingFormError) {
 				// FRM-2: back to the questions, with the API's flags or a fresh form.
 				if (error.formChanged) {
 					void queryClient.invalidateQueries({ queryKey: bookingFormKeys.all })
@@ -347,6 +356,7 @@ export function BookingWizard() {
 		setServiceId(null)
 		setLocationId(null)
 		setCheckoutProblem(null)
+		setActiveBooking(null)
 		setAnswers({})
 		setFormErrors({})
 		setFormProblem(null)
@@ -537,7 +547,7 @@ export function BookingWizard() {
 											type="button"
 											disabled={!item.isAvailable}
 											aria-pressed={item.id === slot?.id}
-											className="border-border hover:bg-muted/60 focus-visible:ring-ring/50 aria-pressed:border-primary aria-pressed:bg-primary/5 rounded-md border px-3 py-2 text-left text-sm transition-colors outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50"
+											className="border-border hover:bg-muted/60 focus-visible:ring-ring/50 aria-pressed:border-primary aria-pressed:bg-primary/5 rounded-md border px-3 py-2 text-left text-sm outline-none transition-colors focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50"
 											onClick={() => setSlot(item)}
 										>
 											<span className="block font-medium">{slotTimeRange(item)}</span>
@@ -735,6 +745,7 @@ export function BookingWizard() {
 						Confirming reserves every slot above together, under one Reference Number. You do not
 						need to pay now, but an unpaid booking is held for a limited time.
 					</p>
+					{activeBooking ? <ActiveBookingNotice error={activeBooking} /> : null}
 					{policiesReady && stillToAccept.length > 0 ? (
 						<p className="text-sm" role="status">
 							Tick {stillToAccept.length === 1 ? "the booking term" : "each booking term"} above to

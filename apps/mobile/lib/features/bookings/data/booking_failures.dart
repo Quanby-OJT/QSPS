@@ -58,6 +58,36 @@ class BookingFormFailure extends BookingFailure {
   final bool formChanged;
 }
 
+/// RON-250 (R232): the client already holds an active booking, so the
+/// checkout was refused. The API's typed error `ACTIVE_BOOKING_EXISTS` (409)
+/// names it: unpaid ([reason] `unpaid`), or paid with an appointment still
+/// to come (`upcoming`). Nothing was booked.
+class BookingActiveFailure extends BookingFailure {
+  const BookingActiveFailure(
+    super.message, {
+    super.status,
+    required this.bookingId,
+    required this.referenceNumber,
+    required this.reason,
+  });
+
+  final int bookingId;
+  final String referenceNumber;
+
+  /// `unpaid` or `upcoming`.
+  final String reason;
+
+  bool get isUnpaid => reason == 'unpaid';
+
+  /// A short heading for the refusal.
+  String get title => isUnpaid
+      ? 'You have a booking awaiting payment.'
+      : 'You have an upcoming appointment.';
+}
+
+/// The typed error code of a refused checkout (contracts error map, RON-250).
+const String kActiveBookingExistsCode = 'ACTIVE_BOOKING_EXISTS';
+
 /// Text shown when the answer could not be read.
 const String kUnexpectedAnswerMessage =
     'The server sent an answer the app could not read. Please try again.';
@@ -78,8 +108,10 @@ BookingFailure bookingFailureFrom(Object error) {
 BookingFailure bookingFailureFromBody(int? status, Object? body) {
   String? message;
   Map<Object?, Object?>? data;
+  Object? code;
 
   if (body is Map) {
+    code = body['code'];
     final issues = body['data'] is Map ? (body['data'] as Map)['issues'] : null;
     final firstIssue = issues is List && issues.isNotEmpty
         ? issues.first
@@ -104,6 +136,21 @@ BookingFailure bookingFailureFromBody(int? status, Object? body) {
   final formChanged = data?['formChanged'] == true;
   final serviceId = _wholeNumber(data?['serviceId']);
   final slotId = _wholeNumber(data?['scheduleSlotId']);
+
+  // RON-250: one active booking per client.
+  final activeBookingId = _wholeNumber(data?['bookingId']);
+  final activeReference = data?['referenceNumber'];
+  if (code == kActiveBookingExistsCode &&
+      activeBookingId != null &&
+      activeReference is String) {
+    return BookingActiveFailure(
+      message,
+      status: status,
+      bookingId: activeBookingId,
+      referenceNumber: activeReference,
+      reason: data?['reason'] == 'upcoming' ? 'upcoming' : 'unpaid',
+    );
+  }
 
   // Questionnaire problems first: they carry the slot too, but the slot is not
   // what is wrong.

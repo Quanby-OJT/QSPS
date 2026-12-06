@@ -1,9 +1,12 @@
+import type { SQL } from "drizzle-orm"
+import { PgDialect } from "drizzle-orm/pg-core"
+
 import type { AuditService } from "@/common/audit/audit.service"
 import { db } from "@/common/database/database.client"
 import { NotificationService } from "@/common/notifications/notification.service"
 import type { PolicyService } from "@/common/policy/policy.service"
 
-import { BookingService } from "./bookings.service"
+import { activeBookingOf, BookingService } from "./bookings.service"
 import { generateReferenceNumber } from "./reference-number"
 
 beforeEach(() => jest.spyOn(NotificationService, "enqueue").mockResolvedValue(undefined))
@@ -11,11 +14,15 @@ afterEach(() => jest.restoreAllMocks())
 
 jest.mock("@orpc/server", () => ({
 	ORPCError: class ORPCError extends Error {
+		readonly status?: number
+		readonly data?: unknown
 		constructor(
 			public readonly code: string,
-			options: { message: string }
+			options: { message: string; status?: number; data?: unknown }
 		) {
 			super(options.message)
+			this.status = options.status
+			this.data = options.data
 		}
 	},
 }))
@@ -114,10 +121,13 @@ const savedSeminarItem = {
  * or ended with `.limit()` or `.for("update")`. `lock` records the lock mode;
  * `trace` records the order of `orderBy` and `for` calls.
  */
-function query(rows: unknown[], lock?: jest.Mock, trace?: jest.Mock) {
+function query(rows: unknown[], lock?: jest.Mock, trace?: jest.Mock, where?: jest.Mock) {
 	const chain: Record<string, unknown> = {
 		from: () => chain,
-		where: () => chain,
+		where: (condition: unknown) => {
+			where?.(condition)
+			return chain
+		},
 		orderBy: () => {
 			trace?.("orderBy")
 			return chain
@@ -152,6 +162,7 @@ const makePolicy = (overrides: Record<string, unknown> = {}) => ({
 })
 
 interface Scenario {
+	/** The client's active Booking (RON-250), or for staff the unpaid one. */
 	unpaid?: unknown[]
 	/** The locked slot rows, as the database returns them (ascending id). */
 	slots?: unknown[]
@@ -170,10 +181,11 @@ function mockBookingTransaction(scenario: Scenario = {}) {
 	const clientLock = jest.fn()
 	const slotLock = jest.fn()
 	const slotTrace = jest.fn()
+	const activeWhere = jest.fn()
 	const select = jest
 		.fn()
 		.mockReturnValueOnce(query([{ id: "client-1" }], clientLock))
-		.mockReturnValueOnce(query(scenario.unpaid ?? []))
+		.mockReturnValueOnce(query(scenario.unpaid ?? [], undefined, undefined, activeWhere))
 		.mockReturnValueOnce(query(scenario.slots ?? [makeSlot()], slotLock, slotTrace))
 		.mockReturnValueOnce(query(scenario.services ?? [service]))
 		.mockReturnValueOnce(query(scenario.locations ?? [location]))
@@ -218,6 +230,7 @@ function mockBookingTransaction(scenario: Scenario = {}) {
 	jest.mocked(db.transaction).mockImplementation(callback => callback(tx as never) as never)
 	return {
 		tx,
+		activeWhere,
 		clientLock,
 		slotLock,
 		slotTrace,
@@ -698,17 +711,46 @@ describe("BookingService.create", () => {
 		expect(insert).not.toHaveBeenCalled()
 	})
 
-	it("refuses a client who already has an unpaid booking, under a lock on their own row", async () => {
-		const { clientLock, insert } = mockBookingTransaction({
-			unpaid: [{ referenceNumber: "QSPS-261116-ZZ99ZZ" }],
+	it("refuses a client who already has an unpaid booking, under a lock on their own row (RON-250)", async () => {
+		const { clientLock, insert, update } = mockBookingTransaction({
+			unpaid: [{ id: 12, referenceNumber: "QSPS-261116-ZZ99ZZ", status: "pending_payment" }],
 		})
 
 		await expect(bookingService.create(oneSlot(), "client-1", NOW)).rejects.toMatchObject({
-			code: "CONFLICT",
-			message: expect.stringContaining("QSPS-261116-ZZ99ZZ"),
+			code: "ACTIVE_BOOKING_EXISTS",
+			status: 409,
+			message: expect.stringContaining("awaiting payment (QSPS-261116-ZZ99ZZ)"),
+			data: { bookingId: 12, referenceNumber: "QSPS-261116-ZZ99ZZ", reason: "unpaid" },
 		})
 		expect(clientLock).toHaveBeenCalledWith("update")
 		expect(insert).not.toHaveBeenCalled()
+		expect(update).not.toHaveBeenCalled()
+	})
+
+	it("refuses a client whose paid booking still has an upcoming appointment (RON-250)", async () => {
+		const { insert } = mockBookingTransaction({
+			unpaid: [{ id: 15, referenceNumber: "QSPS-261110-PAID01", status: "paid" }],
+		})
+
+		await expect(bookingService.create(twoSlots(), "client-1", NOW)).rejects.toMatchObject({
+			code: "ACTIVE_BOOKING_EXISTS",
+			status: 409,
+			message: expect.stringContaining("upcoming appointment (QSPS-261110-PAID01)"),
+			data: { bookingId: 15, referenceNumber: "QSPS-261110-PAID01", reason: "upcoming" },
+		})
+		expect(insert).not.toHaveBeenCalled()
+	})
+
+	it("checks the client's active bookings, not only the unpaid ones (RON-250)", async () => {
+		const { activeWhere } = mockBookingTransaction()
+
+		await bookingService.create(oneSlot(), "client-1", NOW)
+
+		const { sql, params } = new PgDialect().sqlToQuery(activeWhere.mock.calls[0]?.[0] as SQL)
+		expect(sql).toContain("exists (select 1 from")
+		expect(params).toEqual(
+			expect.arrayContaining(["client-1", "pending_payment", "paid", "booked"])
+		)
 	})
 
 	it("draws a new Reference Number when the first one is already in use", async () => {
@@ -812,6 +854,20 @@ describe("BookingService.create", () => {
 			expect(insert).not.toHaveBeenCalled()
 		})
 
+		it("is exempt from the one-active-booking rule: only an unpaid booking is checked (RON-250)", async () => {
+			const { activeWhere, bookingValues } = mockBookingTransaction({
+				slots: [inProgress],
+				savedBooking: { ...savedBooking, kind: "walk-in", createdBy: "officer-7" },
+			})
+
+			await bookingService.create(oneSlot(), "officer-7", NOW, walkIn)
+
+			const { sql, params } = new PgDialect().sqlToQuery(activeWhere.mock.calls[0]?.[0] as SQL)
+			expect(sql).not.toContain("exists")
+			expect(params).toEqual(["client-1", "pending_payment"])
+			expect(bookingValues).toHaveBeenCalled()
+		})
+
 		it("tells the officer when the client already has an unpaid booking", async () => {
 			mockBookingTransaction({ unpaid: [{ referenceNumber: "QSPS-261116-ZZ99ZZ" }] })
 			await expect(
@@ -836,6 +892,22 @@ describe("BookingService.create", () => {
 			code: "UNAUTHORIZED",
 		})
 		expect(db.transaction).not.toHaveBeenCalled()
+	})
+})
+
+describe("activeBookingOf (RON-250)", () => {
+	it("counts an unpaid booking, or a paid one with a booked item whose slot has not ended", () => {
+		const condition = activeBookingOf("client-1", NOW)
+		expect(condition).toBeDefined()
+		const { sql, params } = new PgDialect().sqlToQuery(condition as never)
+
+		expect(sql).toContain('"bookings"."client_id" = $1')
+		expect(sql).toContain('"bookings"."status" = $2')
+		expect(sql).toContain('"bookings"."status" = $3')
+		expect(sql).toContain('"booking_items"."booking_id" = "bookings"."id"')
+		expect(sql).toContain('"booking_items"."status" = $4')
+		expect(sql).toContain('"schedule_slots"."ends_at" > $5')
+		expect(params).toEqual(["client-1", "pending_payment", "paid", "booked", NOW.toISOString()])
 	})
 })
 

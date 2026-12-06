@@ -74,10 +74,10 @@ Reading schedules, services, and locations needs only a signed-in session. Publi
 | Role | Grants |
 | -- | -- |
 | Super Admin | Everything. This is the template's `ADMIN_ROLE` short-circuit. Cannot be removed by anyone else. |
-| System Admin | `users.*`, `settings.*` except `settings.changes:approve`, `schedules.*`, `forms.*`, `audit.logs:read`, `bookings.all:*`, `reports.*`, `payments.transactions:read` |
+| System Admin | `users.*`, `settings.*` except `settings.changes:approve`, `schedules.*`, `forms.*`, `audit.logs:read`, `audit.logs:export`, `bookings.all:*`, `reports.*`, `payments.transactions:read`, `payments.refunds:approve`, `processing.assessments:approve` |
 | Module Admin | `users.accounts:read`, `users.accounts:manage`, `schedules.slots:manage`, `forms.templates:manage`, `settings.locations:manage`, `settings.services:manage`, `payments.deposits:verify`, `bookings.all:*`, `bookings.expedite:approve`, `bookings.vip:create`, `processing.*`, `certificates.documents:*`, `reports.dashboard:read`, `reports.operations:read` — all limited by Scope |
 | Processing Officer | `processing.queue:read`, `processing.assessments:perform`, `processing.offline:use`, `bookings.walk-in:create`, `bookings.all:read`, `certificates.documents:issue`, `certificates.documents:print` — limited by Scope |
-| Cashier, Collecting Officer (RCO) | `payments.onsite:collect`, `payments.transactions:read`, `payments.refunds:request`, `bookings.all:read`, `reports.dashboard:read` — limited by Scope |
+| Cashier, Collecting Officer (RCO) | `payments.onsite:collect`, `payments.transactions:read`, `payments.refunds:request`, `bookings.all:read`, `reports.dashboard:read` — limited by Scope. The Collecting Officer also holds `payments.deposits:verify` (RON-258) |
 | Auditor | `audit.logs:read`, `audit.logs:export`, `payments.transactions:read`, `payments.reconciliation:read`, `reports.*`, `bookings.all:read` |
 | Client | `account.profile:manage`, `bookings.own:*`, `bookings.expedite:request`, `payments.own:create`, `certificates.own:read` |
 
@@ -199,6 +199,8 @@ The three client-facing statuses required by Annex B map as: Pending = `pending_
 
 Every transition writes the Booking row, then an Audit Entry in the same transaction, then queues Notifications.
 
+One active schedule per client (RON-250, R232): a client checkout (`POST /bookings`) is refused while the client already holds an active Booking, with the typed error `ACTIVE_BOOKING_EXISTS` (409; data `bookingId`, `referenceNumber`, `reason`). Active means `pending_payment` (reason `unpaid`), or `paid` with at least one item still `booked` in a slot that has not ended (reason `upcoming`). Completed, cancelled, refunded, forfeited and `refund_requested` Bookings, and paid ones whose appointments are over or under way, do not count. One Booking may still hold several Services. Staff checkouts (walk-in, VIP) are exempt; they are still refused while the client has a `pending_payment` Booking. Expedite requests keep their own rule (one waiting request).
+
 ### 5.2 Booking Item
 
 ```
@@ -249,9 +251,9 @@ These support tickets ADM-9, ADM-10, PRC-4, CRT-9, CRT-10, PAY-10, RPT-6, and RP
 New permission keys:
 
 * `settings.changes:approve` — approve major configuration changes. Seeded to Super Admin only; System Admin holds every other settings key.
-* `payments.deposits:verify` — verify a collecting officer's deposits. Seeded to Module Admin.
+* `payments.deposits:verify` — verify a collecting officer's deposits. Seeded to Module Admin and, from RON-258, to Collecting Officer (never for their own report).
 
-Role changes: Module Admin also holds `settings.services:manage`, limited by Scope. A seeded Collecting Officer (RCO) role holds the same grants as Cashier.
+Role changes: Module Admin also holds `settings.services:manage`, limited by Scope. A seeded Collecting Officer (RCO) role holds the same grants as Cashier, plus `payments.deposits:verify` (RON-258). System Admin also holds `processing.assessments:approve` and `audit.logs:export` (RON-293) and `payments.refunds:approve` (RON-258).
 
 New terms and tables:
 

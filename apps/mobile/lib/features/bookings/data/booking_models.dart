@@ -37,6 +37,12 @@ List<Object?> asJsonList(Object? value) {
   throw const FormatException('Expected a list');
 }
 
+/// RON-291: `clientRescheduleEnabled` on a booking. Optional: an older
+/// server, or a missing or unreadable value, means rescheduling is allowed
+/// (the policy's default), and the server still has the last word.
+bool clientRescheduleEnabledFrom(Map<String, dynamic> json) =>
+    json['clientRescheduleEnabled'] != false;
+
 /// A Service the client can book.
 class BookableService {
   const BookableService({
@@ -176,6 +182,7 @@ class Booking {
     required this.payOnsite,
     required this.items,
     this.rescheduleLimit,
+    this.clientRescheduleEnabled = true,
   });
 
   factory Booking.fromJson(Map<String, dynamic> json) {
@@ -191,6 +198,7 @@ class Booking {
       rescheduleLimit: json['rescheduleLimit'] == null
           ? null
           : _wholeNumber(json['rescheduleLimit'], 'rescheduleLimit'),
+      clientRescheduleEnabled: clientRescheduleEnabledFrom(json),
       items: [
         for (final item in asJsonList(json['items']))
           BookingItem.fromJson(asJsonMap(item)),
@@ -209,6 +217,10 @@ class Booking {
 
   /// `booking.max_reschedules`, when the server says it.
   final int? rescheduleLimit;
+
+  /// RON-291: the `booking.client_reschedule_enabled` policy, as the server
+  /// sends it on each booking. When false the app offers no Reschedule.
+  final bool clientRescheduleEnabled;
   final List<BookingItem> items;
 
   bool get isPendingPayment => status == 'pending_payment';
@@ -216,6 +228,7 @@ class Booking {
   /// Whether [item] may still be rescheduled as far as the app can tell. The
   /// server decides in the end (notice period, open slots).
   bool canReschedule(BookingItem item) {
+    if (!clientRescheduleEnabled) return false;
     if (!item.isBooked) return false;
     final limit = rescheduleLimit;
     return limit == null || item.rescheduleCount < limit;

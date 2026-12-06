@@ -32,17 +32,22 @@ BookingItem item(int id, {int count = 0, String status = 'booked'}) =>
       status: status,
     );
 
-Booking booking({int? limit, List<BookingItem>? items, bool onsite = false}) =>
-    Booking(
-      id: 41,
-      referenceNumber: 'BOQ-2026-000041',
-      status: 'pending_payment',
-      totalCentavos: 100000,
-      holdExpiresAt: DateTime.utc(2030, 3, 3, 10),
-      payOnsite: onsite,
-      rescheduleLimit: limit,
-      items: items ?? [item(1), item(2)],
-    );
+Booking booking({
+  int? limit,
+  List<BookingItem>? items,
+  bool onsite = false,
+  bool clientRescheduleEnabled = true,
+}) => Booking(
+  id: 41,
+  referenceNumber: 'BOQ-2026-000041',
+  status: 'pending_payment',
+  totalCentavos: 100000,
+  holdExpiresAt: DateTime.utc(2030, 3, 3, 10),
+  payOnsite: onsite,
+  rescheduleLimit: limit,
+  clientRescheduleEnabled: clientRescheduleEnabled,
+  items: items ?? [item(1), item(2)],
+);
 
 Future<void> pump(
   WidgetTester tester,
@@ -93,6 +98,15 @@ void main() {
       tester,
       () async => booking(items: [item(1, status: 'checked_in')]),
     );
+    expect(find.text('Reschedule'), findsNothing);
+  });
+
+  // RON-291: booking.client_reschedule_enabled is off.
+  testWidgets('no reschedule button when client rescheduling is turned off', (
+    tester,
+  ) async {
+    await pump(tester, () async => booking(clientRescheduleEnabled: false));
+    expect(find.text('Service 1'), findsOneWidget);
     expect(find.text('Reschedule'), findsNothing);
   });
 

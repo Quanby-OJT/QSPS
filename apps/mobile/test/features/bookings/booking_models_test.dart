@@ -53,6 +53,20 @@ void main() {
       expect(booking.rescheduleLimit, isNull);
     });
 
+    // RON-291: booking.client_reschedule_enabled, sent on each booking.
+    test('clientRescheduleEnabled is optional and defaults to true', () {
+      final booking = Booking.fromJson(bookingJson());
+      expect(booking.clientRescheduleEnabled, isTrue);
+      expect(booking.canReschedule(booking.items.single), isTrue);
+    });
+
+    test('clientRescheduleEnabled false allows no reschedule', () {
+      final json = bookingJson()..['clientRescheduleEnabled'] = false;
+      final booking = Booking.fromJson(json);
+      expect(booking.clientRescheduleEnabled, isFalse);
+      expect(booking.canReschedule(booking.items.single), isFalse);
+    });
+
     test('a missing required field is a format error', () {
       final json = bookingJson()..remove('referenceNumber');
       expect(() => Booking.fromJson(json), throwsFormatException);

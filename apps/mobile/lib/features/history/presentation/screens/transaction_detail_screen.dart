@@ -204,6 +204,8 @@ class _TransactionDetailScreenState
   /// and only while the item is still booked. The server has the last word
   /// (notice period, limit, open slots).
   List<BookingItem> _reschedulable(BookingSummary booking) {
+    // RON-291: the policy turned client rescheduling off.
+    if (!booking.clientRescheduleEnabled) return const [];
     if (booking.status != 'pending_payment' && booking.status != 'paid') {
       return const [];
     }
@@ -222,6 +224,7 @@ class _TransactionDetailScreenState
       totalCentavos: summary.totalCentavos,
       holdExpiresAt: summary.holdExpiresAt,
       payOnsite: summary.payOnsite,
+      clientRescheduleEnabled: summary.clientRescheduleEnabled,
       items: summary.items,
     );
     final moved = await openReschedule(context, booking, item);
