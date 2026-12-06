@@ -59,8 +59,8 @@
 		"generate": "cross-env DOTENV_CONFIG_PATH=../../apps/backend/.env auth generate --config src/auth-cli.config.ts --output auth-schema.generated.ts --yes"
 	},
 	"dependencies": {
-		"@repo/db": "workspace:*",
 		"@repo/contracts": "workspace:*",
+		"@repo/db": "workspace:*",
 		"@repo/observability": "workspace:*",
 		"@t3-oss/env-core": "catalog:",
 		"better-auth": "catalog:",
