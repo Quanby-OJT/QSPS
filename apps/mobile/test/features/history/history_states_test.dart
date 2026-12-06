@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile/core/navigation/app_router.dart';
@@ -58,7 +59,7 @@ Future<void> _pump(
     ProviderScope(
       overrides: [
         historyRepositoryProvider.overrideWithValue(repository),
-        historyCacheProvider.overrideWith((ref) async => HistoryCache(prefs)),
+        historyCacheProvider.overrideWith((ref) async => HistoryCache()),
         currentUserProvider.overrideWithValue(_user),
       ],
       child: MaterialApp.router(
@@ -80,6 +81,7 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
     prefs = await SharedPreferences.getInstance();
     repository = FakeHistoryRepository();
   });

@@ -2,6 +2,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mobile/core/widgets/offline_banner.dart';
 import 'package:mobile/core/theme/app_styles.dart';
 import 'package:mobile/features/bookings/data/booking_failures.dart';
 import 'package:mobile/features/bookings/data/booking_format.dart';
@@ -198,6 +199,8 @@ class _ExpediteFormState extends ConsumerState<_ExpediteForm> {
   }
 
   Future<void> _submit(ExpediteServiceTerms? terms) async {
+    // Read-only offline mode (R023): saving needs the server.
+    if (!ensureOnline(context)) return;
     setState(() {
       _showErrors = true;
       _problem = null;

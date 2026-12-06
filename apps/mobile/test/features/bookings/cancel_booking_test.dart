@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile/core/navigation/app_router.dart';
@@ -191,12 +192,11 @@ void main() {
   });
 
   group('Booking detail', () {
-    late SharedPreferences prefs;
     late FakeHistoryRepository history;
 
     setUp(() async {
       SharedPreferences.setMockInitialValues({});
-      prefs = await SharedPreferences.getInstance();
+      FlutterSecureStorage.setMockInitialValues({});
       history = FakeHistoryRepository();
     });
 
@@ -223,9 +223,7 @@ void main() {
         ProviderScope(
           overrides: [
             historyRepositoryProvider.overrideWithValue(history),
-            historyCacheProvider.overrideWith(
-              (ref) async => HistoryCache(prefs),
-            ),
+            historyCacheProvider.overrideWith((ref) async => HistoryCache()),
             currentUserProvider.overrideWithValue(
               UserModel(id: 'user-1', name: 'Test', email: 't@example.test'),
             ),

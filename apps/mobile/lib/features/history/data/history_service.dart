@@ -63,6 +63,27 @@ class HistoryService {
     );
   }
 
+  /// One document's details as last saved with "My Documents", or null when
+  /// none were. Never asks the server: this is what the document screen shows
+  /// when the PDF cannot be fetched offline.
+  Future<HistoryResult<DocumentSummary>?> savedDocument(
+    String userId,
+    int documentId,
+  ) async {
+    final saved = await cache.read(userId, HistoryCache.documentsKey);
+    if (saved == null) return null;
+    try {
+      for (final document in readMyDocuments(saved.body)) {
+        if (document.id == documentId) {
+          return HistoryResult<DocumentSummary>.cached(document, saved.savedAt);
+        }
+      }
+    } catch (_) {
+      // A copy this version of the app cannot read has nothing to show.
+    }
+    return null;
+  }
+
   Future<HistoryResult<T>> _readThrough<T>({
     required String userId,
     required String key,
@@ -76,7 +97,7 @@ class HistoryService {
       return HistoryResult<T>.fresh(value);
     } on BookingFailure catch (failure) {
       if (serverUnreachable(failure)) {
-        final saved = cache.read(userId, key);
+        final saved = await cache.read(userId, key);
         if (saved != null) {
           try {
             return HistoryResult<T>.cached(parse(saved.body), saved.savedAt);

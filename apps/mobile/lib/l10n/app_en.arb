@@ -109,7 +109,7 @@
   "continueText": "Continue",
   "copyAllCodes": "Copy all codes",
   "copySetupKey": "Copy setup key",
-  "couldNotReachTheServerShowing": "Could not reach the server. Showing your saved copy from {savedAt}. It may be out of date.",
+  "couldNotReachTheServerShowing": "Could not reach the server. Showing your saved copy. Last updated {savedAt}. It may be out of date.",
   "@couldNotReachTheServerShowing": {
     "placeholders": {
       "savedAt": {
@@ -246,6 +246,26 @@
       }
     }
   },
+  "offlineActionNote": "You're offline. This needs a connection; try again when you're back online.",
+  "offlineBanner": "You're offline. Showing what was saved on this phone.",
+  "offlineDocumentDetails": "Document details",
+  "offlineDocumentIssued": "Issued",
+  "offlineDocumentLocation": "Location",
+  "offlineDocumentNeedsConnection": "The PDF needs a connection. Showing the details saved on this phone. Last updated {savedAt}.",
+  "@offlineDocumentNeedsConnection": {
+    "placeholders": {
+      "savedAt": {
+        "type": "Object"
+      }
+    }
+  },
+  "offlineDocumentReference": "Reference Number",
+  "offlineDocumentService": "Service",
+  "offlineDocumentStatus": "Status",
+  "offlineDocumentType": "Type",
+  "offlineDocumentValidUntil": "Valid until",
+  "offlineSavedBookingActions": "This is a saved copy. Paying, cancelling and rescheduling need a connection; pull down to refresh when you're back online.",
+  "offlineToastTitle": "You're offline",
   "onlyOpenTimesAtAreShown": "Only open times at {locationName} are shown. Times are Philippine time.",
   "@onlyOpenTimesAtAreShown": {
     "placeholders": {

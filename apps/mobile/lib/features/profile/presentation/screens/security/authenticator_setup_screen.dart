@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mobile/core/widgets/offline_banner.dart';
 import 'package:mobile/core/theme/app_colors.dart';
 import 'package:mobile/core/theme/app_styles.dart';
 import 'package:mobile/features/auth/data/two_factor_repository.dart';
@@ -71,6 +72,8 @@ class _AuthenticatorSetupScreenState
   }
 
   Future<void> _start() async {
+    // Read-only offline mode (R023): saving needs the server.
+    if (!ensureOnline(context)) return;
     if (_busy) return;
     final password = await askForPassword(
       context,
@@ -122,6 +125,8 @@ class _AuthenticatorSetupScreenState
   }
 
   Future<void> _confirm() async {
+    // Read-only offline mode (R023): saving needs the server.
+    if (!ensureOnline(context)) return;
     if (_busy || !AppForm.validateAndReveal(_codeFormKey)) return;
 
     setState(() => _busy = true);

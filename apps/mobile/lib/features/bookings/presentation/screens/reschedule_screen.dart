@@ -111,6 +111,7 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
                         onNext: state.slot == null ? null : _confirm,
                         isLoading: state.submitting,
                         nextLabel: 'Confirm reschedule',
+                        needsConnection: true,
                       ),
                     ],
                   ),

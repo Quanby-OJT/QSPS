@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile/core/navigation/app_router.dart';
+import 'package:mobile/core/network/network_status.dart';
 import 'package:mobile/core/theme/app_styles.dart';
+import 'package:mobile/core/widgets/offline_banner.dart';
 import 'package:mobile/features/bookings/data/booking_format.dart';
 import 'package:mobile/features/bookings/data/booking_models.dart';
 import 'package:mobile/features/bookings/data/manila_time.dart';
@@ -111,6 +113,12 @@ class _TransactionDetailScreenState
         !booking.payOnsite &&
         !r.fromCache &&
         (hold == null || hold.isAfter(DateTime.now()));
+    // Read-only offline (R023): a fresh page whose connection then drops
+    // keeps its actions in view, disabled, with a note.
+    final offline = ref.watch(isOfflineProvider);
+    final hasActions =
+        booking.status == 'pending_payment' ||
+        _reschedulable(booking).isNotEmpty;
 
     return [
       if (r.fromCache) ...[
@@ -146,7 +154,7 @@ class _TransactionDetailScreenState
         if (canPayNow) ...[
           const SizedBox(height: AppSpacing.s12),
           AppButton(
-            onPressed: () => _pay(booking),
+            onPressed: offline ? null : () => _pay(booking),
             child: const AppText(AppString.payNow),
           ),
         ],
@@ -158,8 +166,15 @@ class _TransactionDetailScreenState
             bookingId: booking.id,
             referenceNumber: booking.referenceNumber,
           ),
+          const OfflineActionNote(),
         ],
       ],
+      // A saved copy offers no Pay, Cancel or Reschedule; say why.
+      if (r.fromCache && hasActions)
+        OfflineActionNote(
+          show: true,
+          message: context.l10n.offlineSavedBookingActions,
+        ),
       const SectionTitle('Services'),
       AppCard(
         padding: const EdgeInsets.all(AppSpacing.s16),
@@ -216,6 +231,7 @@ class _TransactionDetailScreenState
   }
 
   List<Widget> _reschedule(BookingSummary booking) {
+    final offline = ref.watch(isOfflineProvider);
     return [
       const SectionTitle('Change a time'),
       AppCard(
@@ -227,7 +243,9 @@ class _TransactionDetailScreenState
               Padding(
                 padding: const EdgeInsets.only(bottom: AppSpacing.s8),
                 child: OutlinedButton.icon(
-                  onPressed: () => _openReschedule(booking, item),
+                  onPressed: offline
+                      ? null
+                      : () => _openReschedule(booking, item),
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size.fromHeight(AppSizes.minTapTarget),
                   ),
@@ -235,6 +253,7 @@ class _TransactionDetailScreenState
                   label: Text(context.l10n.reschedule2(item.serviceName)),
                 ),
               ),
+            const OfflineActionNote(),
           ],
         ),
       ),

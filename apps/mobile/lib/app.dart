@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile/core/navigation/app_router.dart';
 import 'package:mobile/core/theme/theme_provider.dart';
 import 'package:mobile/core/widgets/demo_mode_banner.dart';
+import 'package:mobile/core/widgets/offline_banner.dart';
 import 'package:mobile/features/push/presentation/providers/push_providers.dart';
 import 'package:mobile/l10n/gen/app_localizations.dart';
 import 'package:mobile/shared/widgets/app_toast.dart';
@@ -39,9 +40,11 @@ class App extends ConsumerWidget {
       // (manila_time.dart) and pesos (formatPesos).
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
-      // The demo-mode banner sits above every screen while the server is a demo.
-      builder: (context, child) =>
-          DemoModeFrame(child: child ?? const SizedBox.shrink()),
+      // The demo-mode banner sits above every screen while the server is a
+      // demo; the offline banner sits below it while there is no connection.
+      builder: (context, child) => DemoModeFrame(
+        child: OfflineFrame(child: child ?? const SizedBox.shrink()),
+      ),
     );
   }
 }

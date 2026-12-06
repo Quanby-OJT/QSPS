@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mobile/core/widgets/offline_banner.dart';
 import 'package:mobile/core/constants/api_constants.dart';
 import 'package:mobile/core/navigation/app_router.dart';
 import 'package:mobile/core/navigation/navigation_provider.dart';
@@ -20,6 +21,7 @@ import 'package:mobile/shared/widgets/app_states.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:mobile/shared/widgets/app_motion.dart';
 import 'package:mobile/shared/widgets/app_text.dart';
+import 'package:mobile/features/bookings/presentation/widgets/book_launcher.dart';
 
 /// A heading for one part of the Home tab, announced as a heading.
 class HomeSectionTitle extends StatelessWidget {
@@ -111,10 +113,11 @@ class _NoUpcomingBooking extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.s12),
           AppButton(
-            onPressed: () => context.push(AppRoutes.book),
+            onPressed: () => openBooking(context),
             icon: Icons.event_available_outlined,
             child: const AppText(AppString.bookAService),
           ),
+          const OfflineActionNote(),
         ],
       ),
     );
@@ -275,7 +278,7 @@ class QuickActionsSection extends ConsumerWidget {
     _QuickAction(
       Icons.event_available_outlined,
       'Book a service',
-      (context, _) => context.push(AppRoutes.book),
+      (context, _) => openBooking(context),
     ),
     _QuickAction(
       Icons.receipt_long_outlined,

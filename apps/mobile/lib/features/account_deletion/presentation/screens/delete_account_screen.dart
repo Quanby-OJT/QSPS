@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mobile/core/network/network_status.dart';
+import 'package:mobile/core/widgets/offline_banner.dart';
 import 'package:mobile/features/account_deletion/data/account_deletion_repository.dart';
 import 'package:mobile/features/auth/presentation/providers/auth_provider.dart';
 import 'package:mobile/shared/widgets/app_toast.dart';
@@ -47,6 +49,8 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
       (!info.hasPassword || _password.text.isNotEmpty);
 
   Future<void> _submit(AccountDeletionInfo info) async {
+    // Read-only offline mode (R023): saving needs the server.
+    if (!ensureOnline(context)) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -168,9 +172,12 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
                   backgroundColor: theme.colorScheme.error,
                   foregroundColor: theme.colorScheme.onError,
                 ),
-                onPressed: _ready(data) ? () => _submit(data) : null,
+                onPressed: _ready(data) && !ref.watch(isOfflineProvider)
+                    ? () => _submit(data)
+                    : null,
                 child: Text(_busy ? 'Deleting...' : 'Delete my account'),
               ),
+              const OfflineActionNote(),
             ],
           );
         },

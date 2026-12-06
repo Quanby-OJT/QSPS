@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile/core/theme/flex_theme_config.dart';
@@ -75,8 +76,6 @@ class _Screen {
   final List<Override> overrides;
 }
 
-late SharedPreferences _prefs;
-
 /// The services and locations the expedite form offers.
 class _FakeBookings extends BookingsRepository {
   _FakeBookings() : super(Dio());
@@ -115,7 +114,7 @@ List<_Screen> _screens() {
     ..onDocuments = (() async => [documentJson()]);
   final historyOverrides = <Override>[
     historyRepositoryProvider.overrideWithValue(history),
-    historyCacheProvider.overrideWith((ref) async => HistoryCache(_prefs)),
+    historyCacheProvider.overrideWith((ref) async => HistoryCache()),
     currentUserProvider.overrideWithValue(_user),
   ];
 
@@ -304,9 +303,9 @@ Future<void> _pump(
 }
 
 void main() {
-  setUp(() async {
+  setUp(() {
     SharedPreferences.setMockInitialValues({});
-    _prefs = await SharedPreferences.getInstance();
+    FlutterSecureStorage.setMockInitialValues({});
   });
 
   for (final screen in _screens()) {

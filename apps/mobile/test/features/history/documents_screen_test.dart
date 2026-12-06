@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile/core/navigation/app_router.dart';
@@ -50,7 +51,7 @@ Future<void> pump(
     ProviderScope(
       overrides: [
         historyRepositoryProvider.overrideWithValue(repository),
-        historyCacheProvider.overrideWith((ref) async => HistoryCache(prefs)),
+        historyCacheProvider.overrideWith((ref) async => HistoryCache()),
         currentUserProvider.overrideWithValue(_user),
       ],
       child: MaterialApp.router(routerConfig: router),
@@ -64,6 +65,7 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
     prefs = await SharedPreferences.getInstance();
     repository = FakeHistoryRepository();
   });
@@ -123,7 +125,7 @@ void main() {
   testWidgets('with no connection it shows the saved list, marked as such', (
     tester,
   ) async {
-    await HistoryCache(prefs, now: () => DateTime.utc(2026, 12, 2, 1)).write(
+    await HistoryCache(now: () => DateTime.utc(2026, 12, 2, 1)).write(
       'user-1',
       HistoryCache.documentsKey,
       {
@@ -134,7 +136,10 @@ void main() {
     await pump(tester, repository);
 
     expect(find.text('PEC-MNL-000012'), findsOneWidget);
-    expect(find.textContaining('Showing your saved copy from'), findsOneWidget);
+    expect(
+      find.textContaining('Showing your saved copy. Last updated'),
+      findsOneWidget,
+    );
     expect(find.textContaining('may be out of date'), findsOneWidget);
   });
 
