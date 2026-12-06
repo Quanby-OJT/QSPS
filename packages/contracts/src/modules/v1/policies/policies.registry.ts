@@ -146,6 +146,32 @@ export const POLICY_DEFINITIONS = [
 		defaultValue: true,
 	},
 	{
+		// RON-297 (TOR R111): part of the Expedite policy. Read by classifyExpediteDate.
+		key: "booking.expedite_short_notice_hours",
+		area: "booking",
+		label: "Expedite short-notice window",
+		description:
+			"Slots that start within this many hours no longer count as open, so their date can be requested through Expedite. 0 counts every slot that has not started.",
+		type: "integer",
+		min: 0,
+		max: 720,
+		unit: "hours",
+		defaultValue: 0,
+	},
+	{
+		// RON-297 (TOR R111): part of the Expedite policy. Read by classifyExpediteDate.
+		key: "booking.expedite_max_days_ahead",
+		area: "booking",
+		label: "Expedite request horizon",
+		description:
+			"How many days ahead a client may ask for an expedite date. Dates further away cannot be requested.",
+		type: "integer",
+		min: 0,
+		max: 365,
+		unit: "days",
+		defaultValue: 90,
+	},
+	{
 		key: "booking.vip_daily_limit",
 		area: "booking",
 		label: "VIP bookings per day",

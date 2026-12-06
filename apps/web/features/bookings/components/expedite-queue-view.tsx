@@ -4,7 +4,11 @@ import { useState } from "react"
 import { Clock01Icon } from "@hugeicons/core-free-icons"
 import { toast } from "sonner"
 
-import type { ExpediteQueueFilter, StaffExpediteRequest } from "@repo/contracts"
+import type {
+	ExpediteQueueFilter,
+	ExpediteQueueRequest,
+	StaffExpediteRequest,
+} from "@repo/contracts"
 
 import { PageHeader } from "@/core/components/page-header"
 import { Badge } from "@/core/components/ui/badge"
@@ -27,14 +31,23 @@ import {
 	expediteStatusLabel,
 	expediteStatusVariant,
 } from "@/features/bookings/lib/expedite"
+import { useAvailableLocationsQuery } from "@/features/locations/api/locations.hooks"
 import { formatPolicyDate } from "@/features/policies/lib/policy-documents"
 import { dateLabel, manilaDateKey, slotTimeRange } from "@/features/schedules/lib/calendar"
+import { useAvailableServicesQuery } from "@/features/services/api/services.hooks"
 import { feeInPesos } from "@/features/services/lib/fee"
 
 const VIEWS: { value: ExpediteQueueFilter; label: string; empty: string }[] = [
 	{ value: "pending", label: "Waiting", empty: "No expedite request is waiting in your scope." },
-	{ value: "decided", label: "Decided", empty: "No decided requests yet." },
+	{ value: "approved", label: "Approved", empty: "No approved requests match." },
+	{ value: "rejected", label: "Rejected", empty: "No rejected requests match." },
+	{ value: "all", label: "All", empty: "No expedite requests match." },
 ]
+
+const selectClassName =
+	"border-input bg-background focus-visible:border-ring focus-visible:ring-ring/50 h-9 w-full rounded-lg border px-3 text-sm focus-visible:ring-[3px]"
+
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 
 const dateTimeFormatter = new Intl.DateTimeFormat("en-PH", {
 	timeZone: "Asia/Manila",
@@ -66,7 +79,26 @@ function pesos(centavos: number): string {
 export function ExpediteQueueView() {
 	const hydrated = useHydrated()
 	const [view, setView] = useState<ExpediteQueueFilter>("pending")
-	const queue = useExpediteQueueQuery(view)
+	// RON-297: narrow the list by Service, Location and requested date.
+	const [serviceId, setServiceId] = useState<number | null>(null)
+	const [locationId, setLocationId] = useState<number | null>(null)
+	const [dateFrom, setDateFrom] = useState("")
+	const [dateTo, setDateTo] = useState("")
+	const services = useAvailableServicesQuery()
+	const locations = useAvailableLocationsQuery()
+	const filter: ExpediteQueueRequest = {
+		status: view,
+		...(serviceId === null ? {} : { serviceId }),
+		...(locationId === null ? {} : { locationId }),
+		...(DATE_PATTERN.test(dateFrom) ? { dateFrom } : {}),
+		...(DATE_PATTERN.test(dateTo) ? { dateTo } : {}),
+	}
+	const filtered =
+		serviceId !== null ||
+		locationId !== null ||
+		filter.dateFrom !== undefined ||
+		filter.dateTo !== undefined
+	const queue = useExpediteQueueQuery(filter)
 	const loading = !hydrated || queue.isPending
 	const current = VIEWS.find(option => option.value === view) ?? VIEWS[0]
 	const forbidden = queue.error instanceof ApiError && queue.error.status === 403
@@ -78,6 +110,81 @@ export function ExpediteQueueView() {
 				title="Expedite requests"
 				description="Clients asking for a date with no open slots. Assign a time to approve, or reject with a reason."
 			/>
+
+			<div
+				className="bg-card grid gap-3 rounded-xl border p-4 sm:grid-cols-2 lg:grid-cols-5"
+				aria-label="Filter expedite requests"
+				role="group"
+			>
+				<div className="flex flex-col gap-1.5">
+					<Label htmlFor="expedite-filter-service">Service</Label>
+					<select
+						id="expedite-filter-service"
+						className={selectClassName}
+						value={serviceId ?? ""}
+						onChange={event => setServiceId(event.target.value ? Number(event.target.value) : null)}
+					>
+						<option value="">All services</option>
+						{(hydrated ? (services.data ?? []) : []).map(item => (
+							<option key={item.id} value={item.id}>
+								{item.name}
+							</option>
+						))}
+					</select>
+				</div>
+				<div className="flex flex-col gap-1.5">
+					<Label htmlFor="expedite-filter-location">Location</Label>
+					<select
+						id="expedite-filter-location"
+						className={selectClassName}
+						value={locationId ?? ""}
+						onChange={event =>
+							setLocationId(event.target.value ? Number(event.target.value) : null)
+						}
+					>
+						<option value="">All locations</option>
+						{(hydrated ? (locations.data ?? []) : []).map(item => (
+							<option key={item.id} value={item.id}>
+								{item.name}
+							</option>
+						))}
+					</select>
+				</div>
+				<div className="flex flex-col gap-1.5">
+					<Label htmlFor="expedite-filter-from">Requested from</Label>
+					<Input
+						id="expedite-filter-from"
+						type="date"
+						value={dateFrom}
+						onChange={event => setDateFrom(event.target.value)}
+					/>
+				</div>
+				<div className="flex flex-col gap-1.5">
+					<Label htmlFor="expedite-filter-to">Requested until</Label>
+					<Input
+						id="expedite-filter-to"
+						type="date"
+						min={dateFrom || undefined}
+						value={dateTo}
+						onChange={event => setDateTo(event.target.value)}
+					/>
+				</div>
+				<div className="flex items-end">
+					<Button
+						type="button"
+						variant="outline"
+						disabled={!filtered}
+						onClick={() => {
+							setServiceId(null)
+							setLocationId(null)
+							setDateFrom("")
+							setDateTo("")
+						}}
+					>
+						Clear filters
+					</Button>
+				</div>
+			</div>
 
 			<div className="flex flex-wrap gap-2" role="tablist" aria-label="Expedite request lists">
 				{VIEWS.map(option => (

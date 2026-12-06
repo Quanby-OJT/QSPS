@@ -167,6 +167,22 @@ export class ActiveBookingError extends ApiError {
 	}
 }
 
+/**
+ * RON-297: an expedite request refused because of its date. `openSlots` is
+ * set when the date can still be booked normally (409); otherwise the date
+ * is past or beyond the Expedite policy's horizon (400). The form shows the
+ * message next to the date.
+ */
+export class ExpediteDateError extends ApiError {
+	constructor(
+		status: number,
+		message: string,
+		readonly openSlots: boolean
+	) {
+		super(status, message)
+	}
+}
+
 type ErrorBody = {
 	/** oRPC's error code; a typed one from the contract's error map when `defined`. */
 	code?: string
@@ -181,6 +197,8 @@ type ErrorBody = {
 		bookingId?: unknown
 		referenceNumber?: unknown
 		reason?: unknown
+		openSlots?: unknown
+		field?: unknown
 		issues?: { message?: string }[]
 	}
 }
@@ -220,6 +238,11 @@ export async function readError(response: Response): Promise<ApiError> {
 			data.referenceNumber,
 			data.reason === "upcoming" ? "upcoming" : "unpaid"
 		)
+	}
+
+	// RON-297: the expedite request's date (open slots, past, or too far ahead).
+	if (data?.openSlots === true || data?.field === "requestedDate") {
+		return new ExpediteDateError(response.status, message, data.openSlots === true)
 	}
 
 	// FRM-2 first: these also carry the slot, but the slot is not the problem.

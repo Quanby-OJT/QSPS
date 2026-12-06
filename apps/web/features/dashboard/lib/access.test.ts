@@ -299,10 +299,21 @@ describe("navItems", () => {
 		// BKG-6: clients request expedite bookings; Module Admins approve them.
 		expect(
 			getAccessibleNavItems({
-				roles: [],
+				roles: ["Client"],
 				permissions: ["bookings.own:create", "bookings.expedite:request"],
 			}).map(item => item.label)
 		).toEqual(["Dashboard", "Book an appointment", "Expedite request"])
+		// RON-297: the request form is for client accounts only, whatever the permissions.
+		expect(
+			getAccessibleNavItems({
+				roles: ["Module Admin"],
+				permissions: [
+					"bookings.own:create",
+					"bookings.expedite:request",
+					"bookings.expedite:approve",
+				],
+			}).map(item => item.label)
+		).toEqual(["Dashboard", "Book an appointment", "Expedite requests"])
 		expect(
 			getAccessibleNavItems({ roles: [], permissions: ["bookings.expedite:approve"] }).map(
 				item => item.label
@@ -396,7 +407,6 @@ describe("navItems", () => {
 		).toEqual([
 			"Dashboard",
 			"Book an appointment",
-			"Expedite request",
 			"My transactions",
 			"My documents",
 			"Processing",

@@ -366,7 +366,8 @@ describe("PolicyService.list", () => {
 
 		const list = await service.list()
 
-		expect(list).toHaveLength(23)
+		// RON-297 added the two Expedite policy keys.
+		expect(list).toHaveLength(25)
 		expect(list.find(policy => policy.key === "booking.hold_minutes")).toEqual({
 			key: "booking.hold_minutes",
 			area: "booking",

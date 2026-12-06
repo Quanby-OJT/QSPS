@@ -118,7 +118,19 @@ function newIdempotencyKey(): string {
  * the server and on the client's first render, even when the client already
  * holds a restored copy, so the two renders agree.
  */
-export function BookingWizard() {
+/**
+ * RON-297: where the wizard starts when it is opened from the Expedite
+ * request form ("Book this date normally"): on the date and time step for
+ * that Service and Location, showing that date.
+ */
+export interface BookingWizardStart {
+	serviceId: number
+	locationId: number
+	/** YYYY-MM-DD, Manila */
+	date: string
+}
+
+export function BookingWizard({ start }: { start?: BookingWizardStart } = {}) {
 	const services = useAvailableServicesQuery()
 	const locations = useAvailableLocationsQuery()
 	const createBooking = useCreateBookingMutation()
@@ -126,13 +138,15 @@ export function BookingWizard() {
 	const isQueryLoading = useIsQueryLoading()
 	const hydrated = useHydrated()
 
-	const [step, setStep] = useState(STEP_SERVICE)
+	const [step, setStep] = useState(start ? STEP_SLOT : STEP_SERVICE)
 	// BKG-3: the Services chosen so far, in the order they were added.
 	const [cart, setCart] = useState<CartItem[]>([])
 	// The Service being picked or re-timed; it joins the cart on "Add to booking".
-	const [serviceId, setServiceId] = useState<number | null>(null)
-	const [locationId, setLocationId] = useState<number | null>(null)
-	const [month, setMonth] = useState(() => manilaMonthOf(new Date()))
+	const [serviceId, setServiceId] = useState<number | null>(start?.serviceId ?? null)
+	const [locationId, setLocationId] = useState<number | null>(start?.locationId ?? null)
+	const [month, setMonth] = useState(() => start?.date.slice(0, 7) ?? manilaMonthOf(new Date()))
+	// RON-297: the one date to show first, when opened from the expedite form.
+	const [focusDate, setFocusDate] = useState<string | null>(start?.date ?? null)
 	const [slot, setSlot] = useState<SlotAvailability | null>(null)
 	// Why the last confirm was refused, shown on the cart until the client acts.
 	const [checkoutProblem, setCheckoutProblem] = useState<string | null>(null)
@@ -166,6 +180,9 @@ export function BookingWizard() {
 		month,
 	})
 	const slotsByDate = useMemo(() => groupSlotsByDate(availability.data ?? []), [availability.data])
+	const shownDates = [...slotsByDate.entries()].filter(
+		([date]) => focusDate === null || !slotsByDate.has(focusDate) || date === focusDate
+	)
 
 	const cartServiceIds = useMemo(() => cart.map(item => item.serviceId), [cart])
 
@@ -197,6 +214,7 @@ export function BookingWizard() {
 
 	/** Start picking a new Service for the cart. */
 	function addAnotherService() {
+		setFocusDate(null)
 		setServiceId(null)
 		setLocationId(null)
 		setSlot(null)
@@ -505,7 +523,10 @@ export function BookingWizard() {
 							variant="outline"
 							size="sm"
 							disabled={month <= currentMonth}
-							onClick={() => setMonth(current => shiftMonth(current, -1))}
+							onClick={() => {
+								setFocusDate(null)
+								setMonth(current => shiftMonth(current, -1))
+							}}
 						>
 							Previous
 						</Button>
@@ -516,12 +537,23 @@ export function BookingWizard() {
 							type="button"
 							variant="outline"
 							size="sm"
-							onClick={() => setMonth(current => shiftMonth(current, 1))}
+							onClick={() => {
+								setFocusDate(null)
+								setMonth(current => shiftMonth(current, 1))
+							}}
 						>
 							Next
 						</Button>
 					</div>
 					<p className="text-muted-foreground text-xs">Times are Philippine time.</p>
+					{focusDate !== null && slotsByDate.has(focusDate) ? (
+						<div className="flex flex-wrap items-center gap-2 text-sm">
+							<span>Showing {dateLabel(focusDate)}.</span>
+							<Button type="button" variant="outline" size="sm" onClick={() => setFocusDate(null)}>
+								Show all dates
+							</Button>
+						</div>
+					) : null}
 
 					{availability.isPending ? (
 						<p className="text-muted-foreground text-sm" role="status">
@@ -537,7 +569,7 @@ export function BookingWizard() {
 							No schedule has been opened for {monthLabel(month)}. Try another month.
 						</p>
 					) : (
-						[...slotsByDate.entries()].map(([date, daySlots]) => (
+						shownDates.map(([date, daySlots]) => (
 							<div key={date} className="border-border rounded-lg border p-3">
 								<p className="text-sm font-medium">{dateLabel(date)}</p>
 								<div className="mt-2 flex flex-wrap gap-2">

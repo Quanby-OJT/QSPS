@@ -37,6 +37,13 @@ export const RoleNameSchema = z.enum(ROLE_NAMES)
  */
 export const ADMIN_ROLE = "Super Admin" as const
 
+/**
+ * The role every client account holds. RON-297: pages only clients use (the
+ * Expedite request form) are shown to holders of this role, not to staff,
+ * even a Super Admin.
+ */
+export const CLIENT_ROLE = "Client" as const
+
 /** A valid role name. */
 export type RoleName = z.infer<typeof RoleNameSchema>
 

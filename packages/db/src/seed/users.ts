@@ -204,6 +204,48 @@ export const DEMO_CLIENTS: readonly ClientPlan[] = [
 		birthDate: "1995-12-01",
 		gender: "Female",
 	},
+	// RON-297: expedite booking. No booking of any kind, so RON-250 (one active
+	// schedule) never stops a request; verified mobile, so decisions also
+	// arrive as (simulated, in demo mode) SMS.
+	{
+		id: "demo-client-expedite",
+		email: "client.expedite@example.test",
+		name: "Gina Demo Expedite",
+		emailVerified: true,
+		profileComplete: true,
+		mobile: "+639170000105",
+		mobileVerified: true,
+		birthDate: "1988-03-14",
+		gender: "Female",
+	},
+	// RON-297: owners of the seeded expedite requests (expedite-demo.ts), one per state.
+	{
+		id: "demo-client-expedite-pending",
+		email: "client.expedite.pending@example.test",
+		name: "Hugo Demo Waiting",
+		emailVerified: true,
+		profileComplete: true,
+		birthDate: "1982-07-02",
+		gender: "Male",
+	},
+	{
+		id: "demo-client-expedite-approved",
+		email: "client.expedite.approved@example.test",
+		name: "Iris Demo Approved",
+		emailVerified: true,
+		profileComplete: true,
+		birthDate: "1991-10-23",
+		gender: "Female",
+	},
+	{
+		id: "demo-client-expedite-rejected",
+		email: "client.expedite.rejected@example.test",
+		name: "Jun Demo Rejected",
+		emailVerified: true,
+		profileComplete: true,
+		birthDate: "1976-05-17",
+		gender: "Male",
+	},
 ]
 
 const HISTORY_CLIENT_NAMES = [

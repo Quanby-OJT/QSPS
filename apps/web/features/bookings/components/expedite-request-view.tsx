@@ -10,6 +10,7 @@ import { toast } from "sonner"
 import {
 	checkFormAnswers,
 	type BookingItemFormInput,
+	type ExpediteDate,
 	type ExpediteRequest,
 	type FormAnswerValue,
 } from "@repo/contracts"
@@ -22,19 +23,29 @@ import { Label } from "@/core/components/ui/label"
 import { Textarea } from "@/core/components/ui/textarea"
 import { useHydrated } from "@/core/hooks/use-hydrated"
 import { ApiError } from "@/core/lib/api-error"
-import { BookingFormError, useUploadFormFileMutation } from "@/features/bookings/api/bookings.hooks"
+import {
+	ActiveBookingError,
+	BookingFormError,
+	ExpediteDateError,
+	useUploadFormFileMutation,
+} from "@/features/bookings/api/bookings.hooks"
 import {
 	EXPEDITE_UPLOAD_PATH,
 	expediteKeys,
+	useExpediteDatesQuery,
 	useExpediteFormQuery,
 	useExpeditePoliciesQuery,
 	useExpediteSettingsQuery,
 	useMyExpediteRequestsQuery,
 	useRequestExpediteMutation,
 } from "@/features/bookings/api/expedite.hooks"
+import { ActiveBookingNotice } from "@/features/bookings/components/active-booking-notice"
 import { BookingPolicies } from "@/features/bookings/components/booking-policies"
+import { ExpediteDatePicker } from "@/features/bookings/components/expedite-date-picker"
 import {
+	bookNormallyHref,
 	canSendExpediteRequest,
+	expediteDateHint,
 	expediteStatusLabel,
 	expediteStatusVariant,
 	MIN_REASON_LENGTH,
@@ -45,6 +56,7 @@ import { formatPolicyDate, missingAcceptances } from "@/features/policies/lib/po
 import {
 	dateLabel,
 	manilaDateKey,
+	manilaMonthOf,
 	manilaTime,
 	slotTimeRange,
 } from "@/features/schedules/lib/calendar"
@@ -98,13 +110,26 @@ export function ExpediteRequestView() {
 	const [formErrors, setFormErrors] = useState<Record<string, string>>({})
 	const [acceptedPolicyIds, setAcceptedPolicyIds] = useState<ReadonlySet<number>>(() => new Set())
 	const [problem, setProblem] = useState<string | null>(null)
+	// RON-297: a refusal about the date itself, shown next to the date.
+	const [dateProblem, setDateProblem] = useState<ExpediteDateError | null>(null)
+	// RON-250: the client's active booking that stopped the request.
+	const [activeBooking, setActiveBooking] = useState<ActiveBookingError | null>(null)
 	const [idempotencyKey, setIdempotencyKey] = useState(newIdempotencyKey)
+	const [month, setMonth] = useState(() => manilaMonthOf(new Date()))
+	const [chosenDate, setChosenDate] = useState<ExpediteDate | null>(null)
 
 	const form = useExpediteFormQuery(serviceId)
 	const policies = useExpeditePoliciesQuery(serviceId)
 	const stillToAccept = missingAcceptances(policies.data ?? [], acceptedPolicyIds)
 	const service = services.data?.find(item => item.id === serviceId) ?? null
-	const today = hydrated ? manilaDateKey(new Date()) : undefined
+	const dates = useExpediteDatesQuery(serviceId, locationId, month)
+	const thisMonth = hydrated ? manilaMonthOf(new Date()) : month
+	const dateHint = chosenDate
+		? expediteDateHint(chosenDate, {
+				enabled: dates.data?.enabled ?? settings.data?.enabled ?? true,
+				maxDaysAhead: dates.data?.maxDaysAhead ?? settings.data?.maxDaysAhead ?? 0,
+			})
+		: null
 	const loadingChoices =
 		!hydrated || locations.isPending || services.isPending || settings.isPending
 	const forbidden = [settings.error, mine.error].some(
@@ -118,8 +143,20 @@ export function ExpediteRequestView() {
 		uploading: upload.isPending,
 	})
 
+	function chooseDate(date: ExpediteDate | null) {
+		setChosenDate(date)
+		setRequestedDate(date?.date ?? "")
+		setDateProblem(null)
+	}
+
+	function chooseLocation(id: number | null) {
+		setLocationId(id)
+		chooseDate(null)
+	}
+
 	function chooseService(id: number | null) {
 		setServiceId(id)
+		chooseDate(null)
 		setAnswers({})
 		setFormErrors({})
 		setAcceptedPolicyIds(new Set())
@@ -172,6 +209,8 @@ export function ExpediteRequestView() {
 		event.preventDefault()
 		if (!ready || serviceId === null || locationId === null) return
 		setProblem(null)
+		setDateProblem(null)
+		setActiveBooking(null)
 		const checked = checkedForm()
 		if (checked === null) {
 			toast.error("Some answers need fixing")
@@ -191,13 +230,23 @@ export function ExpediteRequestView() {
 			})
 			toast.success(`Request ${created.referenceNumber} sent. BOQ will review it.`)
 			setIdempotencyKey(newIdempotencyKey())
-			setRequestedDate("")
+			chooseDate(null)
 			setReason("")
 			setTravelDocument(null)
 			chooseService(null)
 		} catch (error) {
 			setIdempotencyKey(newIdempotencyKey())
 			setAcceptedPolicyIds(new Set())
+			if (error instanceof ExpediteDateError) {
+				// RON-297: shown next to the date; the calendar may be out of date.
+				setDateProblem(error)
+				void dates.refetch()
+				return
+			}
+			if (error instanceof ActiveBookingError) {
+				setActiveBooking(error)
+				return
+			}
 			if (error instanceof BookingFormError) {
 				if (error.formChanged) void queryClient.invalidateQueries({ queryKey: expediteKeys.all })
 				setFormErrors(error.fieldErrors)
@@ -252,7 +301,7 @@ export function ExpediteRequestView() {
 									className={selectClassName}
 									value={locationId ?? ""}
 									onChange={event =>
-										setLocationId(event.target.value ? Number(event.target.value) : null)
+										chooseLocation(event.target.value ? Number(event.target.value) : null)
 									}
 								>
 									<option value="">Choose a location</option>
@@ -280,16 +329,6 @@ export function ExpediteRequestView() {
 										</option>
 									))}
 								</select>
-							</div>
-							<div className="flex flex-col gap-1.5">
-								<Label htmlFor="expedite-date">Date you need</Label>
-								<Input
-									id="expedite-date"
-									type="date"
-									min={today}
-									value={requestedDate}
-									onChange={event => setRequestedDate(event.target.value)}
-								/>
 							</div>
 							<div className="flex flex-col gap-1.5">
 								<Label htmlFor="expedite-document">Travel document (optional)</Label>
@@ -320,6 +359,53 @@ export function ExpediteRequestView() {
 									</div>
 								) : null}
 							</div>
+							<fieldset
+								className="flex flex-col gap-2 sm:col-span-2"
+								aria-describedby="expedite-date-hint"
+							>
+								<legend className="mb-1.5 text-sm font-medium">Date you need</legend>
+								{serviceId === null || locationId === null ? (
+									<p className="text-muted-foreground text-sm">
+										Choose a location and a service to see which dates are available.
+									</p>
+								) : (
+									<ExpediteDatePicker
+										month={month}
+										onMonthChange={setMonth}
+										minMonth={thisMonth}
+										calendar={dates.data}
+										loading={!hydrated || dates.isPending}
+										error={dates.isError ? dates.error.message : null}
+										onRetry={() => void dates.refetch()}
+										value={requestedDate}
+										onChange={chooseDate}
+									/>
+								)}
+								<div id="expedite-date-hint" aria-live="polite">
+									{dateProblem ? (
+										<DateNotice
+											tone="error"
+											message={dateProblem.message}
+											bookHref={
+												dateProblem.openSlots && serviceId !== null && locationId !== null
+													? bookNormallyHref(serviceId, locationId, requestedDate)
+													: null
+											}
+										/>
+									) : chosenDate && dateHint ? (
+										<DateNotice
+											tone={dateHint.tone}
+											title={dateLabel(chosenDate.date)}
+											message={dateHint.message}
+											bookHref={
+												dateHint.tone === "open" && serviceId !== null && locationId !== null
+													? bookNormallyHref(serviceId, locationId, chosenDate.date)
+													: null
+											}
+										/>
+									) : null}
+								</div>
+							</fieldset>
 							<div className="flex flex-col gap-1.5 sm:col-span-2">
 								<Label htmlFor="expedite-reason">Why you need this date</Label>
 								<Textarea
@@ -365,6 +451,8 @@ export function ExpediteRequestView() {
 							onAcceptedChange={setPolicyAccepted}
 						/>
 					) : null}
+
+					{activeBooking ? <ActiveBookingNotice error={activeBooking} /> : null}
 
 					{problem ? (
 						<div
@@ -461,6 +549,44 @@ function RequestCard({ request }: { request: ExpediteRequest }) {
 				</div>
 			) : null}
 		</article>
+	)
+}
+
+/**
+ * RON-297: the line under the date picker. "open": the date can be booked
+ * normally (with a button to do so); "ok": it can be requested; "blocked" or
+ * "error": it cannot, or the API refused it.
+ */
+function DateNotice({
+	tone,
+	title,
+	message,
+	bookHref,
+}: {
+	tone: "ok" | "open" | "blocked" | "error"
+	title?: string
+	message: string
+	bookHref: string | null
+}) {
+	const styles = {
+		ok: "border-amber-300/60 bg-amber-50 dark:bg-amber-950/30",
+		open: "border-emerald-300/60 bg-emerald-50 dark:bg-emerald-950/30",
+		blocked: "border-border bg-muted/40",
+		error: "border-destructive/30 bg-destructive/5",
+	}
+	return (
+		<div
+			className={`rounded-lg border p-3 ${styles[tone]}`}
+			role={tone === "error" || tone === "open" ? "alert" : "status"}
+		>
+			{title ? <p className="text-sm font-medium">{title}</p> : null}
+			<p className="text-sm">{message}</p>
+			{bookHref ? (
+				<Link href={bookHref as Route} className={`${buttonVariants({ size: "sm" })} mt-2`}>
+					Book this date normally
+				</Link>
+			) : null}
+		</div>
 	)
 }
 

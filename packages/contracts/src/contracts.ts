@@ -395,8 +395,31 @@ export {
 	ExpediteSlotSchema,
 	ApproveExpediteSchema,
 	RejectExpediteSchema,
+	ExpediteDatesRequestSchema,
+	ExpediteDateStatusSchema,
+	ExpediteDateSchema,
+	ExpediteDatesSchema,
 } from "./modules/v1/bookings/expedite.schema.js"
+// RON-297: the one rule for which dates can be expedited.
+export {
+	EXPEDITE_DATE_STATUSES,
+	UNAVAILABLE_EXPEDITE_DATE_STATUSES,
+	EXPEDITE_DATE_STATUS_LABELS,
+	classifyExpediteDate,
+	daysBetweenDates,
+	expediteShortNoticeCutoff,
+	isSlotOpenForBooking,
+} from "./modules/v1/bookings/expedite-dates.js"
 export type {
+	ExpediteDateStatus,
+	ExpediteDateRules,
+	ExpediteDateSlot,
+	ExpediteDateVerdict,
+} from "./modules/v1/bookings/expedite-dates.js"
+export type {
+	ExpediteDatesRequest,
+	ExpediteDate,
+	ExpediteDates,
 	ExpediteSettings,
 	ExpediteTravelDocumentInput,
 	RequestExpediteInput,
