@@ -372,12 +372,16 @@ export {
 	VipSlotsRequestSchema,
 	VipSlotSchema,
 	VipSlotsSchema,
+	VipLocationOptionSchema,
+	VipOptionsSchema,
 	CreateVipBookingSchema,
 } from "./modules/v1/bookings/vip.schema.js"
 export type {
 	VipSlotsRequest,
 	VipSlot,
 	VipSlots,
+	VipLocationOption,
+	VipOptions,
 	CreateVipBookingInput,
 } from "./modules/v1/bookings/vip.schema.js"
 

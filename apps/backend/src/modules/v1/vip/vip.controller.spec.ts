@@ -15,6 +15,7 @@ jest.mock("@/config/api-versions.config", () => ({
 	v1: {
 		vip: {
 			lookupClients: {},
+			options: {},
 			slots: {},
 			policies: {},
 			form: {},
@@ -36,6 +37,7 @@ jest.mock("../forms/form-uploads.service", () => ({ FormUploadService: jest.fn()
 
 const ROUTES = [
 	"lookupClients",
+	"options",
 	"slots",
 	"policies",
 	"form",

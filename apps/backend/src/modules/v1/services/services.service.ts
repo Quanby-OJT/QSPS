@@ -26,31 +26,12 @@ import type {
 	LegacyServiceInput,
 } from "@/modules/v1/migration/import-rules"
 
-const AUDIT_DOMAIN_SERVICES = "services"
+import { serviceResponse, type ServiceRow } from "./service-response"
 
-type ServiceRow = typeof services.$inferSelect
-type CategoryRow = typeof serviceCategories.$inferSelect
+const AUDIT_DOMAIN_SERVICES = "services"
 
 /** A saved Service, with the id of a fee change waiting for approval, if any (ADM-10). */
 export type ServiceSaveResult = Service & { pendingChangeRequestId: number | null }
-
-function serviceResponse(service: ServiceRow, category: CategoryRow): Service {
-	return {
-		id: service.id,
-		serviceCategoryId: service.serviceCategoryId,
-		categoryCode: category.code,
-		categoryName: category.name,
-		code: service.code,
-		name: service.name,
-		feeCentavos: service.feeCentavos,
-		requiresApproval: service.requiresApproval,
-		documentType: service.documentType,
-		autoIssue: service.autoIssue,
-		isActive: service.isActive,
-		createdAt: service.createdAt,
-		updatedAt: service.updatedAt,
-	}
-}
 
 /**
  * Service catalog (ADM-5). Fees are integer centavos and apply to new Bookings
