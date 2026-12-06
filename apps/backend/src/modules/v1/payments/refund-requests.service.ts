@@ -1,10 +1,11 @@
 import { Injectable } from "@nestjs/common"
 import { ORPCError } from "@orpc/server"
-import { and, desc, eq, inArray } from "drizzle-orm"
+import { and, desc, eq, inArray, or } from "drizzle-orm"
 import { alias } from "drizzle-orm/pg-core"
 
 import type {
 	BookingStatus,
+	CancelAndRequestRefundInput,
 	DecideRefundRequestInput,
 	FileRefundRequestInput,
 	ListRefundRequestsInput,
@@ -24,6 +25,11 @@ import { NATIONWIDE_SCOPE, type ResolvedScope } from "@/common/scope/scope-match
 import { displayEmail } from "@/common/users/placeholder-email"
 
 import { BookingService, type Transaction } from "../bookings/bookings.service"
+import {
+	clientCancelRefundMessage,
+	clientCancelRefundRefusal,
+	refundableCentavos,
+} from "../bookings/client-cancel-refund"
 import { visibleToCashier } from "./cashier-scope"
 import { PaymentService } from "./payments.service"
 
@@ -62,6 +68,12 @@ function isUniqueViolation(error: unknown): boolean {
  *   `refund_requested`. Approved, then settled with a reference: the Booking
  *   and its Payment become `refunded` and the client is notified. Rejected:
  *   the Booking is `paid` again.
+ * - RON-298: a refund may also be filed against a `cancelled` Booking whose
+ *   Payment succeeded (a paid Booking cancelled by staff), same window. The
+ *   Booking stays `cancelled` (its places were released at cancel) while the
+ *   request waits; settled, it becomes `refunded`; rejected, it stays
+ *   `cancelled`. Refused when the Booking was never paid or its Payment
+ *   already has an open or settled request.
  * - A forfeiture is filed against a `paid` Booking whose items are all
  *   `no_show`, with `payment.forfeit_on_no_show` on. Approved: the Booking
  *   becomes `forfeited` and the client is notified.
@@ -101,10 +113,12 @@ export class RefundRequestService {
 				bookingId: refundRequests.bookingId,
 				referenceNumber: bookings.referenceNumber,
 				bookingStatus: bookings.status,
+				clientId: bookings.clientId,
 				clientName: client.name,
 				clientEmail: client.email,
 				paymentId: refundRequests.paymentId,
 				amountCentavos: payments.amountCentavos,
+				convenienceFeeCentavos: payments.convenienceFeeCentavos,
 				paymentNeedsReview: payments.needsReview,
 				reason: refundRequests.reason,
 				requestedBy: refundRequests.requestedBy,
@@ -142,17 +156,29 @@ export class RefundRequestService {
 					scope
 				)
 			)
-			.map(({ requestedBy, paymentNeedsReview, ...row }) => ({
+			.map(({ requestedBy, paymentNeedsReview, clientId, convenienceFeeCentavos, ...row }) => ({
 				...row,
 				clientEmail: displayEmail(row.clientEmail),
 				amountCentavos: row.amountCentavos ?? null,
+				// RON-299: the convenience fee is not refunded, except for money that
+				// was never applied to the Booking (PAY-6).
+				refundCentavos:
+					row.amountCentavos === null
+						? null
+						: paymentNeedsReview === true
+							? row.amountCentavos
+							: refundableCentavos({
+									amountCentavos: row.amountCentavos,
+									convenienceFeeCentavos: convenienceFeeCentavos ?? 0,
+								}),
 				fromPaymentException: paymentNeedsReview === true,
+				filedByClient: requestedBy === clientId,
 				requestedByYou: requestedBy === actorId,
 			}))
 		return { requests }
 	}
 
-	/** File a refund or forfeiture against a paid Booking (`payments.refunds:request`). */
+	/** File a refund or forfeiture against a paid (or paid, then cancelled) Booking (`payments.refunds:request`). */
 	async file(
 		input: FileRefundRequestInput,
 		actorId: string | null,
@@ -190,9 +216,12 @@ export class RefundRequestService {
 					.for("update")
 				// A forfeiture may also be filed on a completed Booking (all no-show, checked below).
 				const forfeitable = input.kind === "forfeiture" && locked?.status === "completed"
-				if (!locked || (locked.status !== "paid" && !forfeitable)) {
+				// RON-298: a paid Booking that was then cancelled (staff override)
+				// keeps its money; it may be refunded and stays cancelled meanwhile.
+				const cancelledAfterPayment = input.kind === "refund" && locked?.status === "cancelled"
+				if (!locked || (locked.status !== "paid" && !forfeitable && !cancelledAfterPayment)) {
 					throw new ORPCError("CONFLICT", {
-						message: `Only a paid booking can be refunded or forfeited (a completed one can be forfeited when every service was a no-show). This booking is ${(locked?.status ?? "missing").replaceAll("_", " ")}.`,
+						message: `Only a paid booking (or a paid booking that was cancelled) can be refunded, or forfeited (a completed one can be forfeited when every service was a no-show). This booking is ${(locked?.status ?? "missing").replaceAll("_", " ")}.`,
 					})
 				}
 
@@ -217,22 +246,33 @@ export class RefundRequestService {
 					.orderBy(desc(payments.id))
 					.limit(1)
 				if (!payment) {
-					throw new ORPCError("CONFLICT", { message: "This booking has no payment to refund." })
+					throw new ORPCError("CONFLICT", {
+						message: cancelledAfterPayment
+							? "This booking was cancelled before it was paid, so there is nothing to refund."
+							: "This booking has no payment to refund.",
+					})
 				}
 
-				const [open] = await tx
-					.select({ id: refundRequests.id })
+				const [existing] = await tx
+					.select({ id: refundRequests.id, status: refundRequests.status })
 					.from(refundRequests)
 					.where(
 						and(
 							eq(refundRequests.bookingId, booking.id),
-							inArray(refundRequests.status, [...OPEN_STATUSES])
+							// Any open request on the Booking, or this Payment already refunded.
+							or(
+								inArray(refundRequests.status, [...OPEN_STATUSES]),
+								and(eq(refundRequests.status, "settled"), eq(refundRequests.paymentId, payment.id))
+							)
 						)
 					)
 					.limit(1)
-				if (open) {
+				if (existing) {
 					throw new ORPCError("CONFLICT", {
-						message: "A refund or forfeiture is already open for this booking.",
+						message:
+							existing.status === "settled"
+								? "This booking's payment was already refunded."
+								: "A refund or forfeiture is already open for this booking.",
 					})
 				}
 
@@ -271,8 +311,8 @@ export class RefundRequestService {
 					throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "The request was not saved" })
 				}
 
-				let bookingStatus: BookingStatus = "paid"
-				if (input.kind === "refund") {
+				let bookingStatus: BookingStatus = locked.status
+				if (input.kind === "refund" && !cancelledAfterPayment) {
 					await this.bookingService.moveForRefund(tx, booking.id, "refund_requested", {
 						actorId,
 						refundRequestId: request.id,
@@ -310,6 +350,141 @@ export class RefundRequestService {
 			}
 			throw error
 		}
+	}
+
+	/**
+	 * RON-299: the client cancels their own paid Booking and asks for its
+	 * service fees back (`bookings.own:cancel`). In one transaction the
+	 * Booking is cancelled (`client_cancelled`, places released) and a refund
+	 * request filed by the client is opened; it then goes through approval
+	 * and settlement like any other (RON-298: the Booking stays cancelled
+	 * until settled, then is refunded; rejected, it stays cancelled).
+	 *
+	 * Refused (409) by `clientCancelRefundRefusal`: not paid, a service not
+	 * `booked`, the earliest appointment closer than
+	 * `booking.client_cancel_min_hours_before`, outside
+	 * `payment.refund_window_days`, or a refund already open or settled.
+	 * Someone else's Booking answers like a missing one (404), audited as
+	 * denied. The client is notified that the request was received.
+	 */
+	async cancelOwnAndRequest(
+		input: CancelAndRequestRefundInput,
+		actorId: string | null,
+		now: Date = new Date()
+	): Promise<RefundRequestActionResult> {
+		if (!actorId) {
+			throw new ORPCError("UNAUTHORIZED", { message: "Sign in to cancel a booking" })
+		}
+		// Read once, outside the transaction: a Policy read may go to Redis.
+		const policy = await this.bookingService.clientCancelRefundPolicy()
+		const reason =
+			input.reason && input.reason.length > 0 ? input.reason : "Cancelled by the client online"
+
+		let outcome: { denied: "not_owner" | "not_found" } | { result: RefundRequestActionResult }
+		try {
+			outcome = await db.transaction(async tx => {
+				const [locked] = await tx
+					.select({ id: bookings.id, clientId: bookings.clientId })
+					.from(bookings)
+					.where(eq(bookings.id, input.bookingId))
+					.for("update")
+				if (!locked || locked.clientId !== actorId) {
+					return { denied: locked ? ("not_owner" as const) : ("not_found" as const) }
+				}
+
+				const state = await this.bookingService.loadClientCancelRefundState(tx, locked.id)
+				const refusal = clientCancelRefundRefusal({
+					status: state.status,
+					itemStatuses: state.itemStatuses,
+					earliestStartsAt: state.earliestStartsAt,
+					paidAt: state.payment?.paidAt ?? null,
+					hasOpenOrSettledRefund: state.hasOpenOrSettledRefund,
+					...policy,
+					now,
+				})
+				if (refusal !== null || !state.payment) {
+					throw new ORPCError("CONFLICT", {
+						message: clientCancelRefundMessage(refusal ?? "no_payment", policy),
+					})
+				}
+
+				await this.bookingService.cancelPaidForClientRefund(tx, locked.id, { actorId, now })
+
+				const [request] = await tx
+					.insert(refundRequests)
+					.values({
+						bookingId: locked.id,
+						paymentId: state.payment.id,
+						kind: "refund",
+						status: "requested",
+						reason,
+						requestedBy: actorId,
+						createdAt: now,
+						updatedAt: now,
+					})
+					.returning({ id: refundRequests.id })
+				if (!request) {
+					throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "The request was not saved" })
+				}
+
+				// The reason is free text: kept on the row, not in the log.
+				await this.auditService.record(
+					{
+						domain: AUDIT_DOMAIN_PAYMENTS,
+						action: "refund.request",
+						actorId,
+						targetType: "refund_request",
+						targetId: String(request.id),
+						oldValue: null,
+						newValue: {
+							id: request.id,
+							kind: "refund",
+							status: "requested",
+							bookingId: locked.id,
+							paymentId: state.payment.id,
+							filedByClient: true,
+							refundCentavos: state.payment.refundCentavos,
+						},
+					},
+					tx
+				)
+				await NotificationService.enqueue(
+					tx,
+					locked.id,
+					"refund_requested",
+					`refund_request:${request.id}:requested`,
+					{ refundRequestId: request.id }
+				)
+				return {
+					result: {
+						id: request.id,
+						status: "requested" as const,
+						bookingStatus: "cancelled" as const,
+					},
+				}
+			})
+		} catch (error) {
+			if (isUniqueViolation(error)) {
+				throw new ORPCError("CONFLICT", {
+					message: clientCancelRefundMessage("refund_exists", policy),
+				})
+			}
+			throw error
+		}
+
+		if ("denied" in outcome) {
+			await this.auditService.record({
+				domain: "bookings",
+				action: "booking.cancel_and_refund",
+				outcome: "denied",
+				actorId,
+				targetType: "booking",
+				targetId: String(input.bookingId),
+				reason: outcome.denied,
+			})
+			throw new ORPCError("NOT_FOUND", { message: "Booking not found" })
+		}
+		return outcome.result
 	}
 
 	/** Approve or reject (`payments.refunds:approve`), never by the person who filed it. */
@@ -357,8 +532,13 @@ export class RefundRequestService {
 						{ refundRequestId: request.id }
 					)
 				}
-			} else if (request.kind === "refund" && !fromException) {
-				// The refund will not happen: the Booking is paid again.
+			} else if (
+				request.kind === "refund" &&
+				!fromException &&
+				(await this.bookingStatus(tx, request.bookingId)) !== "cancelled"
+			) {
+				// The refund will not happen: the Booking is paid again. A cancelled
+				// one (RON-298) stays cancelled: its places were already released.
 				await this.bookingService.moveForRefund(tx, request.bookingId, "paid", {
 					actorId,
 					refundRequestId: request.id,
@@ -371,6 +551,16 @@ export class RefundRequestService {
 				.update(refundRequests)
 				.set({ status, decidedBy: actorId, decidedAt: now, decisionNote: note, updatedAt: now })
 				.where(eq(refundRequests.id, request.id))
+			// RON-299: the client who asked for the refund hears the decision.
+			if (request.kind === "refund" && (await this.filedByClient(tx, request))) {
+				await NotificationService.enqueue(
+					tx,
+					request.bookingId,
+					status === "approved" ? "refund_approved" : "refund_rejected",
+					`refund_request:${request.id}:${status}`,
+					{ refundRequestId: request.id }
+				)
+			}
 			await this.auditService.record(
 				{
 					domain: AUDIT_DOMAIN_PAYMENTS,
@@ -540,6 +730,20 @@ export class RefundRequestService {
 			.for("update")
 		if (!request) throw new ORPCError("NOT_FOUND", { message: NOT_FOUND_MESSAGE })
 		return request
+	}
+
+	/** RON-299: whether the Booking's client filed the request themselves. */
+	private async filedByClient(
+		tx: Transaction,
+		request: { id: number; bookingId: number }
+	): Promise<boolean> {
+		const [row] = await tx
+			.select({ requestedBy: refundRequests.requestedBy, clientId: bookings.clientId })
+			.from(refundRequests)
+			.innerJoin(bookings, eq(bookings.id, refundRequests.bookingId))
+			.where(eq(refundRequests.id, request.id))
+			.limit(1)
+		return row !== undefined && row.requestedBy === row.clientId
 	}
 
 	/** A Payment flagged by PAY-6 never paid its Booking, so the Booking is left alone. */

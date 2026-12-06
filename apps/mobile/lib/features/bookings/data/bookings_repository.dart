@@ -173,6 +173,25 @@ class BookingsRepository {
     return _read(() => Booking.fromJson(asJsonMap(body)));
   }
 
+  /// RON-299: cancels the client's own paid booking and requests a refund of
+  /// its service fees, in one step. Answers with the refund request's id.
+  ///
+  /// Refused (409) when a service was checked in, the appointment is closer
+  /// than the notice the policy sets, or a refund is already in progress.
+  Future<int> cancelAndRequestRefund(int bookingId, {String? reason}) async {
+    final trimmed = reason?.trim() ?? '';
+    final body = await _post(
+      BookingEndpoints.cancelAndRefund(bookingId),
+      data: <String, Object?>{if (trimmed.isNotEmpty) 'reason': trimmed},
+      idempotencyKey: newIdempotencyKey(),
+    );
+    return _read(() {
+      final id = asJsonMap(body)['id'];
+      if (id is int) return id;
+      throw const FormatException('Expected the refund request id');
+    });
+  }
+
   /// Marks the client's unpaid booking as paid at the BOQ cashier instead of
   /// online. Answers with the updated Booking.
   Future<Booking> payOnsite(int bookingId) async {

@@ -8,6 +8,7 @@ import 'package:mobile/core/widgets/offline_banner.dart';
 import 'package:mobile/features/bookings/data/booking_format.dart';
 import 'package:mobile/features/bookings/data/booking_models.dart';
 import 'package:mobile/features/bookings/data/manila_time.dart';
+import 'package:mobile/features/bookings/presentation/widgets/cancel_and_refund_button.dart';
 import 'package:mobile/features/bookings/presentation/widgets/cancel_booking_button.dart';
 import 'package:mobile/features/bookings/presentation/widgets/reschedule_launcher.dart';
 import 'package:mobile/features/bookings/presentation/widgets/wizard_common.dart';
@@ -116,8 +117,14 @@ class _TransactionDetailScreenState
     // Read-only offline (R023): a fresh page whose connection then drops
     // keeps its actions in view, disabled, with a note.
     final offline = ref.watch(isOfflineProvider);
+    final cancelRefund = detail.clientCancelRefund;
+    final canCancelForRefund =
+        booking.status == 'paid' &&
+        cancelRefund != null &&
+        cancelRefund.allowed;
     final hasActions =
         booking.status == 'pending_payment' ||
+        canCancelForRefund ||
         _reschedulable(booking).isNotEmpty;
 
     return [
@@ -137,6 +144,49 @@ class _TransactionDetailScreenState
           tone: bookingTone(booking.status),
         ),
       ),
+      if (booking.refundInProgress && booking.status != 'refund_requested') ...[
+        const SizedBox(height: AppSpacing.s8),
+        const Align(
+          alignment: Alignment.center,
+          child: StatusChip(
+            label: 'Refund in progress',
+            tone: StatusTone.waiting,
+          ),
+        ),
+      ],
+      if (detail.refund != null) ...[
+        const SizedBox(height: AppSpacing.s12),
+        Text(
+          _refundLine(detail.refund!),
+          key: const ValueKey('booking-refund-status'),
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodyMedium,
+        ),
+      ],
+      // RON-299: a paid booking may be cancelled for a refund up to the
+      // notice the policy sets; closer than that, the client contacts BOQ.
+      if (booking.status == 'paid' && cancelRefund != null && !r.fromCache) ...[
+        const SizedBox(height: AppSpacing.s12),
+        if (cancelRefund.allowed) ...[
+          CancelAndRefundButton(
+            bookingId: booking.id,
+            referenceNumber: booking.referenceNumber,
+            refundCentavos: cancelRefund.refundCentavos,
+          ),
+          Text(
+            context.l10n.cancelRefundNotice(cancelRefund.minHoursBefore),
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall,
+          ),
+          const OfflineActionNote(),
+        ] else
+          Text(
+            context.l10n.cancelRefundContactBoq(cancelRefund.minHoursBefore),
+            key: const ValueKey('cancel-refund-contact-boq'),
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium,
+          ),
+      ],
       if (booking.status == 'pending_payment') ...[
         const SizedBox(height: AppSpacing.s12),
         if (booking.payOnsite)
@@ -198,6 +248,26 @@ class _TransactionDetailScreenState
       if (detail.receipt != null) ..._receipt(context, detail.receipt!),
       if (detail.documents.isNotEmpty) ..._documents(detail.documents),
     ];
+  }
+
+  /// RON-299: one line on where the refund stands.
+  String _refundLine(BookingRefundInfo refund) {
+    final amount = formatPesos(refund.amountCentavos);
+    switch (refund.status) {
+      case 'requested':
+        return 'Refund in progress: your request for $amount is waiting for '
+            'BOQ review.';
+      case 'approved':
+        return 'Refund in progress: BOQ approved $amount. You will be told '
+            'when it has been returned.';
+      case 'settled':
+        return 'Refunded: $amount was returned to you.';
+      default:
+        final note = refund.decisionNote;
+        return note == null || note.isEmpty
+            ? 'Refund request not approved.'
+            : 'Refund request not approved: $note';
+    }
   }
 
   /// The items the client may still move: only on an unpaid or paid booking,

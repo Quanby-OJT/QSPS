@@ -83,6 +83,7 @@ describe("RefundRequestService (PAY-7)", () => {
 
 	const ids = {
 		client: `${marker}-client`,
+		otherClient: `${marker}-other`,
 		cashier: `${marker}-cashier`,
 		approver: `${marker}-approver`,
 	}
@@ -92,8 +93,13 @@ describe("RefundRequestService (PAY-7)", () => {
 	let referenceCounter = 0
 
 	let audit: { record: jest.Mock }
-	let policy: { "payment.refund_window_days": number; "payment.forfeit_on_no_show": boolean }
+	let policy: {
+		"payment.refund_window_days": number
+		"payment.forfeit_on_no_show": boolean
+		"booking.client_cancel_min_hours_before": number
+	}
 	let service: RefundRequestService
+	let bookingService: BookingService
 
 	beforeAll(async () => {
 		await dbTests.probe()
@@ -101,6 +107,7 @@ describe("RefundRequestService (PAY-7)", () => {
 
 		await db.insert(users).values([
 			{ id: ids.client, name: "PAY-7 client", email: `${marker}-client@example.test` },
+			{ id: ids.otherClient, name: "PAY-7 other", email: `${marker}-other@example.test` },
 			{ id: ids.cashier, name: "PAY-7 cashier", email: `${marker}-cashier@example.test` },
 			{ id: ids.approver, name: "PAY-7 approver", email: `${marker}-approver@example.test` },
 		])
@@ -132,12 +139,16 @@ describe("RefundRequestService (PAY-7)", () => {
 
 	beforeEach(() => {
 		audit = { record: jest.fn().mockResolvedValue(undefined) }
-		policy = { "payment.refund_window_days": 30, "payment.forfeit_on_no_show": true }
+		policy = {
+			"payment.refund_window_days": 30,
+			"payment.forfeit_on_no_show": true,
+			"booking.client_cancel_min_hours_before": 24,
+		}
 		const policies = {
 			get: jest.fn((key: keyof typeof policy) => Promise.resolve(policy[key])),
 		} as unknown as PolicyService
 		const auditService = audit as unknown as AuditService
-		const bookingService = new BookingService(auditService, policies)
+		bookingService = new BookingService(auditService, policies)
 		const paymentService = new PaymentService(
 			auditService,
 			bookingService,
@@ -176,7 +187,13 @@ describe("RefundRequestService (PAY-7)", () => {
 	})
 
 	/** A paid Booking with one item in its own slot (2 places taken) and its succeeded Payment. */
-	async function paidBooking(options: { paidAt?: Date; itemStatus?: "booked" | "no_show" } = {}) {
+	async function paidBooking(
+		options: {
+			paidAt?: Date
+			itemStatus?: "booked" | "no_show" | "checked_in"
+			unpaid?: boolean
+		} = {}
+	) {
 		const startsAt = new Date(days(5).getTime() + slotOffset++ * 1000)
 		const [slot] = await db
 			.insert(scheduleSlots)
@@ -198,7 +215,7 @@ describe("RefundRequestService (PAY-7)", () => {
 			.values({
 				referenceNumber,
 				clientId: ids.client,
-				status: "paid",
+				status: options.unpaid ? "pending_payment" : "paid",
 				kind: "regular",
 				totalCentavos: 150000,
 				createdBy: ids.client,
@@ -216,6 +233,9 @@ describe("RefundRequestService (PAY-7)", () => {
 			status: options.itemStatus ?? "booked",
 		})
 		const paidAt = options.paidAt ?? days(-1)
+		if (options.unpaid) {
+			return { bookingId, referenceNumber, paymentId: 0, slotId: must(slot).id }
+		}
 		const [payment] = await db
 			.insert(payments)
 			.values({
@@ -231,6 +251,21 @@ describe("RefundRequestService (PAY-7)", () => {
 			})
 			.returning({ id: payments.id })
 		return { bookingId, referenceNumber, paymentId: must(payment).id, slotId: must(slot).id }
+	}
+
+	/** RON-298: a paid Booking that staff then cancelled (BKG-8 override), its place released. */
+	async function cancelledAfterPayment() {
+		const booking = await paidBooking()
+		await bookingService.overrideCancel(booking.bookingId, "Office closed", ids.approver, NOW)
+		return booking
+	}
+
+	async function bookedCount(slotId: number) {
+		const [slot] = await db
+			.select({ bookedCount: scheduleSlots.bookedCount })
+			.from(scheduleSlots)
+			.where(eq(scheduleSlots.id, slotId))
+		return must(slot).bookedCount
 	}
 
 	async function statusOf(bookingId: number) {
@@ -468,5 +503,313 @@ describe("RefundRequestService (PAY-7)", () => {
 			expect.objectContaining({ action: "scope.check", outcome: "denied" })
 		)
 		expect(await statusOf(booking.bookingId)).toBe("paid")
+	})
+	describe("a paid booking cancelled by staff (RON-298)", () => {
+		itDb(
+			"files, approves and settles: stays cancelled until settled, then refunded; places released once",
+			async () => {
+				const booking = await cancelledAfterPayment()
+				expect(await statusOf(booking.bookingId)).toBe("cancelled")
+				expect(await bookedCount(booking.slotId)).toBe(1)
+
+				const filed = await fileRefund(booking.referenceNumber)
+				expect(filed).toEqual({
+					id: expect.any(Number),
+					status: "requested",
+					bookingStatus: "cancelled",
+				})
+				expect(await statusOf(booking.bookingId)).toBe("cancelled")
+
+				await expect(
+					service.decide({ id: filed.id, decision: "approve" }, ids.approver, undefined, NOW)
+				).resolves.toEqual({ id: filed.id, status: "approved", bookingStatus: "cancelled" })
+				await expect(
+					service.settle(
+						{ id: filed.id, settlementReference: "LBP-298" },
+						ids.approver,
+						undefined,
+						NOW
+					)
+				).resolves.toEqual({ id: filed.id, status: "settled", bookingStatus: "refunded" })
+
+				expect(await statusOf(booking.bookingId)).toBe("refunded")
+				expect(await paymentStatus(booking.paymentId)).toBe("refunded")
+				// Released by the cancellation, not a second time by the refund.
+				expect(await bookedCount(booking.slotId)).toBe(1)
+				expect(audit.record).toHaveBeenCalledWith(
+					expect.objectContaining({
+						action: "booking.refunded",
+						oldValue: { status: "cancelled" },
+						newValue: expect.objectContaining({ status: "refunded", releasedScheduleSlotIds: [] }),
+					}),
+					expect.anything()
+				)
+				const queued = await db
+					.select({ template: notifications.template })
+					.from(notifications)
+					.where(eq(notifications.userId, ids.client))
+				expect(queued.map(row => row.template)).toContain("refund_settled")
+			}
+		)
+
+		itDb("keeps segregation of duties: the filer may not approve", async () => {
+			const booking = await cancelledAfterPayment()
+			const { id } = await fileRefund(booking.referenceNumber)
+
+			await expect(
+				service.decide({ id, decision: "approve" }, ids.cashier, undefined, NOW)
+			).rejects.toMatchObject({ code: "FORBIDDEN" })
+		})
+
+		itDb("a rejected refund leaves the booking cancelled, its places not taken back", async () => {
+			const booking = await cancelledAfterPayment()
+			const { id } = await fileRefund(booking.referenceNumber)
+
+			await expect(
+				service.decide(
+					{ id, decision: "reject", note: "Refund window agreement not met" },
+					ids.approver,
+					undefined,
+					NOW
+				)
+			).resolves.toEqual({ id, status: "rejected", bookingStatus: "cancelled" })
+			expect(await statusOf(booking.bookingId)).toBe("cancelled")
+			expect(await paymentStatus(booking.paymentId)).toBe("succeeded")
+			expect(await bookedCount(booking.slotId)).toBe(1)
+		})
+
+		itDb("refuses a cancelled booking that was never paid", async () => {
+			const booking = await paidBooking({ unpaid: true })
+			await db.transaction(tx =>
+				bookingService.cancel(tx, booking.bookingId, "client_cancelled", {
+					actorId: ids.client,
+					now: NOW,
+				})
+			)
+			expect(await statusOf(booking.bookingId)).toBe("cancelled")
+
+			await expect(fileRefund(booking.referenceNumber)).rejects.toMatchObject({
+				code: "CONFLICT",
+				message: expect.stringContaining("cancelled before it was paid"),
+			})
+		})
+
+		itDb("refuses a second request while one is open, and after one was settled", async () => {
+			const booking = await cancelledAfterPayment()
+			const { id } = await fileRefund(booking.referenceNumber)
+			await expect(fileRefund(booking.referenceNumber)).rejects.toMatchObject({ code: "CONFLICT" })
+
+			await service.decide({ id, decision: "approve" }, ids.approver, undefined, NOW)
+			await service.settle({ id, settlementReference: "LBP-1" }, ids.approver, undefined, NOW)
+			await expect(fileRefund(booking.referenceNumber)).rejects.toMatchObject({ code: "CONFLICT" })
+		})
+
+		itDb("refuses a forfeiture of a cancelled booking", async () => {
+			const booking = await cancelledAfterPayment()
+			await expect(fileRefund(booking.referenceNumber, "forfeiture")).rejects.toMatchObject({
+				code: "CONFLICT",
+			})
+		})
+
+		itDb("still applies the refund window Policy", async () => {
+			policy["payment.refund_window_days"] = 7
+			const booking = await paidBooking({ paidAt: days(-8) })
+			await bookingService.overrideCancel(booking.bookingId, "Office closed", ids.approver, NOW)
+
+			await expect(fileRefund(booking.referenceNumber)).rejects.toMatchObject({
+				code: "CONFLICT",
+				message: expect.stringContaining("refund window"),
+			})
+		})
+	})
+	describe("client Cancel and request refund (RON-299)", () => {
+		const cancelAndRequest = (bookingId: number, actor: string = ids.client, reason?: string) =>
+			service.cancelOwnAndRequest({ bookingId, reason }, actor, NOW)
+
+		async function templates() {
+			const rows = await db
+				.select({ template: notifications.template })
+				.from(notifications)
+				.where(eq(notifications.userId, ids.client))
+			return rows.map(row => row.template)
+		}
+
+		itDb(
+			"cancels, releases the place and files a refund for the service fees, then approval and settlement refund it",
+			async () => {
+				const booking = await paidBooking()
+
+				const result = await cancelAndRequest(booking.bookingId, ids.client, "Trip postponed")
+				expect(result).toEqual({
+					id: expect.any(Number),
+					status: "requested",
+					bookingStatus: "cancelled",
+				})
+				const [row] = await db
+					.select({ status: bookings.status, cancelReason: bookings.cancelReason })
+					.from(bookings)
+					.where(eq(bookings.id, booking.bookingId))
+				expect(row).toEqual({ status: "cancelled", cancelReason: "client_cancelled" })
+				expect(await bookedCount(booking.slotId)).toBe(1)
+				const [request] = await db
+					.select()
+					.from(refundRequests)
+					.where(eq(refundRequests.id, result.id))
+				expect(must(request)).toMatchObject({
+					kind: "refund",
+					status: "requested",
+					requestedBy: ids.client,
+					reason: "Trip postponed",
+					paymentId: booking.paymentId,
+				})
+				expect(await templates()).toEqual(
+					expect.arrayContaining(["booking_cancelled", "refund_requested"])
+				)
+				expect(audit.record).toHaveBeenCalledWith(
+					expect.objectContaining({
+						action: "refund.request",
+						actorId: ids.client,
+						newValue: expect.objectContaining({ filedByClient: true, refundCentavos: 150000 }),
+					}),
+					expect.anything()
+				)
+
+				// Staff see it as filed by the client, for the service fees only.
+				const { requests } = await service.list({}, ids.approver)
+				expect(requests.find(listed => listed.id === result.id)).toMatchObject({
+					filedByClient: true,
+					requestedByYou: false,
+					amountCentavos: 151500,
+					refundCentavos: 150000,
+					bookingStatus: "cancelled",
+				})
+
+				await expect(
+					service.decide({ id: result.id, decision: "approve" }, ids.approver, undefined, NOW)
+				).resolves.toMatchObject({ status: "approved", bookingStatus: "cancelled" })
+				await expect(
+					service.settle(
+						{ id: result.id, settlementReference: "GC-299" },
+						ids.approver,
+						undefined,
+						NOW
+					)
+				).resolves.toMatchObject({ status: "settled", bookingStatus: "refunded" })
+				expect(await bookedCount(booking.slotId)).toBe(1)
+				expect(await templates()).toEqual(
+					expect.arrayContaining(["refund_approved", "refund_settled"])
+				)
+			}
+		)
+
+		itDb("a rejected client refund leaves the booking cancelled and tells the client", async () => {
+			const booking = await paidBooking()
+			const { id } = await cancelAndRequest(booking.bookingId)
+
+			await expect(
+				service.decide(
+					{ id, decision: "reject", note: "Inside the notice period" },
+					ids.approver,
+					undefined,
+					NOW
+				)
+			).resolves.toMatchObject({ status: "rejected", bookingStatus: "cancelled" })
+			expect(await statusOf(booking.bookingId)).toBe("cancelled")
+			expect(await templates()).toContain("refund_rejected")
+		})
+
+		itDb("refuses when the appointment is closer than the Policy notice", async () => {
+			policy["booking.client_cancel_min_hours_before"] = 24 * 6
+			const booking = await paidBooking()
+
+			await expect(cancelAndRequest(booking.bookingId)).rejects.toMatchObject({
+				code: "CONFLICT",
+				message: expect.stringContaining("144 hours"),
+			})
+			expect(await statusOf(booking.bookingId)).toBe("paid")
+			expect(await bookedCount(booking.slotId)).toBe(2)
+		})
+
+		itDb("refuses when a service was already checked in", async () => {
+			const booking = await paidBooking({ itemStatus: "checked_in" })
+
+			await expect(cancelAndRequest(booking.bookingId)).rejects.toMatchObject({
+				code: "CONFLICT",
+				message: expect.stringContaining("checked in"),
+			})
+			expect(await statusOf(booking.bookingId)).toBe("paid")
+		})
+
+		itDb("answers 404 for another client's booking and audits the denial", async () => {
+			const booking = await paidBooking()
+
+			await expect(cancelAndRequest(booking.bookingId, ids.otherClient)).rejects.toMatchObject({
+				code: "NOT_FOUND",
+			})
+			expect(await statusOf(booking.bookingId)).toBe("paid")
+			expect(audit.record).toHaveBeenCalledWith(
+				expect.objectContaining({
+					action: "booking.cancel_and_refund",
+					outcome: "denied",
+					actorId: ids.otherClient,
+					reason: "not_owner",
+				})
+			)
+		})
+
+		itDb("refuses a second request for the same booking", async () => {
+			const booking = await paidBooking()
+			await cancelAndRequest(booking.bookingId)
+
+			await expect(cancelAndRequest(booking.bookingId)).rejects.toMatchObject({
+				code: "CONFLICT",
+				message: expect.stringContaining("already in progress"),
+			})
+			const requests = await db
+				.select({ id: refundRequests.id })
+				.from(refundRequests)
+				.where(eq(refundRequests.bookingId, booking.bookingId))
+			expect(requests).toHaveLength(1)
+		})
+
+		itDb("refuses an unpaid booking", async () => {
+			const booking = await paidBooking({ unpaid: true })
+
+			await expect(cancelAndRequest(booking.bookingId)).rejects.toMatchObject({
+				code: "CONFLICT",
+			})
+			expect(await statusOf(booking.bookingId)).toBe("pending_payment")
+		})
+
+		itDb("the booking detail offers it, then shows the refund in progress", async () => {
+			const booking = await paidBooking()
+			const before = await bookingService.getOwn(booking.bookingId, ids.client, NOW)
+			expect(before.clientCancelRefund).toEqual({
+				availability: "allowed",
+				refundCentavos: 150000,
+				minHoursBefore: 24,
+			})
+			expect(before.refund).toBeNull()
+
+			await cancelAndRequest(booking.bookingId)
+			const after = await bookingService.getOwn(booking.bookingId, ids.client, NOW)
+			expect(after.clientCancelRefund).toBeNull()
+			expect(after.refund).toMatchObject({
+				status: "requested",
+				amountCentavos: 150000,
+				filedByYou: true,
+			})
+			const mine = await bookingService.listOwn(ids.client)
+			expect(mine.bookings.find(listed => listed.id === booking.bookingId)?.refundStatus).toBe(
+				"requested"
+			)
+		})
+
+		itDb("the booking detail says to contact BOQ inside the notice period", async () => {
+			policy["booking.client_cancel_min_hours_before"] = 24 * 6
+			const booking = await paidBooking()
+			const detail = await bookingService.getOwn(booking.bookingId, ids.client, NOW)
+			expect(detail.clientCancelRefund).toMatchObject({ availability: "contact_boq" })
+		})
 	})
 })

@@ -307,3 +307,144 @@ describe("BookingDetailContent reschedule switch (RON-291, R113)", () => {
 		expect(screen.queryByRole("button", { name: "Reschedule" })).not.toBeInTheDocument()
 	})
 })
+
+describe("BookingDetailContent cancel and request refund (RON-299)", () => {
+	const paidDetail: BookingDetail = {
+		id: 43,
+		referenceNumber: "QSPS-261123-PAID12",
+		status: "paid",
+		clientStatus: "Paid",
+		kind: "regular",
+		totalCentavos: 150000,
+		holdExpiresAt: null,
+		payOnsite: false,
+		cancelReason: null,
+		cancelledAt: null,
+		createdAt: new Date("2026-11-23T09:00:00.000Z"),
+		items: [
+			{
+				id: 91,
+				serviceId: 1,
+				serviceName: "Yellow fever vaccination",
+				locationId: 2,
+				locationName: "Manila",
+				scheduleSlotId: 5,
+				startsAt: new Date("2026-12-25T00:00:00.000Z"),
+				endsAt: new Date("2026-12-25T04:00:00.000Z"),
+				feeCentavos: 150000,
+				rescheduleCount: 0,
+				status: "booked",
+			},
+		],
+		payment: null,
+		receipt: null,
+		documents: [],
+		refund: null,
+		clientCancelRefund: { availability: "allowed", refundCentavos: 150000, minHoursBefore: 24 },
+	}
+
+	it("confirms with the refund amount and an optional reason before cancelling", async () => {
+		const user = userEvent.setup()
+		const onCancelAndRefund = vi.fn()
+		render(<BookingDetailContent booking={paidDetail} onCancelAndRefund={onCancelAndRefund} />)
+
+		await user.click(screen.getByRole("button", { name: "Cancel and request refund" }))
+		const confirm = screen.getByTestId("cancel-refund-confirm")
+		expect(confirm).toHaveTextContent(`₱${feeInPesos(150000)}`)
+		expect(confirm).toHaveTextContent(/convenience fee is not refunded/)
+
+		await user.type(screen.getByLabelText("Reason (optional)"), "Trip postponed")
+		await user.click(screen.getByRole("button", { name: "Yes, cancel and request refund" }))
+		expect(onCancelAndRefund).toHaveBeenCalledWith("Trip postponed")
+	})
+
+	it("can be backed out of without cancelling", async () => {
+		const user = userEvent.setup()
+		const onCancelAndRefund = vi.fn()
+		render(<BookingDetailContent booking={paidDetail} onCancelAndRefund={onCancelAndRefund} />)
+
+		await user.click(screen.getByRole("button", { name: "Cancel and request refund" }))
+		await user.click(screen.getByRole("button", { name: "Keep booking" }))
+		expect(onCancelAndRefund).not.toHaveBeenCalled()
+		expect(screen.queryByTestId("cancel-refund-confirm")).not.toBeInTheDocument()
+	})
+
+	it("tells the client to contact BOQ inside the notice period or after check-in", () => {
+		render(
+			<BookingDetailContent
+				booking={{
+					...paidDetail,
+					clientCancelRefund: {
+						availability: "contact_boq",
+						refundCentavos: 150000,
+						minHoursBefore: 24,
+					},
+				}}
+				onCancelAndRefund={vi.fn()}
+			/>
+		)
+		expect(
+			screen.queryByRole("button", { name: "Cancel and request refund" })
+		).not.toBeInTheDocument()
+		expect(screen.getByTestId("cancel-refund-contact-boq")).toHaveTextContent(/contact BOQ/)
+	})
+
+	it("shows Refund in progress, then the rejection reason", () => {
+		const cancelled: BookingDetail = {
+			...paidDetail,
+			status: "cancelled",
+			clientStatus: "Cancelled",
+			cancelReason: "client_cancelled",
+			cancelledAt: new Date("2026-11-24T09:00:00.000Z"),
+			clientCancelRefund: null,
+			refund: {
+				id: 7,
+				status: "requested",
+				amountCentavos: 150000,
+				decisionNote: null,
+				filedByYou: true,
+			},
+		}
+		const { rerender } = render(<BookingDetailContent booking={cancelled} />)
+		expect(screen.getByText("Refund in progress")).toBeInTheDocument()
+		expect(screen.getByTestId("booking-refund-status")).toHaveTextContent(/waiting for BOQ review/)
+		expect(
+			screen.queryByRole("button", { name: "Cancel and request refund" })
+		).not.toBeInTheDocument()
+
+		rerender(
+			<BookingDetailContent
+				booking={{
+					...cancelled,
+					refund: { ...cancelled.refund!, status: "rejected", decisionNote: "Outside policy" },
+				}}
+			/>
+		)
+		expect(screen.queryByText("Refund in progress")).not.toBeInTheDocument()
+		expect(screen.getByTestId("booking-refund-status")).toHaveTextContent(
+			"Refund request not approved: Outside policy"
+		)
+	})
+
+	it("shows Refunded once settled", () => {
+		render(
+			<BookingDetailContent
+				booking={{
+					...paidDetail,
+					status: "refunded",
+					clientStatus: "Cancelled",
+					clientCancelRefund: null,
+					refund: {
+						id: 7,
+						status: "settled",
+						amountCentavos: 150000,
+						decisionNote: null,
+						filedByYou: true,
+					},
+				}}
+			/>
+		)
+		expect(screen.getByText("Refunded")).toBeInTheDocument()
+		expect(screen.getByTestId("booking-refund-status")).toHaveTextContent(/was returned to you/)
+	})
+})

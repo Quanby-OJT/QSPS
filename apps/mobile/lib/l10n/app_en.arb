@@ -74,7 +74,24 @@
   "boqStaffWillReviewYourRequest": "BOQ staff will review your request. You will be notified of the decision.",
   "bureauOfQuarantine": "Bureau of Quarantine",
   "cancel": "Cancel",
+  "cancelAndRequestRefund": "Cancel and request refund",
   "cancelBooking": "Cancel booking",
+  "cancelRefundContactBoq": "This booking can no longer be cancelled in the app: your appointment is less than {hours} hours away, a service was already checked in, or the refund period has passed. Please contact BOQ if you need to cancel.",
+  "@cancelRefundContactBoq": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "cancelRefundNotice": "Up to {hours} hours before your appointment. The convenience fee is not refunded.",
+  "@cancelRefundNotice": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
   "cartTotalForServices": "Total {total} for {count, plural, =1{1 service} other{{count} services}}, paid once.",
   "@cartTotalForServices": {
     "placeholders": {

@@ -23,12 +23,15 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@/core/components/ui/card"
+import { Label } from "@/core/components/ui/label"
 import { Skeleton } from "@/core/components/ui/skeleton"
+import { Textarea } from "@/core/components/ui/textarea"
 import { useHydrated } from "@/core/hooks/use-hydrated"
 import { ApiError } from "@/core/lib/api-error"
 import { useIsQueryLoading } from "@/services/tanstack-query/use-query-loading"
 import {
 	useBookingDetailQuery,
+	useCancelAndRequestRefundMutation,
 	useCancelBookingMutation,
 	usePayOnsiteMutation,
 } from "@/features/bookings/api/bookings.hooks"
@@ -66,6 +69,9 @@ interface BookingDetailContentProps {
 	onCancel?: () => void
 	/** BKG-5: open the reschedule dialog for one item. */
 	onReschedule?: (bookingItemId: number) => void
+	/** RON-299: cancel this paid booking and request a refund, with an optional reason. */
+	onCancelAndRefund?: (reason: string) => void
+	cancellingForRefund?: boolean
 }
 
 /** Pure detail view (tested directly in Vitest). */
@@ -81,9 +87,19 @@ export function BookingDetailContent({
 	onPayOnsite,
 	onCancel,
 	onReschedule,
+	onCancelAndRefund,
+	cancellingForRefund = false,
 }: BookingDetailContentProps) {
 	const [confirmingCancel, setConfirmingCancel] = useState(false)
-	const busy = paying || choosingOnsite || cancelling
+	const [confirmingRefund, setConfirmingRefund] = useState(false)
+	const [refundReason, setRefundReason] = useState("")
+	const busy = paying || choosingOnsite || cancelling || cancellingForRefund
+	const refund = booking.refund ?? null
+	const refundInProgress =
+		booking.status === "refund_requested" ||
+		refund?.status === "requested" ||
+		refund?.status === "approved"
+	const cancelRefund = booking.clientCancelRefund ?? null
 	// MIG-3: a booking from the old system is read-only history unless it is still an upcoming paid visit.
 	const legacy = booking.source === "legacy"
 	const legacyHistory = legacy && booking.status !== "paid"
@@ -117,9 +133,7 @@ export function BookingDetailContent({
 								{booking.clientStatus}
 							</Badge>
 							{legacy ? <Badge variant="outline">From the old system</Badge> : null}
-							{booking.status === "refund_requested" ? (
-								<Badge variant="outline">Refund in progress</Badge>
-							) : null}
+							{refundInProgress ? <Badge variant="outline">Refund in progress</Badge> : null}
 							{booking.status === "refunded" ? <Badge variant="outline">Refunded</Badge> : null}
 							{booking.status === "forfeited" ? <Badge variant="outline">Forfeited</Badge> : null}
 							{booking.status === "pending_payment" && booking.payOnsite ? (
@@ -216,6 +230,95 @@ export function BookingDetailContent({
 								</Button>
 							</div>
 						)}
+					</CardContent>
+				) : null}
+
+				{booking.status === "paid" &&
+				cancelRefund?.availability === "allowed" &&
+				onCancelAndRefund ? (
+					<CardContent className="border-border flex flex-col gap-3 border-t pt-4">
+						{confirmingRefund ? (
+							<div className="flex flex-col gap-3" data-testid="cancel-refund-confirm">
+								<p className="text-sm font-medium">
+									Cancel this booking and request a refund of ₱
+									{feeInPesos(cancelRefund.refundCentavos)}?
+								</p>
+								<p className="text-muted-foreground text-sm">
+									Your appointment places are released. The refund covers the service fees; the
+									convenience fee is not refunded. BOQ reviews the request before the money is
+									returned.
+								</p>
+								<div className="flex flex-col gap-1.5">
+									<Label htmlFor="cancel-refund-reason">Reason (optional)</Label>
+									<Textarea
+										id="cancel-refund-reason"
+										maxLength={1000}
+										value={refundReason}
+										onChange={event => setRefundReason(event.target.value)}
+										disabled={cancellingForRefund}
+									/>
+								</div>
+								<div className="flex flex-wrap gap-2">
+									<Button
+										type="button"
+										variant="destructive"
+										size="sm"
+										disabled={busy}
+										onClick={() => onCancelAndRefund(refundReason.trim())}
+									>
+										{cancellingForRefund ? "Cancelling…" : "Yes, cancel and request refund"}
+									</Button>
+									<Button
+										type="button"
+										variant="outline"
+										size="sm"
+										disabled={cancellingForRefund}
+										onClick={() => setConfirmingRefund(false)}
+									>
+										Keep booking
+									</Button>
+								</div>
+							</div>
+						) : (
+							<div className="flex flex-wrap items-center gap-2">
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									disabled={busy}
+									onClick={() => setConfirmingRefund(true)}
+								>
+									Cancel and request refund
+								</Button>
+								<p className="text-muted-foreground text-xs">
+									Up to {cancelRefund.minHoursBefore} hours before your appointment.
+								</p>
+							</div>
+						)}
+					</CardContent>
+				) : null}
+
+				{booking.status === "paid" && cancelRefund?.availability === "contact_boq" ? (
+					<CardContent className="border-border border-t pt-4">
+						<p className="text-muted-foreground text-sm" data-testid="cancel-refund-contact-boq">
+							This booking can no longer be cancelled online: your appointment is less than{" "}
+							{cancelRefund.minHoursBefore} hours away, a service was already checked in, or the
+							refund period has passed. Please contact BOQ if you need to cancel.
+						</p>
+					</CardContent>
+				) : null}
+
+				{refund ? (
+					<CardContent className="border-border border-t pt-4">
+						<p className="text-sm" data-testid="booking-refund-status">
+							{refund.status === "requested"
+								? `Refund in progress: your request for ₱${feeInPesos(refund.amountCentavos)} is waiting for BOQ review.`
+								: refund.status === "approved"
+									? `Refund in progress: BOQ approved ₱${feeInPesos(refund.amountCentavos)}; you will be told when it has been returned.`
+									: refund.status === "settled"
+										? `Refunded: ₱${feeInPesos(refund.amountCentavos)} was returned to you.`
+										: `Refund request not approved${refund.decisionNote ? `: ${refund.decisionNote}` : "."}`}
+						</p>
 					</CardContent>
 				) : null}
 
@@ -367,7 +470,7 @@ export function BookingDetailContent({
 							{booking.receipt ? (
 								<div className="border-border bg-muted/40 flex flex-col gap-3 rounded-lg border-t p-4 sm:flex-row sm:items-center sm:justify-between">
 									<div className="space-y-1">
-										<p className="text-muted-foreground text-xs font-medium tracking-wider uppercase">
+										<p className="text-muted-foreground text-xs font-medium uppercase tracking-wider">
 											Official e-Receipt
 										</p>
 										<p className="font-mono text-base font-semibold">
@@ -460,9 +563,11 @@ export function BookingDetailView({
 	const detail = useBookingDetailQuery(hydrated ? bookingId : null)
 	const payOnsite = usePayOnsiteMutation()
 	const cancel = useCancelBookingMutation()
+	const cancelAndRefund = useCancelAndRequestRefundMutation()
 
 	const [onsiteKey, setOnsiteKey] = useState(newIdempotencyKey)
 	const [cancelKey, setCancelKey] = useState(newIdempotencyKey)
+	const [refundKey, setRefundKey] = useState(newIdempotencyKey)
 	const [redirecting, setRedirecting] = useState(false)
 	const [choosingChannel, setChoosingChannel] = useState(false)
 	const [reschedulingItemId, setReschedulingItemId] = useState<number | null>(null)
@@ -490,6 +595,21 @@ export function BookingDetailView({
 			toast.error(error instanceof Error ? error.message : "Could not cancel the booking")
 		} finally {
 			setCancelKey(newIdempotencyKey())
+		}
+	}
+
+	async function handleCancelAndRefund(reason: string) {
+		try {
+			await cancelAndRefund.mutateAsync({
+				bookingId,
+				reason: reason.length > 0 ? reason : undefined,
+				idempotencyKey: refundKey,
+			})
+			toast.success("Booking cancelled. Your refund request was sent to BOQ.")
+		} catch (error) {
+			toast.error(error instanceof Error ? error.message : "Could not cancel the booking")
+		} finally {
+			setRefundKey(newIdempotencyKey())
 		}
 	}
 
@@ -544,6 +664,8 @@ export function BookingDetailView({
 						onRedirect={() => setRedirecting(true)}
 						onPayOnsite={() => void handlePayOnsite()}
 						onCancel={() => void handleCancel()}
+						cancellingForRefund={cancelAndRefund.isPending}
+						onCancelAndRefund={reason => void handleCancelAndRefund(reason)}
 					/>
 					<RescheduleItemDialog
 						bookingId={detail.data.id}

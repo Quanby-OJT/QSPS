@@ -1,5 +1,6 @@
 import { oc } from "@orpc/contract"
 
+import { CancelAndRequestRefundSchema } from "../bookings/bookings.schema.js"
 import {
 	DecideRefundRequestSchema,
 	FileRefundRequestSchema,
@@ -37,6 +38,17 @@ export const refundRequestsContract = {
 			tags: ["Payments"],
 		})
 		.input(FileRefundRequestSchema)
+		.output(RefundRequestActionResultSchema),
+	cancelOwnAndRequest: oc
+		.route({
+			method: "POST",
+			path: "/bookings/{bookingId}/cancel-and-refund",
+			summary: "Cancel your own paid booking and request a refund",
+			description:
+				"RON-299. In one transaction: cancels a paid Booking the caller owns (reason client_cancelled, slot places released) and files a refund request filed by the client for the service fees (the convenience fee is not refunded). Refused (409) unless every service is still booked, the earliest appointment is at least booking.client_cancel_min_hours_before hours away, the payment is inside payment.refund_window_days, and no refund is open or settled. Someone else's Booking answers 404 (audited). Send an Idempotency-Key. Requires bookings.own:cancel. Audited; the client is notified.",
+			tags: ["Bookings", "Payments"],
+		})
+		.input(CancelAndRequestRefundSchema)
 		.output(RefundRequestActionResultSchema),
 	decide: oc
 		.route({

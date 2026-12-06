@@ -153,6 +153,8 @@ export const BookingSummarySchema = z.object({
 	holdExpiresAt: dateField.nullable(),
 	createdAt: dateField,
 	items: z.array(BookingItemSchema).min(1),
+	/** RON-299: status of the latest refund request, so a cancelled booking can show "Refund in progress". */
+	refundStatus: z.enum(["requested", "approved", "settled", "rejected"]).nullable().optional(),
 })
 
 export const MyBookingsResponseSchema = z.object({
@@ -196,6 +198,34 @@ export const BookingIssuedDocumentSchema = z.object({
 })
 
 /**
+ * RON-299: the latest refund request on the client's Booking (PAY-7), as the
+ * client sees it. `amountCentavos` is what is refunded: the service fees,
+ * without the convenience fee. `decisionNote` is set when it was rejected.
+ */
+export const BookingRefundDetailSchema = z.object({
+	id: z.number().int().positive(),
+	status: z.enum(["requested", "approved", "settled", "rejected"]),
+	amountCentavos: z.number().int().min(0),
+	decisionNote: z.string().nullable(),
+	/** True when the client filed it with Cancel and request refund. */
+	filedByYou: z.boolean(),
+})
+
+/**
+ * RON-299: whether the client may cancel this paid Booking and request a
+ * refund. `allowed` shows Cancel and request refund; `contact_boq` means a
+ * service was checked in, the earliest appointment is closer than
+ * `booking.client_cancel_min_hours_before`, or the refund window passed: the
+ * client contacts BOQ instead. `refundCentavos` is the amount that would be
+ * refunded (service fees; the convenience fee is not refunded).
+ */
+export const BookingClientCancelRefundSchema = z.object({
+	availability: z.enum(["allowed", "contact_boq"]),
+	refundCentavos: z.number().int().min(0),
+	minHoursBefore: z.number().int().min(0),
+})
+
+/**
  * Full client Booking details (BKG-4): Booking header, each item's processing
  * status, payment details, e-Receipt, and any issued Documents.
  */
@@ -204,6 +234,17 @@ export const BookingDetailSchema = BookingSchema.extend({
 	payment: BookingPaymentDetailSchema.nullable(),
 	receipt: BookingReceiptDetailSchema.nullable(),
 	documents: z.array(BookingIssuedDocumentSchema),
+	/** RON-299: the latest refund request on this Booking, or null. */
+	refund: BookingRefundDetailSchema.nullable().optional(),
+	/** RON-299: set only for a paid Booking with no open or settled refund. */
+	clientCancelRefund: BookingClientCancelRefundSchema.nullable().optional(),
+})
+
+/** RON-299: the client cancels their own paid Booking and asks for a refund. */
+export const CancelAndRequestRefundSchema = z.object({
+	bookingId: z.coerce.number().int().positive(),
+	/** Optional, in the client's words. Kept on the request; not copied to the audit log. */
+	reason: z.string().trim().max(1000).optional(),
 })
 
 /**
@@ -347,6 +388,9 @@ export type BookingPaymentDetail = z.infer<typeof BookingPaymentDetailSchema>
 export type BookingReceiptDetail = z.infer<typeof BookingReceiptDetailSchema>
 export type BookingIssuedDocument = z.infer<typeof BookingIssuedDocumentSchema>
 export type BookingDetail = z.infer<typeof BookingDetailSchema>
+export type BookingRefundDetail = z.infer<typeof BookingRefundDetailSchema>
+export type BookingClientCancelRefund = z.infer<typeof BookingClientCancelRefundSchema>
+export type CancelAndRequestRefundInput = z.infer<typeof CancelAndRequestRefundSchema>
 export type BookingItemFormInput = z.infer<typeof BookingItemFormInputSchema>
 export type CreateBookingItemInput = z.infer<typeof CreateBookingItemSchema>
 export type CreateBookingInput = z.infer<typeof CreateBookingSchema>

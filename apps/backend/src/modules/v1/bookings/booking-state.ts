@@ -11,6 +11,8 @@ import type { BookingKind, BookingStatus, ClientBookingStatus } from "@repo/cont
  *                          cancelled
  *
  * PAY-7: a rejected Refund Request takes `refund_requested` back to `paid`.
+ * RON-298: a settled refund of a paid Booking that was then cancelled (BKG-8
+ * override) takes `cancelled` to `refunded`; only `moveForRefund` applies it.
  *
  * Only `BookingService` changes a Booking's status, and only along these arrows.
  */

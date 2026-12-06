@@ -24,6 +24,19 @@ const messages: Record<NotificationTemplate, [string, string]> = {
 		"Refund completed",
 		"BOQ has returned your payment for this booking. Sign in to view the booking; its electronic receipt now shows it was refunded.",
 	],
+	// RON-299: the client cancelled a paid booking and asked for a refund.
+	refund_requested: [
+		"Refund requested",
+		"Your booking has been cancelled and we have received your refund request. BOQ will review it; the convenience fee is not refunded. Sign in to follow it.",
+	],
+	refund_approved: [
+		"Refund approved",
+		"BOQ has approved your refund request. You will be told when the money has been returned. Sign in to view the booking.",
+	],
+	refund_rejected: [
+		"Refund request not approved",
+		"BOQ did not approve your refund request. Sign in to view the booking and the reason.",
+	],
 	// PAY-7: an approved forfeiture after a no-show (TOR VIII.3).
 	booking_forfeited: [
 		"Booking forfeited",
@@ -118,6 +131,9 @@ const pushText: Record<NotificationTemplate, string> = {
 	payment_received_review: "We received your payment. BOQ staff will review it.",
 	payment_duplicate_review: "We received a second payment. BOQ staff will contact you.",
 	refund_settled: "Your refund has been completed.",
+	refund_requested: "We received your refund request. BOQ will review it.",
+	refund_approved: "Your refund request was approved.",
+	refund_rejected: "Your refund request was not approved.",
 	booking_forfeited: "Your booking was forfeited after a no-show.",
 	booking_cancelled: "Your booking has been cancelled.",
 	booking_rescheduled: "Your appointment has a new schedule.",

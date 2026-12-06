@@ -1,4 +1,4 @@
-import { Controller, Inject, Optional } from "@nestjs/common"
+import { Controller, Inject, Optional, UseInterceptors } from "@nestjs/common"
 import { Implement } from "@orpc/nest"
 import { implement } from "@orpc/server"
 import { Session, type UserSession } from "@thallesp/nestjs-better-auth"
@@ -7,6 +7,7 @@ import { NO_SCOPE, SCOPE_RESOLVER, type ScopeResolver } from "@/common/scope/sco
 import { v1 } from "@/config/api-versions.config"
 import { RequirePermissions } from "@/shared/decorators/require-permissions.decorator"
 import { StrictThrottle } from "@/shared/decorators/strict-throttle.decorator"
+import { IdempotencyInterceptor } from "@/shared/interceptors/idempotency.interceptor"
 
 import { RefundRequestService } from "./refund-requests.service"
 
@@ -46,6 +47,19 @@ export class RefundRequestsController {
 	async file(@Session() session?: UserSession) {
 		return implement(v1.refundRequests.file).handler(async ({ input }) =>
 			this.refundRequestService.file(input, actorId(session), await this.scopeOf(session))
+		)
+	}
+
+	// RON-299: the client cancels their own paid booking and asks for a refund.
+	// Own booking only (404 otherwise); a retried request with the same
+	// Idempotency-Key replays the first answer.
+	@StrictThrottle()
+	@RequirePermissions("bookings.own:cancel")
+	@UseInterceptors(IdempotencyInterceptor)
+	@Implement(v1.refundRequests.cancelOwnAndRequest)
+	async cancelOwnAndRequest(@Session() session?: UserSession) {
+		return implement(v1.refundRequests.cancelOwnAndRequest).handler(({ input }) =>
+			this.refundRequestService.cancelOwnAndRequest(input, actorId(session))
 		)
 	}
 
