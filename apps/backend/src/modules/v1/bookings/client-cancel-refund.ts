@@ -80,10 +80,15 @@ export function clientCancelRefundMessage(
 	}
 }
 
-/** The service fees: what a refund gives back (the convenience fee is not refunded). */
-export function refundableCentavos(payment: {
-	amountCentavos: number
-	convenienceFeeCentavos: number
-}): number {
+/**
+ * What a refund gives back: the service fees. The convenience fee is not
+ * refunded, unless staff chose to include it (RON-300; never on a request the
+ * client filed).
+ */
+export function refundableCentavos(
+	payment: { amountCentavos: number; convenienceFeeCentavos: number },
+	options: { includeConvenienceFee?: boolean } = {}
+): number {
+	if (options.includeConvenienceFee) return payment.amountCentavos
 	return Math.max(payment.amountCentavos - payment.convenienceFeeCentavos, 0)
 }

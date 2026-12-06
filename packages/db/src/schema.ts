@@ -1077,6 +1077,12 @@ export const refundRequests = createTable(
 			.default("requested")
 			.$type<"requested" | "approved" | "settled" | "rejected">(),
 		reason: t.text("reason").notNull(),
+		/**
+		 * RON-300: staff chose to refund the convenience fee too. Off by default
+		 * (booking terms: convenience fees are not refunded); never set on a
+		 * request the client filed.
+		 */
+		includeConvenienceFee: t.boolean("include_convenience_fee").notNull().default(false),
 		requestedBy: t
 			.text("requested_by")
 			.notNull()

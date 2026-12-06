@@ -120,6 +120,7 @@ export class RefundRequestService {
 				amountCentavos: payments.amountCentavos,
 				convenienceFeeCentavos: payments.convenienceFeeCentavos,
 				paymentNeedsReview: payments.needsReview,
+				includeConvenienceFee: refundRequests.includeConvenienceFee,
 				reason: refundRequests.reason,
 				requestedBy: refundRequests.requestedBy,
 				requestedByName: requester.name,
@@ -160,17 +161,21 @@ export class RefundRequestService {
 				...row,
 				clientEmail: displayEmail(row.clientEmail),
 				amountCentavos: row.amountCentavos ?? null,
-				// RON-299: the convenience fee is not refunded, except for money that
-				// was never applied to the Booking (PAY-6).
+				// RON-299: the convenience fee is not refunded unless staff chose to
+				// include it (RON-300), or the money was never applied to the Booking
+				// (PAY-6).
 				refundCentavos:
 					row.amountCentavos === null
 						? null
 						: paymentNeedsReview === true
 							? row.amountCentavos
-							: refundableCentavos({
-									amountCentavos: row.amountCentavos,
-									convenienceFeeCentavos: convenienceFeeCentavos ?? 0,
-								}),
+							: refundableCentavos(
+									{
+										amountCentavos: row.amountCentavos,
+										convenienceFeeCentavos: convenienceFeeCentavos ?? 0,
+									},
+									{ includeConvenienceFee: row.includeConvenienceFee }
+								),
 				fromPaymentException: paymentNeedsReview === true,
 				filedByClient: requestedBy === clientId,
 				requestedByYou: requestedBy === actorId,
@@ -180,12 +185,22 @@ export class RefundRequestService {
 
 	/** File a refund or forfeiture against a paid (or paid, then cancelled) Booking (`payments.refunds:request`). */
 	async file(
-		input: FileRefundRequestInput,
+		input: Omit<FileRefundRequestInput, "includeConvenienceFee"> & {
+			includeConvenienceFee?: boolean
+		},
 		actorId: string | null,
 		scope: ResolvedScope = NATIONWIDE_SCOPE,
 		now: Date = new Date()
 	): Promise<RefundRequestActionResult> {
 		if (!actorId) throw new ORPCError("UNAUTHORIZED", { message: "Sign in to file a request" })
+		// RON-300: refunding the convenience fee is an exception to the booking
+		// terms, so it needs a reason (the schema also asks for one).
+		const wantsConvenienceFee = input.kind === "refund" && input.includeConvenienceFee === true
+		if (wantsConvenienceFee && (input.reason ?? "").trim().length < 3) {
+			throw new ORPCError("BAD_REQUEST", {
+				message: "Say why the convenience fee is refunded too.",
+			})
+		}
 
 		const [booking] = await db
 			.select({ id: bookings.id })
@@ -230,6 +245,8 @@ export class RefundRequestService {
 				const [payment] = await tx
 					.select({
 						id: payments.id,
+						amountCentavos: payments.amountCentavos,
+						convenienceFeeCentavos: payments.convenienceFeeCentavos,
 						createdAt: payments.createdAt,
 						updatedAt: payments.updatedAt,
 						issuedAt: receipts.issuedAt,
@@ -294,6 +311,10 @@ export class RefundRequestService {
 					await this.assertAllNoShow(tx, booking.id)
 				}
 
+				// RON-300: nothing to include when the payment had no convenience fee.
+				const includeConvenienceFee = wantsConvenienceFee && payment.convenienceFeeCentavos > 0
+				const refundCentavos =
+					input.kind === "refund" ? refundableCentavos(payment, { includeConvenienceFee }) : null
 				const [request] = await tx
 					.insert(refundRequests)
 					.values({
@@ -302,6 +323,7 @@ export class RefundRequestService {
 						kind: input.kind,
 						status: "requested",
 						reason: input.reason,
+						includeConvenienceFee,
 						requestedBy: actorId,
 						createdAt: now,
 						updatedAt: now,
@@ -336,6 +358,7 @@ export class RefundRequestService {
 							status: "requested",
 							bookingId: booking.id,
 							paymentId: payment.id,
+							...(input.kind === "refund" ? { includeConvenienceFee, refundCentavos } : {}),
 						},
 					},
 					tx
@@ -551,8 +574,9 @@ export class RefundRequestService {
 				.update(refundRequests)
 				.set({ status, decidedBy: actorId, decidedAt: now, decisionNote: note, updatedAt: now })
 				.where(eq(refundRequests.id, request.id))
-			// RON-299: the client who asked for the refund hears the decision.
-			if (request.kind === "refund" && (await this.filedByClient(tx, request))) {
+			// RON-299, RON-300: the client hears the decision on a refund, whoever
+			// filed it. A rejection's reason is shown on their booking.
+			if (request.kind === "refund") {
 				await NotificationService.enqueue(
 					tx,
 					request.bookingId,
@@ -730,20 +754,6 @@ export class RefundRequestService {
 			.for("update")
 		if (!request) throw new ORPCError("NOT_FOUND", { message: NOT_FOUND_MESSAGE })
 		return request
-	}
-
-	/** RON-299: whether the Booking's client filed the request themselves. */
-	private async filedByClient(
-		tx: Transaction,
-		request: { id: number; bookingId: number }
-	): Promise<boolean> {
-		const [row] = await tx
-			.select({ requestedBy: refundRequests.requestedBy, clientId: bookings.clientId })
-			.from(refundRequests)
-			.innerJoin(bookings, eq(bookings.id, refundRequests.bookingId))
-			.where(eq(refundRequests.id, request.id))
-			.limit(1)
-		return row !== undefined && row.requestedBy === row.clientId
 	}
 
 	/** A Payment flagged by PAY-6 never paid its Booking, so the Booking is left alone. */
