@@ -812,4 +812,135 @@ describe("RefundRequestService (PAY-7)", () => {
 			expect(detail.clientCancelRefund).toMatchObject({ availability: "contact_boq" })
 		})
 	})
+	describe("convenience fee and decision notices for staff-filed refunds (RON-300)", () => {
+		const fileWith = (
+			referenceNumber: string,
+			options: { includeConvenienceFee?: boolean; reason?: string } = {}
+		) =>
+			service.file(
+				{
+					referenceNumber,
+					kind: "refund",
+					reason: options.reason ?? "Office closed that day",
+					includeConvenienceFee: options.includeConvenienceFee,
+				},
+				ids.cashier,
+				undefined,
+				NOW
+			)
+
+		async function listed(id: number) {
+			const { requests } = await service.list({}, ids.approver)
+			return requests.find(request => request.id === id)
+		}
+
+		async function templates() {
+			const rows = await db
+				.select({ template: notifications.template })
+				.from(notifications)
+				.where(eq(notifications.userId, ids.client))
+			return rows.map(row => row.template)
+		}
+
+		itDb("without the choice refunds the service fees only", async () => {
+			const booking = await paidBooking()
+			const { id } = await fileWith(booking.referenceNumber)
+
+			expect(await listed(id)).toMatchObject({
+				amountCentavos: 151500,
+				refundCentavos: 150000,
+				includeConvenienceFee: false,
+				filedByClient: false,
+			})
+		})
+
+		itDb("with the choice and a reason includes the fee; audited and listed", async () => {
+			const booking = await paidBooking()
+			const { id } = await fileWith(booking.referenceNumber, { includeConvenienceFee: true })
+
+			expect(await listed(id)).toMatchObject({
+				refundCentavos: 151500,
+				includeConvenienceFee: true,
+			})
+			expect(audit.record).toHaveBeenCalledWith(
+				expect.objectContaining({
+					action: "refund.request",
+					newValue: expect.objectContaining({
+						includeConvenienceFee: true,
+						refundCentavos: 151500,
+					}),
+				}),
+				expect.anything()
+			)
+			const detail = await bookingService.getOwn(booking.bookingId, ids.client, NOW)
+			expect(detail.refund).toMatchObject({ amountCentavos: 151500, filedByYou: false })
+		})
+
+		itDb("refuses the choice without a reason and files nothing", async () => {
+			const booking = await paidBooking()
+
+			await expect(
+				fileWith(booking.referenceNumber, { includeConvenienceFee: true, reason: "  " })
+			).rejects.toMatchObject({ code: "BAD_REQUEST" })
+			const rows = await db
+				.select({ id: refundRequests.id })
+				.from(refundRequests)
+				.where(eq(refundRequests.bookingId, booking.bookingId))
+			expect(rows).toHaveLength(0)
+			expect(await statusOf(booking.bookingId)).toBe("paid")
+		})
+
+		itDb("the choice changes nothing when the payment had no convenience fee", async () => {
+			const booking = await paidBooking()
+			await db
+				.update(payments)
+				.set({ amountCentavos: 150000, convenienceFeeCentavos: 0 })
+				.where(eq(payments.id, booking.paymentId))
+			const { id } = await fileWith(booking.referenceNumber, { includeConvenienceFee: true })
+
+			expect(await listed(id)).toMatchObject({
+				refundCentavos: 150000,
+				includeConvenienceFee: false,
+			})
+		})
+
+		itDb("the client's own request never includes the fee", async () => {
+			const booking = await paidBooking()
+			const { id } = await service.cancelOwnAndRequest(
+				{ bookingId: booking.bookingId },
+				ids.client,
+				NOW
+			)
+			expect(await listed(id)).toMatchObject({
+				refundCentavos: 150000,
+				includeConvenienceFee: false,
+			})
+		})
+
+		itDb("the client is told when a staff-filed refund is approved", async () => {
+			const booking = await paidBooking()
+			const { id } = await fileWith(booking.referenceNumber)
+
+			await service.decide({ id, decision: "approve" }, ids.approver, undefined, NOW)
+			expect(await templates()).toContain("refund_approved")
+		})
+
+		itDb("the client is told when a staff-filed refund is rejected, and sees why", async () => {
+			const booking = await paidBooking()
+			const { id } = await fileWith(booking.referenceNumber)
+
+			await service.decide(
+				{ id, decision: "reject", note: "Not within the policy" },
+				ids.approver,
+				undefined,
+				NOW
+			)
+			expect(await templates()).toContain("refund_rejected")
+			const detail = await bookingService.getOwn(booking.bookingId, ids.client, NOW)
+			expect(detail.refund).toMatchObject({
+				status: "rejected",
+				decisionNote: "Not within the policy",
+			})
+		})
+	})
 })

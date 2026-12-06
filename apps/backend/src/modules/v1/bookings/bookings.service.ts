@@ -494,6 +494,7 @@ export class BookingService {
 				status: refundRequests.status,
 				decisionNote: refundRequests.decisionNote,
 				requestedBy: refundRequests.requestedBy,
+				includeConvenienceFee: refundRequests.includeConvenienceFee,
 				amountCentavos: payments.amountCentavos,
 				convenienceFeeCentavos: payments.convenienceFeeCentavos,
 				needsReview: payments.needsReview,
@@ -514,7 +515,9 @@ export class BookingService {
 		return {
 			id: row.id,
 			status: row.status,
-			amountCentavos: refundableCentavos(row),
+			amountCentavos: refundableCentavos(row, {
+				includeConvenienceFee: row.includeConvenienceFee,
+			}),
 			decisionNote: row.status === "rejected" ? row.decisionNote : null,
 			filedByYou: row.requestedBy === clientId,
 		}

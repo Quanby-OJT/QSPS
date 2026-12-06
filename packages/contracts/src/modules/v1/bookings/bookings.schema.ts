@@ -200,7 +200,8 @@ export const BookingIssuedDocumentSchema = z.object({
 /**
  * RON-299: the latest refund request on the client's Booking (PAY-7), as the
  * client sees it. `amountCentavos` is what is refunded: the service fees,
- * without the convenience fee. `decisionNote` is set when it was rejected.
+ * plus the convenience fee only when staff chose to include it (RON-300).
+ * `decisionNote` is set when it was rejected.
  */
 export const BookingRefundDetailSchema = z.object({
 	id: z.number().int().positive(),
@@ -241,11 +242,15 @@ export const BookingDetailSchema = BookingSchema.extend({
 })
 
 /** RON-299: the client cancels their own paid Booking and asks for a refund. */
-export const CancelAndRequestRefundSchema = z.object({
-	bookingId: z.coerce.number().int().positive(),
-	/** Optional, in the client's words. Kept on the request; not copied to the audit log. */
-	reason: z.string().trim().max(1000).optional(),
-})
+export const CancelAndRequestRefundSchema = z
+	.object({
+		bookingId: z.coerce.number().int().positive(),
+		/** Optional, in the client's words. Kept on the request; not copied to the audit log. */
+		reason: z.string().trim().max(1000).optional(),
+	})
+	// RON-300: strict, so a client cannot ask for the convenience fee back
+	// (`includeConvenienceFee` is a staff-only choice) or send other fields.
+	.strict()
 
 /**
  * FRM-2: the client's answers to one Service's questionnaire, with the

@@ -1,0 +1,1 @@
+ALTER TABLE "refund_requests" ADD COLUMN "include_convenience_fee" boolean DEFAULT false NOT NULL;

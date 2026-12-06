@@ -140,13 +140,25 @@ function FileRequestForm() {
 	const [kind, setKind] = useState<RefundRequestKind>("refund")
 	const [reference, setReference] = useState("")
 	const [reason, setReason] = useState("")
+	const [includeConvenienceFee, setIncludeConvenienceFee] = useState(false)
 	const [error, setError] = useState<string | null>(null)
+	// RON-300: refunding the convenience fee too is a staff choice, refunds only.
+	const withFee = kind === "refund" && includeConvenienceFee
 
 	async function submit(event: FormEvent) {
 		event.preventDefault()
 		setError(null)
+		if (withFee && reason.trim().length < 3) {
+			setError("Say why the convenience fee is refunded too.")
+			return
+		}
 		try {
-			const result = await file.mutateAsync({ referenceNumber: reference, kind, reason })
+			const result = await file.mutateAsync({
+				referenceNumber: reference,
+				kind,
+				reason,
+				includeConvenienceFee: withFee,
+			})
 			toast.success(
 				kind === "refund"
 					? `Refund requested. The booking is now ${bookingStatusLabel(result.bookingStatus).toLowerCase()}.`
@@ -154,6 +166,7 @@ function FileRequestForm() {
 			)
 			setReference("")
 			setReason("")
+			setIncludeConvenienceFee(false)
 		} catch (caught) {
 			setError(errorMessage(caught, "payments.refunds:request"))
 		}
@@ -212,6 +225,24 @@ function FileRequestForm() {
 					placeholder="Why the money should be returned or forfeited"
 				/>
 			</div>
+			{kind === "refund" ? (
+				<div className="flex flex-col gap-1">
+					<label htmlFor="refund-include-fee" className="flex items-center gap-2 text-sm">
+						<input
+							id="refund-include-fee"
+							type="checkbox"
+							checked={includeConvenienceFee}
+							onChange={event => setIncludeConvenienceFee(event.target.checked)}
+							className="accent-primary size-4"
+						/>
+						Include convenience fee
+					</label>
+					<p className="text-muted-foreground text-xs">
+						Off by default: booking terms say the convenience fee is not refunded. Ticking it needs
+						a reason; nothing changes if the payment had no convenience fee.
+					</p>
+				</div>
+			) : null}
 			{error ? (
 				<p role="alert" className="text-destructive text-sm">
 					{error}
@@ -261,6 +292,11 @@ function RequestCard({ request, canApprove }: { request: RefundRequest; canAppro
 						<dt className="text-muted-foreground">To refund</dt>
 						<dd className="font-semibold">
 							{request.refundCentavos === null ? "—" : pesos(request.refundCentavos)}
+							{request.includeConvenienceFee ? (
+								<span className="text-muted-foreground ml-1 text-xs font-normal">
+									incl. convenience fee
+								</span>
+							) : null}
 						</dd>
 					</div>
 				) : null}
