@@ -24,9 +24,22 @@ jest.mock("@orpc/server", () => ({
 	},
 }))
 
+// `eq` returns a plain marker, so a test can see which row an update targets.
+jest.mock("drizzle-orm", () => ({
+	...jest.requireActual<object>("drizzle-orm"),
+	eq: jest.fn((column: unknown, value: unknown) => ({ eq: [column, value] })),
+}))
+
 jest.mock("@/common/database/database.client", () => ({
 	db: { select: jest.fn(), transaction: jest.fn() },
 }))
+
+/** The same object without the given keys. */
+function omitKeys<T extends object, K extends keyof T>(value: T, ...keys: K[]): Omit<T, K> {
+	return Object.fromEntries(
+		Object.entries(value).filter(([key]) => !keys.includes(key as K))
+	) as Omit<T, K>
+}
 
 const NOW = new Date("2026-11-24T07:00:00.000Z")
 
@@ -149,5 +162,233 @@ describe("MeProfileService Privacy Notice consent (PRC-2b)", () => {
 			).rejects.toMatchObject({ code: "NOT_FOUND" })
 			expect(audit.record).not.toHaveBeenCalled()
 		})
+	})
+})
+
+describe("MeProfileService.updateProfile (AUTH-1, RON-295)", () => {
+	let service: MeProfileService
+	let audit: { record: jest.Mock }
+
+	const savedDetails = {
+		name: "Juan Dela Cruz",
+		mobile: "09171234567",
+		birthDate: "1990-02-01",
+		nationality: "Filipino",
+		gender: "Male",
+	}
+
+	beforeEach(() => {
+		jest.clearAllMocks()
+		audit = { record: jest.fn().mockResolvedValue(undefined) }
+		service = new MeProfileService(audit as unknown as AuditService)
+	})
+
+	/** A transaction whose locked row is `current`; records every `update(...).set(...)`. */
+	function mockTransaction(current: unknown[]) {
+		const updates: Array<{ table: unknown; values: Record<string, unknown> }> = []
+		const where = jest.fn()
+		const tx = {
+			select: jest.fn(() => query(current)),
+			update: jest.fn((table: unknown) => ({
+				set: (values: Record<string, unknown>) => {
+					updates.push({ table, values })
+					return {
+						where: (condition: unknown) => {
+							where(condition)
+							return {
+								// Like `.returning(profileColumns)`: the profile, without mfaOtpChannel.
+								returning: () => {
+									const row = omitKeys(
+										current[0] as Record<string, unknown>,
+										"mfaOtpChannel",
+										"accountType"
+									)
+									return Promise.resolve([{ ...row, ...values }])
+								},
+							}
+						},
+					}
+				},
+			})),
+		}
+		jest.mocked(db.transaction).mockImplementation(callback => callback(tx as never) as never)
+		return { tx, updates, where }
+	}
+
+	const completeRow = { ...profileRow, mfaOtpChannel: "email", accountType: "client" }
+
+	it("saves only the changed fields and audits them before and after", async () => {
+		const { tx, updates } = mockTransaction([completeRow])
+
+		const profile = await service.updateProfile("user-1", {
+			...savedDetails,
+			name: "Juana Dela Cruz",
+			gender: "Non-binary",
+		})
+
+		expect(updates).toHaveLength(1)
+		expect(updates[0]?.table).toBe(users)
+		expect(updates[0]?.values).toEqual({
+			name: "Juana Dela Cruz",
+			gender: "Non-binary",
+			updatedAt: expect.any(Date),
+			profileCompletedAt: NOW,
+		})
+		expect(audit.record).toHaveBeenCalledTimes(1)
+		expect(audit.record).toHaveBeenCalledWith(
+			{
+				domain: "users",
+				action: "user.profile.update",
+				actorId: "user-1",
+				targetType: "user",
+				targetId: "user-1",
+				oldValue: { name: "Juan Dela Cruz", gender: "Male" },
+				newValue: { name: "Juana Dela Cruz", gender: "Non-binary" },
+			},
+			tx
+		)
+		expect(profile).toMatchObject({ name: "Juana Dela Cruz", gender: "Non-binary" })
+		expect(profile).not.toHaveProperty("mfaOtpChannel")
+	})
+
+	it("writes nothing, not even an audit entry, when nothing changed", async () => {
+		const { updates } = mockTransaction([completeRow])
+
+		const profile = await service.updateProfile("user-1", savedDetails)
+
+		expect(updates).toEqual([])
+		expect(audit.record).not.toHaveBeenCalled()
+		expect(profile).toMatchObject({ name: "Juan Dela Cruz", isComplete: true })
+		expect(profile).not.toHaveProperty("mfaOtpChannel")
+	})
+
+	it("keeps the saved mobile number when the save leaves it out", async () => {
+		const { updates } = mockTransaction([completeRow])
+		const details = omitKeys(savedDetails, "mobile")
+
+		await service.updateProfile("user-1", { ...details, nationality: "Japanese" })
+
+		expect(updates[0]?.values).not.toHaveProperty("mobile")
+		expect(updates[0]?.values).not.toHaveProperty("mobileVerifiedAt")
+		expect(audit.record.mock.calls[0]?.[0]).toMatchObject({
+			oldValue: { nationality: "Filipino" },
+			newValue: { nationality: "Japanese" },
+		})
+	})
+
+	it("never changes the email, role, status or id, even if they reach the service", async () => {
+		const { updates } = mockTransaction([completeRow])
+
+		await service.updateProfile("user-1", {
+			...savedDetails,
+			birthDate: "1991-03-04",
+			email: "attacker@example.com",
+			id: "user-2",
+			accountType: "staff",
+			disabledAt: null,
+			profileCompletedAt: null,
+		} as never)
+
+		expect(Object.keys(updates[0]?.values ?? {}).sort()).toEqual([
+			"birthDate",
+			"profileCompletedAt",
+			"updatedAt",
+		])
+		expect(updates[0]?.values.profileCompletedAt).toBe(NOW)
+		const event = audit.record.mock.calls[0]?.[0] as { oldValue: object; newValue: object }
+		expect(Object.keys(event.newValue)).toEqual(["birthDate"])
+		expect(Object.keys(event.oldValue)).toEqual(["birthDate"])
+	})
+
+	it("updates only the signed-in user's row", async () => {
+		const { where } = mockTransaction([completeRow])
+
+		await service.updateProfile("user-1", { ...savedDetails, name: "Juana Dela Cruz" })
+
+		expect(where).toHaveBeenCalledTimes(1)
+		expect(where).toHaveBeenCalledWith({ eq: [users.id, "user-1"] })
+	})
+
+	it("records the first save as completing the profile, from empty values", async () => {
+		const { updates } = mockTransaction([
+			{
+				...completeRow,
+				mobile: null,
+				birthDate: null,
+				nationality: null,
+				gender: null,
+				profileCompletedAt: null,
+			},
+		])
+
+		await service.updateProfile("user-1", savedDetails)
+
+		expect(updates[0]?.values.profileCompletedAt).toEqual(expect.any(Date))
+		expect(audit.record.mock.calls[0]?.[0]).toMatchObject({
+			domain: "users",
+			action: "user.profile.complete",
+			oldValue: { mobile: null, birthDate: null, nationality: null, gender: null },
+			newValue: {
+				mobile: "09171234567",
+				birthDate: "1990-02-01",
+				nationality: "Filipino",
+				gender: "Male",
+			},
+		})
+	})
+
+	it("needs a mobile number to complete the profile", async () => {
+		const { updates } = mockTransaction([
+			{ ...completeRow, mobile: null, profileCompletedAt: null },
+		])
+		const details = omitKeys(savedDetails, "mobile")
+
+		await expect(service.updateProfile("user-1", details)).rejects.toMatchObject({
+			code: "BAD_REQUEST",
+		})
+		expect(updates).toEqual([])
+		expect(audit.record).not.toHaveBeenCalled()
+	})
+
+	it("lets a staff account save its details without a mobile number", async () => {
+		const { updates } = mockTransaction([
+			{ ...completeRow, accountType: "staff", mobile: null, profileCompletedAt: null },
+		])
+		const details = omitKeys(savedDetails, "mobile")
+
+		await service.updateProfile("user-1", { ...details, name: "Maria Santos" })
+
+		expect(updates[0]?.values).not.toHaveProperty("mobile")
+		expect(audit.record).toHaveBeenCalledTimes(1)
+	})
+
+	it("turns verification and SMS off when the number changes", async () => {
+		const { updates } = mockTransaction([completeRow])
+
+		await service.updateProfile("user-1", { ...savedDetails, mobile: "09181234567" })
+
+		expect(updates[0]?.values).toMatchObject({
+			mobile: "09181234567",
+			mobileVerifiedAt: null,
+			smsNotificationsEnabled: false,
+		})
+	})
+
+	it("refuses to change the number while sign-in codes go by SMS", async () => {
+		const { updates } = mockTransaction([{ ...completeRow, mfaOtpChannel: "sms" }])
+
+		await expect(
+			service.updateProfile("user-1", { ...savedDetails, mobile: "09181234567" })
+		).rejects.toMatchObject({ code: "CONFLICT" })
+		expect(updates).toEqual([])
+		expect(audit.record).not.toHaveBeenCalled()
+	})
+
+	it("answers 404 for an account that does not exist", async () => {
+		mockTransaction([])
+		await expect(service.updateProfile("user-1", savedDetails)).rejects.toMatchObject({
+			code: "NOT_FOUND",
+		})
+		expect(audit.record).not.toHaveBeenCalled()
 	})
 })

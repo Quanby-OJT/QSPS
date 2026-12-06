@@ -2,7 +2,7 @@
 
 import { useForm } from "@tanstack/react-form"
 
-import { cleanMobileInput, UpdateClientProfileSchema } from "@repo/contracts"
+import { cleanMobileInput, CompleteClientProfileSchema } from "@repo/contracts"
 
 import { GenderSelect, NationalitySelect } from "@/core/components/profile-choice-fields"
 import { Button } from "@/core/components/ui/button"
@@ -80,12 +80,12 @@ export function CompleteProfileForm({ defaultName }: { defaultName: string }) {
 			gender: "",
 		},
 		validators: {
-			onBlur: UpdateClientProfileSchema,
-			onSubmit: UpdateClientProfileSchema,
+			onBlur: CompleteClientProfileSchema,
+			onSubmit: CompleteClientProfileSchema,
 		},
 		onSubmit: async ({ value }) => {
 			// The mutation stores the error, and the banner below reads that state.
-			await saveProfile(UpdateClientProfileSchema.parse(value)).catch(() => null)
+			await saveProfile(CompleteClientProfileSchema.parse(value)).catch(() => null)
 		},
 	})
 

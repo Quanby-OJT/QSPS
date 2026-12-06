@@ -22,26 +22,33 @@ export const GENDER_OPTIONS = ["Female", "Male", "Non-binary", "Prefer not to sa
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 
-/** A real calendar date in YYYY-MM-DD, not in the future, not before 1900. */
-function isValidBirthDate(value: string): boolean {
+/** A real calendar date in YYYY-MM-DD from 1900 on (rolled-over dates such as 2026-02-30 fail). */
+function isRealBirthDate(value: string): boolean {
 	if (!ISO_DATE.test(value)) return false
 	const date = new Date(`${value}T00:00:00Z`)
 	if (Number.isNaN(date.getTime())) return false
 	// Rejects dates JavaScript silently rolls over, such as 2026-02-30.
 	if (date.toISOString().slice(0, 10) !== value) return false
-	return date.getUTCFullYear() >= 1900 && date.getTime() <= Date.now()
+	return date.getUTCFullYear() >= 1900
 }
 
-/** What the client fills in on first sign-in, and can edit later. */
-export const UpdateClientProfileSchema = z.object({
+/** Not after today. Only called on a date {@link isRealBirthDate} accepted. */
+function isPastBirthDate(value: string): boolean {
+	return new Date(`${value}T00:00:00Z`).getTime() <= Date.now()
+}
+
+/**
+ * The personal details a client can change themselves (RON-295). Complete
+ * profile, the Account page and the mobile app validate with these rules, and
+ * so does the server.
+ */
+const profileDetailsShape = {
 	name: z.string().trim().min(1, "Name is required").max(100, "Name is too long"),
-	/** Spaces and dashes are removed; then 10–15 digits, optionally starting with +. */
-	mobile: z
+	birthDate: z
 		.string()
 		.trim()
-		.transform(value => value.replace(/[\s-]/g, ""))
-		.pipe(z.string().regex(/^\+?\d{10,15}$/, "Enter a valid mobile number")),
-	birthDate: z.string().trim().refine(isValidBirthDate, "Enter a valid birth date (YYYY-MM-DD)"),
+		.refine(isRealBirthDate, { message: "Enter a valid birth date (YYYY-MM-DD)", abort: true })
+		.refine(isPastBirthDate, "Birth date can't be in the future"),
 	nationality: z
 		.string()
 		.trim()
@@ -49,6 +56,36 @@ export const UpdateClientProfileSchema = z.object({
 		.max(60, "Nationality is too long"),
 	/** Free text or one of {@link GENDER_OPTIONS}. */
 	gender: z.string().trim().min(1, "Gender is required").max(50, "Gender is too long"),
+}
+
+/** Spaces and dashes are removed; then 10–15 digits, optionally starting with +. */
+const ProfileMobileSchema = z
+	.string()
+	.trim()
+	.transform(value => value.replace(/[\s-]/g, ""))
+	.pipe(z.string().regex(/^\+?\d{10,15}$/, "Enter a valid mobile number"))
+
+/** The Account page's Profile information form: every editable field except the mobile number. */
+export const ClientProfileDetailsSchema = z.object(profileDetailsShape)
+
+/** The first-sign-in Complete profile form: every field, the mobile number included. */
+export const CompleteClientProfileSchema = z.object({
+	...profileDetailsShape,
+	mobile: ProfileMobileSchema,
+})
+
+/**
+ * What the client fills in on first sign-in, and can edit later (AUTH-1,
+ * RON-295). Strict: email, role, status, ids or any other key is refused, so
+ * none of them can be changed through this endpoint.
+ *
+ * `mobile` is required to complete the profile. Once the profile is complete
+ * it may be left out to keep the saved number (the Account page changes the
+ * number through NTF-2's verified flow instead).
+ */
+export const UpdateClientProfileSchema = z.strictObject({
+	...profileDetailsShape,
+	mobile: ProfileMobileSchema.optional(),
 })
 
 export const ClientProfileSchema = z.object({
@@ -76,6 +113,7 @@ export const AcceptPrivacyNoticeSchema = z.object({
 
 export type AcceptPrivacyNoticeInput = z.infer<typeof AcceptPrivacyNoticeSchema>
 export type UpdateClientProfileInput = z.infer<typeof UpdateClientProfileSchema>
+export type ClientProfileDetails = z.infer<typeof ClientProfileDetailsSchema>
 export type ClientProfile = z.infer<typeof ClientProfileSchema>
 
 // ============================================================================
