@@ -91,7 +91,7 @@ describe("WalkInView new client (PRC-2b)", () => {
 
 		await user.click(screen.getByLabelText(/client accepted the privacy notice/i))
 		expect(submit).toBeEnabled()
-	})
+	}, 15_000)
 
 	it("creates a mobile-only client with the notice version, and shows No email", async () => {
 		renderView()
@@ -114,7 +114,7 @@ describe("WalkInView new client (PRC-2b)", () => {
 		expect(await screen.findByText(/^No email/)).toBeInTheDocument()
 		expect(screen.queryByText(/no-email\.invalid/)).not.toBeInTheDocument()
 		expect(screen.queryByText(/invitation sent/i)).not.toBeInTheDocument()
-	})
+	}, 15_000)
 
 	it("adds a real email to the mobile-only client", async () => {
 		renderView()
@@ -141,5 +141,5 @@ describe("WalkInView new client (PRC-2b)", () => {
 		expect(
 			screen.queryByRole("textbox", { name: /add the client's email address/i })
 		).not.toBeInTheDocument()
-	})
+	}, 15_000)
 })

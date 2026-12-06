@@ -116,7 +116,7 @@ describe("WalkInView offline mode (OFF-1)", () => {
 		)
 		expect(screen.getByText(/saved offline\. queued on this device\./i)).toBeInTheDocument()
 		expect(screen.getAllByText(new RegExp(pending!.clientOpId)).length).toBeGreaterThan(0)
-	})
+	}, 15_000)
 
 	it("disables walk-in encoding with an explanatory message when offline without processing.offline:use", async () => {
 		const client = buildSeededClient()

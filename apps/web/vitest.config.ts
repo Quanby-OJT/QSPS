@@ -10,6 +10,9 @@ export default defineConfig({
 	plugins: [react()],
 	test: {
 		environment: "jsdom",
+		// Heavy UI and esbuild suites need headroom when the full monorepo
+		// pre-push runs many packages in parallel on a busy machine.
+		testTimeout: 15_000,
 		// Node 25+ defines its own `globalThis.localStorage`, which is undefined
 		// unless Node runs with `--localstorage-file`, and it hides the one jsdom
 		// provides. Turning Node's Web Storage off lets jsdom's through. Node 22

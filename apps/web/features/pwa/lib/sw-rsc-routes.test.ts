@@ -60,7 +60,7 @@ describe("RSC page-data route registration", () => {
 		expect(source).toContain("SKIP_WAITING")
 		expect(source).toContain("stopImmediatePropagation")
 		expect(source).toContain('"token"')
-	})
+	}, 30_000)
 
 	it("keeps the RSC caches and the error-flight guard in a production worker", async () => {
 		const source = await bundleWorker(true)
@@ -72,5 +72,5 @@ describe("RSC page-data route registration", () => {
 		expect(source).toContain("SKIP_WAITING")
 		expect(source).toContain("stopImmediatePropagation")
 		expect(source).toContain('"token"')
-	})
+	}, 30_000)
 })

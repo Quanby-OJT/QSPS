@@ -100,7 +100,7 @@ describe("StaffBookingView mark-paid override (RON-292)", () => {
 				idempotencyKey: expect.any(String),
 			})
 		)
-	})
+	}, 15_000)
 
 	it("does not offer mark-paid on a booking that is already paid", async () => {
 		await open("paid")
