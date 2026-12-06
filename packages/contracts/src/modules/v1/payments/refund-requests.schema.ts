@@ -42,12 +42,15 @@ export const RefundRequestSchema = z.object({
 	amountCentavos: z.number().int().min(0).nullable(),
 	/**
 	 * RON-299: what is given back. The service fees: the convenience fee is not
-	 * refunded (booking terms). A payment exception (PAY-6) gives back the
-	 * whole amount, since that money was never applied to the Booking.
+	 * refunded (booking terms) unless staff chose to include it (RON-300). A
+	 * payment exception (PAY-6) gives back the whole amount, since that money
+	 * was never applied to the Booking.
 	 */
 	refundCentavos: z.number().int().min(0).nullable(),
 	/** RON-299: filed by the client with Cancel and request refund, not by staff. */
 	filedByClient: z.boolean(),
+	/** RON-300: staff chose to refund the convenience fee too; `refundCentavos` includes it. */
+	includeConvenienceFee: z.boolean(),
 	/**
 	 * True when it was opened from a payment exception (PAY-6): money that
 	 * could not be applied. Settling it refunds that Payment only and leaves
@@ -82,6 +85,12 @@ export const FileRefundRequestSchema = z.object({
 	kind: RefundRequestKindSchema,
 	/** Why, in staff's words. Kept on the request; not copied to the audit log. */
 	reason: z.string().trim().min(3, "Say why").max(1000),
+	/**
+	 * RON-300: refund the convenience fee too (refunds only; off by default,
+	 * since booking terms say it is not refunded). Needs a reason. Nothing
+	 * changes when the payment had no convenience fee.
+	 */
+	includeConvenienceFee: z.boolean().default(false),
 })
 
 /** Approve or reject a request (`payments.refunds:approve`, not the person who filed it). */

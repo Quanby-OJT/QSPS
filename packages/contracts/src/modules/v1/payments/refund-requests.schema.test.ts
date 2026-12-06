@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 
+import { CancelAndRequestRefundSchema } from "../bookings/bookings.schema"
 import {
 	DecideRefundRequestSchema,
 	FileRefundRequestSchema,
@@ -31,6 +32,34 @@ describe("refund request schemas (PAY-7)", () => {
 				kind: "chargeback",
 				reason: "Client asked",
 			}).success
+		).toBe(false)
+	})
+
+	// RON-300: staff may refund the convenience fee too; off by default, needs a reason.
+	it("leaves the convenience fee out unless staff include it, and then needs a reason", () => {
+		const base = { referenceNumber: "QSPS-261201-AB12CD", kind: "refund" as const }
+		expect(
+			FileRefundRequestSchema.parse({ ...base, reason: "Client asked" }).includeConvenienceFee
+		).toBe(false)
+		expect(
+			FileRefundRequestSchema.parse({
+				...base,
+				reason: "Office closed",
+				includeConvenienceFee: true,
+			}).includeConvenienceFee
+		).toBe(true)
+		expect(
+			FileRefundRequestSchema.safeParse({ ...base, reason: "", includeConvenienceFee: true })
+				.success
+		).toBe(false)
+	})
+
+	it("does not let the client ask for the convenience fee back", () => {
+		expect(
+			CancelAndRequestRefundSchema.safeParse({ bookingId: 4, reason: "Trip off" }).success
+		).toBe(true)
+		expect(
+			CancelAndRequestRefundSchema.safeParse({ bookingId: 4, includeConvenienceFee: true }).success
 		).toBe(false)
 	})
 
