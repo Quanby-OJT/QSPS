@@ -2,15 +2,17 @@
 
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
 
-import type {
-	Booking,
-	BookingDetail,
-	BookingForm,
-	BookingSummary,
-	CreateBookingInput,
-	FormUpload,
-	MyBookingsResponse,
-	RescheduleBookingItemInput,
+import {
+	ACTIVE_BOOKING_EXISTS,
+	type ActiveBookingReason,
+	type Booking,
+	type BookingDetail,
+	type BookingForm,
+	type BookingSummary,
+	type CreateBookingInput,
+	type FormUpload,
+	type MyBookingsResponse,
+	type RescheduleBookingItemInput,
 } from "@repo/contracts"
 
 import { ApiError } from "@/core/lib/api-error"
@@ -148,7 +150,26 @@ export class BookingFormError extends ApiError {
 	}
 }
 
+/**
+ * RON-250 (R232): the client already holds an active Booking (unpaid, or paid
+ * with an appointment still to come), so a new checkout is refused. Carries
+ * that Booking so the wizard can link to it. Nothing was booked.
+ */
+export class ActiveBookingError extends ApiError {
+	constructor(
+		status: number,
+		message: string,
+		readonly bookingId: number,
+		readonly referenceNumber: string,
+		readonly reason: ActiveBookingReason
+	) {
+		super(status, message)
+	}
+}
+
 type ErrorBody = {
+	/** oRPC's error code; a typed one from the contract's error map when `defined`. */
+	code?: string
 	message?: string
 	error?: { message?: string }
 	/** The API's error data, or oRPC's input validation issues. */
@@ -157,6 +178,9 @@ type ErrorBody = {
 		serviceId?: unknown
 		fieldErrors?: unknown
 		formChanged?: unknown
+		bookingId?: unknown
+		referenceNumber?: unknown
+		reason?: unknown
 		issues?: { message?: string }[]
 	}
 }
@@ -173,12 +197,29 @@ function stringRecord(value: unknown): Record<string, string> | null {
 export async function readError(response: Response): Promise<ApiError> {
 	let message = `Request failed (${response.status})`
 	let data: ErrorBody["data"]
+	let code: string | undefined
 	try {
 		const body = (await response.json()) as ErrorBody
 		message = body?.data?.issues?.[0]?.message ?? body?.message ?? body?.error?.message ?? message
 		data = body?.data
+		code = body?.code
 	} catch {
 		// Error bodies may be empty or non-JSON.
+	}
+
+	// RON-250: the typed one-active-booking refusal (contracts error map).
+	if (
+		code === ACTIVE_BOOKING_EXISTS &&
+		typeof data?.bookingId === "number" &&
+		typeof data.referenceNumber === "string"
+	) {
+		return new ActiveBookingError(
+			response.status,
+			message,
+			data.bookingId,
+			data.referenceNumber,
+			data.reason === "upcoming" ? "upcoming" : "unpaid"
+		)
 	}
 
 	// FRM-2 first: these also carry the slot, but the slot is not the problem.
@@ -217,7 +258,8 @@ export const bookingFormKeys = {
 /**
  * Confirm a booking of one or more Services (BKG-3). A refusal that names a
  * slot arrives as a `BookingCheckoutError`; one about answers as a
- * `BookingFormError` (FRM-2).
+ * `BookingFormError` (FRM-2); one because the client already has an active
+ * booking as an `ActiveBookingError` (RON-250).
  */
 export function useCreateBookingMutation() {
 	const queryClient = useQueryClient()

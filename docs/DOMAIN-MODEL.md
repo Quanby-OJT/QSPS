@@ -199,6 +199,8 @@ The three client-facing statuses required by Annex B map as: Pending = `pending_
 
 Every transition writes the Booking row, then an Audit Entry in the same transaction, then queues Notifications.
 
+One active schedule per client (RON-250, R232): a client checkout (`POST /bookings`) is refused while the client already holds an active Booking, with the typed error `ACTIVE_BOOKING_EXISTS` (409; data `bookingId`, `referenceNumber`, `reason`). Active means `pending_payment` (reason `unpaid`), or `paid` with at least one item still `booked` in a slot that has not ended (reason `upcoming`). Completed, cancelled, refunded, forfeited and `refund_requested` Bookings, and paid ones whose appointments are over or under way, do not count. One Booking may still hold several Services. Staff checkouts (walk-in, VIP) are exempt; they are still refused while the client has a `pending_payment` Booking. Expedite requests keep their own rule (one waiting request).
+
 ### 5.2 Booking Item
 
 ```

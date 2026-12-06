@@ -6,6 +6,8 @@ import {
 	PolicyDocumentSummarySchema,
 } from "../policies/policy-documents.schema.js"
 import {
+	ACTIVE_BOOKING_EXISTS,
+	ActiveBookingErrorDataSchema,
 	BookingDetailSchema,
 	BookingFormRequestSchema,
 	BookingFormSchema,
@@ -20,6 +22,21 @@ import {
 	UpdateBookingItemFormSchema,
 } from "./bookings.schema.js"
 
+/**
+ * Typed errors of the client checkout (`bookings.create`). RON-250 (R232):
+ * a client holds one active Booking at a time, so a checkout while another is
+ * unpaid, or paid with an appointment still to come, is refused with
+ * `ACTIVE_BOOKING_EXISTS` (409) naming that Booking. Staff checkouts (walk-in,
+ * VIP) use other routes and are exempt.
+ */
+export const createBookingErrors = {
+	[ACTIVE_BOOKING_EXISTS]: {
+		status: 409,
+		message: "You already have an active booking",
+		data: ActiveBookingErrorDataSchema,
+	},
+} as const
+
 export const bookingsContract = {
 	create: oc
 		.route({
@@ -27,9 +44,10 @@ export const bookingsContract = {
 			path: "/bookings",
 			summary: "Book one or more services in one checkout",
 			description:
-				"Creates one Booking in pending_payment with one Booking Item per slot and reserves one place in each slot, all together or not at all (Book Now, Pay Later; BKG-3). The total is the sum of the item fees. Refused, with nothing created, when any slot is full, disabled or already started (the error names that Service and its data carries the scheduleSlotId), when the same Service is chosen twice, when the client has another unpaid booking, or when a policy that requires acceptance for any of the Services is not among acceptedPolicyDocumentIds (ADM-9). FRM-2: each item of a Service with an active questionnaire must carry valid answers to that version; otherwise the error data carries the scheduleSlotId and fieldErrors (question id to message), or formChanged when the version is no longer active. The answers are stored as a Form Submission against the Booking Item. Accepted versions are stored against the Booking.",
+				"Creates one Booking in pending_payment with one Booking Item per slot and reserves one place in each slot, all together or not at all (Book Now, Pay Later; BKG-3). The total is the sum of the item fees. Refused, with nothing created, when any slot is full, disabled or already started (the error names that Service and its data carries the scheduleSlotId), when the same Service is chosen twice, when the client already has an active booking (RON-250: one that is unpaid, or paid with a booked service whose slot has not ended; refused with the typed error ACTIVE_BOOKING_EXISTS, 409, whose data names the bookingId, referenceNumber and reason unpaid or upcoming), or when a policy that requires acceptance for any of the Services is not among acceptedPolicyDocumentIds (ADM-9). FRM-2: each item of a Service with an active questionnaire must carry valid answers to that version; otherwise the error data carries the scheduleSlotId and fieldErrors (question id to message), or formChanged when the version is no longer active. The answers are stored as a Form Submission against the Booking Item. Accepted versions are stored against the Booking.",
 			tags: ["Bookings"],
 		})
+		.errors(createBookingErrors)
 		.input(CreateBookingSchema)
 		.output(BookingSchema),
 

@@ -114,7 +114,9 @@ class ReviewStep extends ConsumerWidget {
         if (state.reviewProblem != null) ...[
           const SizedBox(height: AppSpacing.s16),
           ProblemBanner(
-            title: 'Your booking is not confirmed yet.',
+            title:
+                state.reviewProblemTitle ??
+                'Your booking is not confirmed yet.',
             message: state.reviewProblem!,
           ),
         ],

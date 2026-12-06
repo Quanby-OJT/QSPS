@@ -249,6 +249,31 @@ export const CreateBookingSchema = z.object({
 		.transform(ids => [...new Set(ids)]),
 })
 
+/**
+ * RON-250 (R232): one active schedule per client. The typed error code a
+ * client checkout is refused with while they already hold an active Booking.
+ */
+export const ACTIVE_BOOKING_EXISTS = "ACTIVE_BOOKING_EXISTS" as const
+
+/**
+ * Why the client's Booking still counts as active (RON-250):
+ * - `unpaid`: it is awaiting payment (`pending_payment`).
+ * - `upcoming`: it is paid and still has a booked Service whose slot has not
+ *   ended yet.
+ */
+export const ACTIVE_BOOKING_REASONS = ["unpaid", "upcoming"] as const
+export const ActiveBookingReasonSchema = z.enum(ACTIVE_BOOKING_REASONS)
+
+/** The data carried by an `ACTIVE_BOOKING_EXISTS` error: the Booking in the way. */
+export const ActiveBookingErrorDataSchema = z.object({
+	bookingId: z.number().int().positive(),
+	referenceNumber: z.string(),
+	reason: ActiveBookingReasonSchema,
+})
+
+export type ActiveBookingReason = z.infer<typeof ActiveBookingReasonSchema>
+export type ActiveBookingErrorData = z.infer<typeof ActiveBookingErrorDataSchema>
+
 /** One of the caller's own Bookings, by id (BKG-2, BKG-4). */
 export const BookingIdParamSchema = z.object({
 	bookingId: z.coerce.number().int().positive(),

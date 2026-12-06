@@ -37,6 +37,7 @@ class BookingWizardState {
     this.policiesPhase = LoadPhase.idle,
     this.acceptedPolicyIds = const <int>{},
     this.reviewProblem,
+    this.reviewProblemTitle,
     this.booking,
     this.submitting = false,
   });
@@ -83,6 +84,10 @@ class BookingWizardState {
 
   /// Why confirming did not finish, shown on the review step.
   final String? reviewProblem;
+
+  /// The heading above [reviewProblem], when it is more specific than "not
+  /// confirmed yet" (RON-250: an active booking is in the way).
+  final String? reviewProblemTitle;
 
   /// The Booking, once it is made.
   final Booking? booking;
@@ -135,6 +140,7 @@ class BookingWizardState {
     LoadPhase? policiesPhase,
     Set<int>? acceptedPolicyIds,
     Object? reviewProblem = _keep,
+    Object? reviewProblemTitle = _keep,
     Object? booking = _keep,
     bool? submitting,
     String? idempotencyKey,
@@ -167,6 +173,10 @@ class BookingWizardState {
       reviewProblem: identical(reviewProblem, _keep)
           ? this.reviewProblem
           : reviewProblem as String?,
+      // A new (or cleared) problem drops the old heading unless one is given.
+      reviewProblemTitle: identical(reviewProblemTitle, _keep)
+          ? (identical(reviewProblem, _keep) ? this.reviewProblemTitle : null)
+          : reviewProblemTitle as String?,
       booking: identical(booking, _keep) ? this.booking : booking as Booking?,
       submitting: submitting ?? this.submitting,
       idempotencyKey: idempotencyKey ?? this.idempotencyKey,
@@ -555,6 +565,18 @@ class BookingWizardController extends Notifier<BookingWizardState> {
         idempotencyKey: newIdempotencyKey(),
       );
       ref.invalidate(slotAvailabilityProvider);
+      return null;
+    } on BookingActiveFailure catch (failure) {
+      // RON-250: one active booking per client. Nothing was booked; the cart
+      // is kept, and the review step says which booking is in the way.
+      if (!ref.mounted) return null;
+      state = state.copyWith(
+        submitting: false,
+        reviewProblem: failure.message,
+        reviewProblemTitle: failure.title,
+        idempotencyKey: newIdempotencyKey(),
+      );
+      ref.invalidate(unpaidBookingProvider);
       return null;
     } on BookingFailure catch (failure) {
       // Another refusal (an unpaid booking, a policy that changed): nothing was

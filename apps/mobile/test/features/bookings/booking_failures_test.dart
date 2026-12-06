@@ -15,6 +15,44 @@ void main() {
       expect(failure.message, startsWith('You already have a booking'));
     });
 
+    // RON-250: the typed one-active-booking refusal.
+    test('ACTIVE_BOOKING_EXISTS names the active booking', () {
+      final failure = bookingFailureFromBody(409, {
+        'defined': true,
+        'code': 'ACTIVE_BOOKING_EXISTS',
+        'status': 409,
+        'message': 'You already have a booking awaiting payment (BOQ-1).',
+        'data': {
+          'bookingId': 12,
+          'referenceNumber': 'BOQ-1',
+          'reason': 'unpaid',
+        },
+      });
+      expect(failure, isA<BookingActiveFailure>());
+      final active = failure as BookingActiveFailure;
+      expect(active.bookingId, 12);
+      expect(active.referenceNumber, 'BOQ-1');
+      expect(active.isUnpaid, isTrue);
+      expect(active.title, 'You have a booking awaiting payment.');
+      expect(active.message, startsWith('You already have a booking'));
+    });
+
+    test('an upcoming active booking has its own heading', () {
+      final failure = bookingFailureFromBody(409, {
+        'code': 'ACTIVE_BOOKING_EXISTS',
+        'message': 'You already have an upcoming appointment (BOQ-2).',
+        'data': {
+          'bookingId': 15,
+          'referenceNumber': 'BOQ-2',
+          'reason': 'upcoming',
+        },
+      });
+      expect(
+        (failure as BookingActiveFailure).title,
+        'You have an upcoming appointment.',
+      );
+    });
+
     test('a slot refusal names the slot', () {
       final failure = bookingFailureFromBody(409, {
         'message': 'The slot you chose for Physical Examination is full.',

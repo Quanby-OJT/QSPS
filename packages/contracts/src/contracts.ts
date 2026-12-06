@@ -25,8 +25,12 @@ export type {
 } from "./modules/v1/services/services.schema.js"
 
 // Booking contracts + schemas (BKG-1, BKG-3, BKG-4: several services in one checkout & My Transactions)
-export { bookingsContract } from "./modules/v1/bookings/bookings.contract.js"
+export { bookingsContract, createBookingErrors } from "./modules/v1/bookings/bookings.contract.js"
 export {
+	ACTIVE_BOOKING_EXISTS,
+	ACTIVE_BOOKING_REASONS,
+	ActiveBookingReasonSchema,
+	ActiveBookingErrorDataSchema,
 	BOOKING_STATUSES,
 	CLIENT_BOOKING_STATUSES,
 	BOOKING_KINDS,
@@ -66,6 +70,8 @@ export type {
 	BookingDetail,
 	CreateBookingItemInput,
 	CreateBookingInput,
+	ActiveBookingReason,
+	ActiveBookingErrorData,
 } from "./modules/v1/bookings/bookings.schema.js"
 
 // Form Template contracts + schemas (FRM-1)

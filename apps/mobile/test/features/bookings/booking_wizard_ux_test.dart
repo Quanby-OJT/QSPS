@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/features/bookings/data/booking_cart.dart';
+import 'package:mobile/features/bookings/data/booking_failures.dart';
 import 'package:mobile/features/bookings/data/booking_format.dart';
 import 'package:mobile/features/bookings/data/booking_models.dart';
 import 'package:mobile/features/bookings/data/bookings_repository.dart';
@@ -48,6 +49,9 @@ class WizardRepository extends BookingsRepository {
   final List<int> onsite = [];
   late Booking created;
 
+  /// When set, creating a booking is refused with it.
+  BookingFailure? refusal;
+
   @override
   Future<BookingForm?> bookingForm(int serviceId) async => null;
 
@@ -63,6 +67,8 @@ class WizardRepository extends BookingsRepository {
     required List<int> acceptedPolicyDocumentIds,
     required String idempotencyKey,
   }) async {
+    final refused = refusal;
+    if (refused != null) throw refused;
     final fees = {10: 50000, 20: 120000};
     final bookingItems = [
       for (final item in items)
@@ -342,6 +348,58 @@ void main() {
         expect(formatPesos(repository.created.totalCentavos), reviewTotal);
       },
     );
+
+    // RON-250 (R232): one active booking per client.
+    testWidgets('an active booking in the way is named on the review', (
+      tester,
+    ) async {
+      await twoServicesToReview();
+      repository.refusal = bookingFailureFromBody(409, {
+        'defined': true,
+        'code': 'ACTIVE_BOOKING_EXISTS',
+        'status': 409,
+        'message':
+            'You already have an upcoming appointment (QSPS-261110-PAID01). '
+            'You can book again after it is completed or its date has passed.',
+        'data': {
+          'bookingId': 15,
+          'referenceNumber': 'QSPS-261110-PAID01',
+          'reason': 'upcoming',
+        },
+      });
+
+      await controller().confirm();
+      await pumpStep(tester, const ReviewStep());
+
+      expect(container.read(bookingWizardProvider).step, WizardStep.review);
+      expect(find.text('You have an upcoming appointment.'), findsOneWidget);
+      expect(
+        find.textContaining('upcoming appointment (QSPS-261110-PAID01)'),
+        findsOneWidget,
+      );
+      // The cart is kept.
+      expect(container.read(bookingWizardProvider).cart, hasLength(2));
+    });
+
+    testWidgets('an unpaid booking in the way says it awaits payment', (
+      tester,
+    ) async {
+      await twoServicesToReview();
+      repository.refusal = const BookingActiveFailure(
+        'You already have a booking awaiting payment (QSPS-261116-ZZ99ZZ). '
+        'Pay or cancel it before booking again.',
+        status: 409,
+        bookingId: 12,
+        referenceNumber: 'QSPS-261116-ZZ99ZZ',
+        reason: 'unpaid',
+      );
+
+      await controller().confirm();
+      await pumpStep(tester, const ReviewStep());
+
+      expect(find.text('You have a booking awaiting payment.'), findsOneWidget);
+      expect(find.textContaining('Pay or cancel it'), findsOneWidget);
+    });
 
     testWidgets('the review has edit links back to the services', (
       tester,
