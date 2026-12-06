@@ -32,7 +32,8 @@ export function demoModeStartupWarning(nodeEnv: string, demoMode: boolean): stri
 	if (nodeEnv === "production") {
 		return (
 			"DEMO_MODE is ON while NODE_ENV=production. Simulated payment gateways, the demo " +
-			"settlement generator and the demo SMS inbox are active, and every simulated record is " +
+			"settlement generator and the demo SMS inbox are active, the Email / SMS sign-in code is " +
+			"always 123456, and every simulated record is " +
 			"flagged is_simulated. This must be turned off before a real go-live " +
 			"(see docs/demo/DEMO-MODE.md, go-live checklist)."
 		)

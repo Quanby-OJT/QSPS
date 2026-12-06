@@ -7,18 +7,18 @@ every screen says so.
 
 ## The switch
 
-| Variable               | Default                                                                 | Meaning                                                                                                     |
-| ---------------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Variable               | Default                                                                 | Meaning                                                                                                                                 |
+| ---------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `DEMO_MODE`            | off                                                                     | On only when the value is `true` or `1` (any letter case, surrounding spaces ignored). Anything else, including unset or empty, is off. |
-| `DEMO_BANNER_TEXT`     | "DEMO MODE - payments and messages are simulated. No real money moves." | The banner wording.                                                                                         |
-| `DEMO_GATEWAY_SECRET`  | `local-demo-gateway-secret` (public)                                    | Signs the demo gateways' notifications and mock-checkout links.                                             |
-| `PAYMENT_FAKE_ENABLED` | off                                                                     | **Deprecated.** Registers the original `fake` gateway only, with a deprecation warning. Use `DEMO_MODE`.    |
+| `DEMO_BANNER_TEXT`     | "DEMO MODE - payments and messages are simulated. No real money moves." | The banner wording.                                                                                                                     |
+| `DEMO_GATEWAY_SECRET`  | `local-demo-gateway-secret` (public)                                    | Signs the demo gateways' notifications and mock-checkout links.                                                                         |
+| `PAYMENT_FAKE_ENABLED` | off                                                                     | **Deprecated.** Registers the original `fake` gateway only, with a deprecation warning. Use `DEMO_MODE`.                                |
 
 The rule lives once, in `@repo/contracts` (`isDemoModeValue`, `packages/contracts/src/common/demo-mode.ts`), and every reader delegates to it:
 
 - `apps/backend/src/config/demo-mode.ts` (`isDemoModeValue`) — API: gateways, mock checkout, settlement generator, banner endpoint.
 - `packages/db/src/seed-guard.ts` (`isDemoMode`) — seeding (WT-B).
-- `packages/auth/src/demo-mode.ts` (`isDemoMode`) — demo SMS adapter and inbox (WT-D).
+- `packages/auth/src/demo-mode.ts` (`isDemoMode`, `demoTwoFactorOtp`) — demo SMS adapter and inbox (WT-D), and the fixed two-step code.
 
 Each reader's spec runs the same shared table (`DEMO_MODE_RULE_CASES`), so a reader that drifts fails its own tests.
 
@@ -36,10 +36,30 @@ Set it per environment (for example in the demo server's environment or as
 | Demo settlement file generator                                         | 404                                                       | works (RON-287)                      |
 | Demo SMS inbox                                                         | unavailable                                               | works (WT-D, RON-289)                |
 | Banner on web, kiosk and mobile                                        | hidden                                                    | shown (mobile banner: WT-G, RON-271) |
+| Email / SMS two-step sign-in code                                      | random 6-digit code                                       | always `123456`                      |
 
 The clients learn whether demo mode is on from the public endpoint
 `GET /api/v1/mobile/demo-mode`, which answers
 `{ "demoMode": true, "demoBannerText": "..." }` (or `false` and `null`).
+
+## Fixed two-step sign-in code
+
+With `DEMO_MODE` on, the Email / SMS two-step code is always `123456`, so
+presenters can sign in as staff without reading the mail log or the demo SMS
+inbox.
+
+- Two-step sign-in is still required for staff. Only the code is predictable.
+- The code is still sent (email, or the demo SMS inbox), still expires after
+  5 minutes, and wrong codes still count toward the lockout.
+- Authenticator app (TOTP) codes and recovery codes are unchanged.
+- The web two-step page shows "Demo mode: the code is 123456" under the
+  Email / SMS tab.
+- With `DEMO_MODE` off, codes are random and stored encrypted, exactly as
+  before. The switch is read when the API starts, so turning it off needs a
+  restart (as for every other simulator).
+
+Code: `demoTwoFactorOtp` in `packages/auth/src/demo-mode.ts`, passed to
+`buildAuthPlugins` (`fixedTwoFactorOtp`) by `createAuth`.
 
 ## Demo gateways and mock checkout (RON-285)
 
@@ -109,9 +129,9 @@ Web: **Settlement reconciliation** (`/settlement-reconciliation`). API:
 `/api/v1/settlements/import`, `/api/v1/settlements/lines/{lineId}/resolve`,
 `/api/v1/reconciliation-report` and, demo only, `/api/v1/settlements/demo-file`.
 
-| Who                       | Key                            | Can                                                 |
-| ------------------------- | ------------------------------ | --------------------------------------------------- |
-| Auditor, Module Admin, Super Admin | `payments.reconciliation:read` | See the report, the imported files and their lines  |
+| Who                                                     | Key                            | Can                                                 |
+| ------------------------------------------------------- | ------------------------------ | --------------------------------------------------- |
+| Auditor, Module Admin, Super Admin                      | `payments.reconciliation:read` | See the report, the imported files and their lines  |
 | Module Admin, Collecting Officer (RON-258), Super Admin | `payments.deposits:verify`     | Import a file, generate a demo file, resolve a line |
 
 Module Admin holds both keys (the integration step granted it
@@ -182,6 +202,7 @@ Before real clients pay real money:
 1. Unset `DEMO_MODE` (and `PAYMENT_FAKE_ENABLED`) in the production environment. Restart the API.
 2. Confirm the startup log has no "DEMO_MODE is ON" line and `GET /api/v1/mobile/demo-mode` answers `"demoMode": false`.
 3. Confirm the banner is gone on web, kiosk and the mobile app.
+   Sign in as staff and confirm the Email / SMS code is no longer `123456` and the two-step page shows no demo hint.
 4. In Payment Channels settings, point every channel at a real provider or disable it. A channel still pointing at `fake` or `demo-*` is not offered while demo mode is off, but should not be left that way.
 5. Confirm `GET /api/v1/demo/...` routes answer 404.
 6. Decide what to do with demo records: either start from a fresh database, or keep them. Kept records stay flagged `is_simulated = true`; run finance reports with `simulated=exclude`.

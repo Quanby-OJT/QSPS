@@ -33,6 +33,7 @@ describe("demoModeStartupWarning (RON-290 AC4)", () => {
 		const warning = demoModeStartupWarning("production", true)
 		expect(warning).toContain("DEMO_MODE is ON while NODE_ENV=production")
 		expect(warning).toContain("docs/demo/DEMO-MODE.md")
+		expect(warning).toContain("sign-in code is always 123456")
 	})
 
 	it("says nothing when DEMO_MODE is off, in production or not", () => {
