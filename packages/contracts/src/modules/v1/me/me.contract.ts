@@ -45,7 +45,7 @@ export const meContract = {
 			path: "/me/profile",
 			summary: "Complete or update my profile",
 			description:
-				"Save name, mobile, birth date, nationality and gender. The first complete save opens the portal. Requires `account.profile:manage`.",
+				"Save the signed-in user's own name, birth date, nationality, gender and mobile number. Mobile is required to complete the profile and may be left out afterwards to keep the saved number. The first complete save opens the portal. Email, role, status and ids cannot be changed: any other key is refused with 400. A save that changes nothing writes nothing; otherwise one audit entry (`user.profile.update`, or `user.profile.complete` the first time) records the changed fields before and after. Requires `account.profile:manage`.",
 			tags: ["Me"],
 		})
 		.input(UpdateClientProfileSchema)

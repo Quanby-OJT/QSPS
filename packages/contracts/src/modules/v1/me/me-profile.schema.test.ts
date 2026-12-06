@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest"
 import { PRIVACY_NOTICE_VERSION, privacyConsentRequired } from "../../../common/privacy-notice"
 import {
 	AcceptPrivacyNoticeSchema,
+	ClientProfileDetailsSchema,
 	ClientProfileSchema,
+	CompleteClientProfileSchema,
 	UpdateClientProfileSchema,
 } from "./me.schema"
 
@@ -13,6 +15,13 @@ const valid = {
 	birthDate: "1995-06-15",
 	nationality: "Filipino",
 	gender: "Male",
+}
+
+/** The same object without the given keys. */
+function omitKeys<T extends object, K extends keyof T>(value: T, ...keys: K[]): Omit<T, K> {
+	return Object.fromEntries(
+		Object.entries(value).filter(([key]) => !keys.includes(key as K))
+	) as Omit<T, K>
 }
 
 describe("UpdateClientProfileSchema", () => {
@@ -44,6 +53,71 @@ describe("UpdateClientProfileSchema", () => {
 		["a missing nationality", { nationality: "" }],
 	])("rejects %s", (_label, override) => {
 		expect(UpdateClientProfileSchema.safeParse({ ...valid, ...override }).success).toBe(false)
+	})
+
+	// RON-295: the Account page leaves the number to the verified SMS flow.
+	it("accepts a save without the mobile number", () => {
+		const details = omitKeys(valid, "mobile")
+		const result = UpdateClientProfileSchema.parse(details)
+		expect(result).not.toHaveProperty("mobile")
+	})
+
+	// RON-295: email, role, status and ids are never changed through this endpoint.
+	it.each([
+		["email", { email: "someone-else@example.com" }],
+		["role", { role: "Super Admin" }],
+		["status", { status: "active" }],
+		["a user id", { id: "user-2" }],
+		["a target user id", { userId: "user-2" }],
+		["the completion date", { profileCompletedAt: "2026-01-01T00:00:00Z" }],
+	])("refuses a save that also sends %s", (_label, extra) => {
+		const result = UpdateClientProfileSchema.safeParse({ ...valid, ...extra })
+		expect(result.success).toBe(false)
+		expect(result.error?.issues[0]?.code).toBe("unrecognized_keys")
+	})
+
+	it("says a future birth date is in the future, not that it is badly written", () => {
+		const result = UpdateClientProfileSchema.safeParse({ ...valid, birthDate: "2999-01-01" })
+		expect(result.error?.issues.map(issue => issue.message)).toEqual([
+			"Birth date can't be in the future",
+		])
+	})
+
+	it("says an impossible date is not a valid date", () => {
+		const result = UpdateClientProfileSchema.safeParse({ ...valid, birthDate: "2001-02-30" })
+		expect(result.error?.issues.map(issue => issue.message)).toEqual([
+			"Enter a valid birth date (YYYY-MM-DD)",
+		])
+	})
+})
+
+describe("CompleteClientProfileSchema (first sign-in)", () => {
+	it("still needs the mobile number", () => {
+		const details = omitKeys(valid, "mobile")
+		expect(CompleteClientProfileSchema.safeParse(details).success).toBe(false)
+		expect(CompleteClientProfileSchema.parse(valid).mobile).toBe("09171234567")
+	})
+})
+
+describe("ClientProfileDetailsSchema (Account page)", () => {
+	const details = {
+		name: "Juan Dela Cruz",
+		birthDate: "1995-06-15",
+		nationality: "Filipino",
+		gender: "Male",
+	}
+
+	it("accepts the editable details and trims them", () => {
+		expect(ClientProfileDetailsSchema.parse({ ...details, name: "  Juan  " }).name).toBe("Juan")
+	})
+
+	it.each([
+		["an empty name", { name: "" }],
+		["a future birth date", { birthDate: "2999-01-01" }],
+		["an empty gender", { gender: " " }],
+		["a missing nationality", { nationality: "" }],
+	])("rejects %s, like registration", (_label, override) => {
+		expect(ClientProfileDetailsSchema.safeParse({ ...details, ...override }).success).toBe(false)
 	})
 })
 

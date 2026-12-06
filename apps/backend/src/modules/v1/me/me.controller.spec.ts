@@ -159,6 +159,26 @@ describe("MeController", () => {
 		expect(meProfileService.updateProfile).toHaveBeenCalledWith("user-1", input)
 	})
 
+	// RON-295: a user can only update their own profile. The id comes from the
+	// session; nothing in the request names whose profile to change.
+	it("updates the session user's profile even if the request names another user", async () => {
+		handlerInput = { name: "Juan Dela Cruz", userId: "user-2", id: "user-2" }
+		meProfileService.updateProfile.mockResolvedValue(completeProfile)
+
+		await controller.updateProfile({ user: { id: "user-1" } } as never)
+
+		expect(meProfileService.updateProfile).toHaveBeenCalledTimes(1)
+		expect(meProfileService.updateProfile.mock.calls[0]?.[0]).toBe("user-1")
+	})
+
+	it("refuses the profile update with UNAUTHORIZED when there is no session", async () => {
+		handlerInput = { name: "Juan Dela Cruz" }
+		await expect(controller.updateProfile(undefined)).rejects.toMatchObject({
+			code: "UNAUTHORIZED",
+		})
+		expect(meProfileService.updateProfile).not.toHaveBeenCalled()
+	})
+
 	// AUTH-1: "Enforces account.profile:manage on profile update". RbacGuard reads
 	// this metadata; reading the profile needs only a session.
 	it("requires account.profile:manage on the profile update, not on the read", () => {

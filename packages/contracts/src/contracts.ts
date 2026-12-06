@@ -773,6 +773,8 @@ export {
 export {
 	MePermissionsSchema,
 	ClientProfileSchema,
+	ClientProfileDetailsSchema,
+	CompleteClientProfileSchema,
 	UpdateClientProfileSchema,
 	AcceptPrivacyNoticeSchema,
 	GENDER_OPTIONS,
@@ -794,6 +796,7 @@ export {
 export type {
 	MePermissions,
 	ClientProfile,
+	ClientProfileDetails,
 	UpdateClientProfileInput,
 	AcceptPrivacyNoticeInput,
 	SmsChannel,
