@@ -15,12 +15,9 @@ describe("parseFeeCentavos", () => {
 		expect(parseFeeCentavos(input)).toBe(expected)
 	})
 
-	it.each(["", "abc", "-1", "1.234", "150.", ".5", "1,000", "21474836.48"])(
-		"rejects %s",
-		input => {
-			expect(parseFeeCentavos(input)).toBeNull()
-		}
-	)
+	it.each(["", "abc", "-1", "1.234", "150.", ".5", "1,000", "21474836.48"])("rejects %s", input => {
+		expect(parseFeeCentavos(input)).toBeNull()
+	})
 })
 
 describe("feeInPesos", () => {

@@ -79,7 +79,6 @@ describe("BookingsController permissions", () => {
 		expect(permissions(BookingsController.prototype.getOwn)).toEqual(["bookings.own:read"])
 	})
 
-
 	it("requires bookings.own:cancel to cancel (BKG-2)", () => {
 		expect(permissions(BookingsController.prototype.cancel)).toEqual(["bookings.own:cancel"])
 	})
@@ -90,10 +89,7 @@ describe("BookingsController permissions", () => {
 
 	it("requires bookings.own:reschedule to reschedule a booked item (BKG-5)", () => {
 		expect(
-			Reflect.getMetadata(
-				REQUIRED_PERMISSIONS_KEY,
-				BookingsController.prototype.rescheduleItem
-			)
+			Reflect.getMetadata(REQUIRED_PERMISSIONS_KEY, BookingsController.prototype.rescheduleItem)
 		).toEqual(["bookings.own:reschedule"])
 	})
 })

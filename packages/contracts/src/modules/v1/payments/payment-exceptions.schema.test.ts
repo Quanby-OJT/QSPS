@@ -5,7 +5,11 @@ import { ResolvePaymentReviewSchema } from "./payment-exceptions.schema"
 describe("payment exception schemas (PAY-6)", () => {
 	it("needs the new Reference Number when the client was rebooked", () => {
 		expect(
-			ResolvePaymentReviewSchema.safeParse({ paymentId: 9, resolution: "rebooked", note: "New slot given" }).success
+			ResolvePaymentReviewSchema.safeParse({
+				paymentId: 9,
+				resolution: "rebooked",
+				note: "New slot given",
+			}).success
 		).toBe(false)
 		expect(
 			ResolvePaymentReviewSchema.safeParse({
@@ -29,13 +33,18 @@ describe("payment exception schemas (PAY-6)", () => {
 
 	it("needs a note", () => {
 		expect(
-			ResolvePaymentReviewSchema.safeParse({ paymentId: 9, resolution: "refund_requested", note: " " }).success
+			ResolvePaymentReviewSchema.safeParse({
+				paymentId: 9,
+				resolution: "refund_requested",
+				note: " ",
+			}).success
 		).toBe(false)
 	})
 
 	it("refuses an unknown resolution", () => {
 		expect(
-			ResolvePaymentReviewSchema.safeParse({ paymentId: 9, resolution: "ignored", note: "nothing" }).success
+			ResolvePaymentReviewSchema.safeParse({ paymentId: 9, resolution: "ignored", note: "nothing" })
+				.success
 		).toBe(false)
 	})
 })

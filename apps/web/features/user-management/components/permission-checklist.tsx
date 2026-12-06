@@ -132,7 +132,7 @@ export function PermissionChecklist({ value, onChange, disabled }: PermissionChe
 						<div className="flex flex-col gap-3 p-3">
 							{group.submodules.map(sub => (
 								<div key={sub.submodule} className="flex flex-col gap-1.5">
-									<p className="text-muted-foreground text-xs font-medium uppercase tracking-wide">
+									<p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
 										{titleCase(sub.submodule)}
 									</p>
 									<div className="grid grid-cols-1 gap-2 sm:grid-cols-2">

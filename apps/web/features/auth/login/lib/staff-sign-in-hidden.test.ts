@@ -43,7 +43,11 @@ describe("staff sign-in route stays hidden (AUTH-3)", () => {
 	})
 
 	it("is not in the sitemap", () => {
-		expect(sitemap().map(entry => entry.url).join(" ")).not.toContain("staff")
+		expect(
+			sitemap()
+				.map(entry => entry.url)
+				.join(" ")
+		).not.toContain("staff")
 	})
 
 	it("keeps the portal out of crawlers' reach", () => {

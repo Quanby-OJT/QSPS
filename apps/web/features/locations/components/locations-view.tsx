@@ -235,7 +235,7 @@ export function LocationsView() {
 									<TableCell>{location.name}</TableCell>
 									<TableCell className="max-w-72 whitespace-normal">{location.address}</TableCell>
 									<TableCell>{location.region}</TableCell>
-									<TableCell className="text-muted-foreground whitespace-nowrap text-sm">
+									<TableCell className="text-muted-foreground text-sm whitespace-nowrap">
 										X {formatOffset(location.cardOffsetXMm)} · Y{" "}
 										{formatOffset(location.cardOffsetYMm)}
 									</TableCell>

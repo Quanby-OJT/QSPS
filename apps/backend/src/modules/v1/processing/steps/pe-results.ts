@@ -1,5 +1,4 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto"
-
 import { ORPCError } from "@orpc/server"
 import { and, asc, desc, eq, inArray } from "drizzle-orm"
 
@@ -32,10 +31,15 @@ function readKey(): Buffer {
 }
 
 function associatedData(identity: PeResultIdentity): Buffer {
-	return Buffer.from(JSON.stringify([
-		SCHEME, identity.bookingItemId, identity.serviceStepId,
-		identity.formTemplateId, identity.version,
-	]))
+	return Buffer.from(
+		JSON.stringify([
+			SCHEME,
+			identity.bookingItemId,
+			identity.serviceStepId,
+			identity.formTemplateId,
+			identity.version,
+		])
+	)
 }
 
 export function encryptPeAnswers(answers: Record<string, unknown>, identity: PeResultIdentity) {
@@ -55,9 +59,12 @@ export function decryptPeAnswers(stored: Record<string, unknown>, identity: PeRe
 	try {
 		const { scheme, nonce, tag, ciphertext } = stored
 		if (
-			scheme !== SCHEME || typeof nonce !== "string" ||
-			typeof tag !== "string" || typeof ciphertext !== "string"
-		) throw new Error("Invalid envelope")
+			scheme !== SCHEME ||
+			typeof nonce !== "string" ||
+			typeof tag !== "string" ||
+			typeof ciphertext !== "string"
+		)
+			throw new Error("Invalid envelope")
 
 		const iv = Buffer.from(nonce, "base64")
 		const authTag = Buffer.from(tag, "base64")
@@ -66,9 +73,12 @@ export function decryptPeAnswers(stored: Record<string, unknown>, identity: PeRe
 		const decipher = createDecipheriv(ALGORITHM, readKey(), iv, { authTagLength: 16 })
 		decipher.setAAD(associatedData(identity))
 		decipher.setAuthTag(authTag)
-		const decoded: unknown = JSON.parse(Buffer.concat([
-			decipher.update(Buffer.from(ciphertext, "base64")), decipher.final(),
-		]).toString("utf8"))
+		const decoded: unknown = JSON.parse(
+			Buffer.concat([
+				decipher.update(Buffer.from(ciphertext, "base64")),
+				decipher.final(),
+			]).toString("utf8")
+		)
 		if (!decoded || typeof decoded !== "object" || Array.isArray(decoded)) {
 			throw new Error("Invalid answers")
 		}
@@ -106,13 +116,15 @@ export async function latestPeResults(executor: StepExecutor, bookingItemId: num
 		.from(stepResults)
 		.innerJoin(serviceSteps, eq(serviceSteps.id, stepResults.serviceStepId))
 		.innerJoin(bookingItems, eq(bookingItems.id, stepResults.bookingItemId))
-		.where(and(
-			eq(stepResults.bookingItemId, bookingItemId),
-			eq(serviceSteps.serviceId, bookingItems.serviceId),
-			eq(serviceSteps.isActive, true),
-			eq(serviceSteps.required, true),
-			inArray(serviceSteps.name, [...STEP_NAMES])
-		))
+		.where(
+			and(
+				eq(stepResults.bookingItemId, bookingItemId),
+				eq(serviceSteps.serviceId, bookingItems.serviceId),
+				eq(serviceSteps.isActive, true),
+				eq(serviceSteps.required, true),
+				inArray(serviceSteps.name, [...STEP_NAMES])
+			)
+		)
 		.orderBy(asc(serviceSteps.position), desc(stepResults.version), desc(stepResults.id))
 
 	const byName = new Map<string, (typeof rows)[number]>()
@@ -143,11 +155,13 @@ export async function peEvaluation(executor: StepExecutor, bookingItemId: number
 	const [field] = await executor
 		.select({ id: formFields.id })
 		.from(formFields)
-		.where(and(
-			eq(formFields.formTemplateId, result.formTemplateId),
-			eq(formFields.type, "single_choice"),
-			eq(formFields.label, "Evaluation")
-		))
+		.where(
+			and(
+				eq(formFields.formTemplateId, result.formTemplateId),
+				eq(formFields.type, "single_choice"),
+				eq(formFields.label, "Evaluation")
+			)
+		)
 		.limit(1)
 
 	const answers = decryptPeAnswers(result.answers, result)

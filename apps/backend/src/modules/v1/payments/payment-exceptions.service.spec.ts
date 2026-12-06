@@ -61,8 +61,14 @@ function fakeDatabase(selects: unknown[][]) {
 	})
 }
 
-const atBacolod: ResolvedScope = { nationwide: false, entries: [{ serviceCategoryId: null, locationId: 5 }] }
-const atManila: ResolvedScope = { nationwide: false, entries: [{ serviceCategoryId: null, locationId: 9 }] }
+const atBacolod: ResolvedScope = {
+	nationwide: false,
+	entries: [{ serviceCategoryId: null, locationId: 5 }],
+}
+const atManila: ResolvedScope = {
+	nationwide: false,
+	entries: [{ serviceCategoryId: null, locationId: 9 }],
+}
 
 describe("PaymentExceptionsService (PAY-6)", () => {
 	let audit: { record: jest.Mock }
@@ -185,14 +191,18 @@ describe("PaymentExceptionsService (PAY-6)", () => {
 				refundRequestId: 5,
 			})
 
-			await expect(service.resolve(input, "staff-1", atBacolod)).resolves.toMatchObject({ refundRequestId: 5 })
+			await expect(service.resolve(input, "staff-1", atBacolod)).resolves.toMatchObject({
+				refundRequestId: 5,
+			})
 			expect(paymentService.resolveReview).toHaveBeenCalledWith(input, "staff-1", expect.any(Date))
 		})
 
 		it("answers 404 and audits a denial outside Scope, changing nothing", async () => {
 			fakeDatabase([[{ bookingId: 31 }], [{ locationId: 5 }]])
 
-			await expect(service.resolve(input, "staff-2", atManila)).rejects.toMatchObject({ code: "NOT_FOUND" })
+			await expect(service.resolve(input, "staff-2", atManila)).rejects.toMatchObject({
+				code: "NOT_FOUND",
+			})
 			expect(paymentService.resolveReview).not.toHaveBeenCalled()
 			expect(audit.record).toHaveBeenCalledWith(
 				expect.objectContaining({
@@ -208,11 +218,15 @@ describe("PaymentExceptionsService (PAY-6)", () => {
 		it("answers 404 for an unknown payment", async () => {
 			fakeDatabase([[]])
 
-			await expect(service.resolve(input, "staff-1", atBacolod)).rejects.toMatchObject({ code: "NOT_FOUND" })
+			await expect(service.resolve(input, "staff-1", atBacolod)).rejects.toMatchObject({
+				code: "NOT_FOUND",
+			})
 		})
 
 		it("needs a signed-in user", async () => {
-			await expect(service.resolve(input, null, atBacolod)).rejects.toMatchObject({ code: "UNAUTHORIZED" })
+			await expect(service.resolve(input, null, atBacolod)).rejects.toMatchObject({
+				code: "UNAUTHORIZED",
+			})
 		})
 	})
 })

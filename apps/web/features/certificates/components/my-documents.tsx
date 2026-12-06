@@ -109,7 +109,7 @@ export function MyDocuments() {
 										{STATUS_LABELS[document.status]}
 									</Badge>
 								</div>
-								<span className="break-all font-mono text-sm">{document.documentNumber}</span>
+								<span className="font-mono text-sm break-all">{document.documentNumber}</span>
 								<span className="text-muted-foreground text-xs">
 									{document.serviceName} · {document.locationName} · Issued{" "}
 									{issuedFormatter.format(document.issuedAt)} · Valid until{" "}

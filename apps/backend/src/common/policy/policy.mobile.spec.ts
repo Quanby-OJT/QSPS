@@ -48,7 +48,10 @@ jest.mock("@repo/contracts", () => ({
 function serviceWith(values: Record<string, unknown>): PolicyService {
 	const service = new PolicyService({} as never, {} as never)
 	jest
-		.spyOn(service as unknown as { storedValues: () => Promise<Map<string, unknown>> }, "storedValues")
+		.spyOn(
+			service as unknown as { storedValues: () => Promise<Map<string, unknown>> },
+			"storedValues"
+		)
 		.mockResolvedValue(new Map(Object.entries(values)))
 	return service
 }

@@ -14,11 +14,7 @@
 import { dehydrate } from "@tanstack/react-query"
 import { del, get, keys, set } from "idb-keyval"
 
-import {
-	decryptOfflinePayload,
-	encryptOfflinePayload,
-	wipeOfflineKeys,
-} from "./offline-crypto"
+import { decryptOfflinePayload, encryptOfflinePayload, wipeOfflineKeys } from "./offline-crypto"
 import { isPersistedCacheRestoring } from "./persisted-cache-restore"
 import {
 	getQueryClient,

@@ -82,7 +82,9 @@ export function QrCameraScanner({
 						.catch(() => undefined)
 				}, 300)
 			})
-			.catch(() => setError("The camera could not be opened. Allow camera access, or use a handheld scanner."))
+			.catch(() =>
+				setError("The camera could not be opened. Allow camera access, or use a handheld scanner.")
+			)
 
 		return stop
 	}, [onScan])
@@ -95,7 +97,9 @@ export function QrCameraScanner({
 				</p>
 			) : (
 				<>
-					<p className="text-muted-foreground text-sm">Hold the booking QR code up to the camera.</p>
+					<p className="text-muted-foreground text-sm">
+						Hold the booking QR code up to the camera.
+					</p>
 					<video
 						ref={videoRef}
 						className="aspect-video w-full max-w-md rounded-lg bg-black object-cover"

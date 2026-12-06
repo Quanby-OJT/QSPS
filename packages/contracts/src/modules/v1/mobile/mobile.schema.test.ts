@@ -5,7 +5,10 @@ import { MobileMinVersionSchema } from "./mobile.schema.js"
 describe("mobile min-version answer (MOB-6)", () => {
 	it("accepts a build number and a store link, or no link", () => {
 		const result = MobileMinVersionSchema.safeParse({
-			android: { minBuild: 5, storeUrl: "https://play.google.com/store/apps/details?id=ph.gov.boq.qsps" },
+			android: {
+				minBuild: 5,
+				storeUrl: "https://play.google.com/store/apps/details?id=ph.gov.boq.qsps",
+			},
 			ios: { minBuild: 1, storeUrl: null },
 		})
 		expect(result.success).toBe(true)

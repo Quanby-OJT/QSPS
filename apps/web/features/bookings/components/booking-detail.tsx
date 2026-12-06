@@ -470,7 +470,7 @@ export function BookingDetailContent({
 							{booking.receipt ? (
 								<div className="border-border bg-muted/40 flex flex-col gap-3 rounded-lg border-t p-4 sm:flex-row sm:items-center sm:justify-between">
 									<div className="space-y-1">
-										<p className="text-muted-foreground text-xs font-medium uppercase tracking-wider">
+										<p className="text-muted-foreground text-xs font-medium tracking-wider uppercase">
 											Official e-Receipt
 										</p>
 										<p className="font-mono text-base font-semibold">

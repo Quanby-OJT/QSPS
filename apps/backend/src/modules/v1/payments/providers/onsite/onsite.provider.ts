@@ -1,9 +1,9 @@
 import { randomBytes } from "node:crypto"
 
 import {
+	ONSITE_PROVIDER_CODE,
 	type CheckoutSession,
 	type CreateCheckoutInput,
-	ONSITE_PROVIDER_CODE,
 	type ParsedNotification,
 	type PaymentProvider,
 	type ProviderStatusResult,

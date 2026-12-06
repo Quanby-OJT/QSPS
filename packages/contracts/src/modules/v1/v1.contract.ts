@@ -22,10 +22,12 @@ import {
 	collectionReportsContract,
 	myCollectionsContract,
 } from "./payments/collection-reports.contract.js"
+import { demoCheckoutContract } from "./payments/demo-checkout.contract.js"
 import { kioskContract, kioskDevicesContract } from "./payments/kiosks.contract.js"
 import { paymentExceptionsContract } from "./payments/payment-exceptions.contract.js"
 import { paymentChannelsContract, paymentsContract } from "./payments/payments.contract.js"
 import { refundRequestsContract } from "./payments/refund-requests.contract.js"
+import { settlementContract } from "./payments/settlement.contract.js"
 import { policiesContract } from "./policies/policies.contract.js"
 import { policyDocumentsContract } from "./policies/policy-documents.contract.js"
 import { processingContract } from "./processing/processing.contract.js"
@@ -34,8 +36,6 @@ import { reportsContract } from "./reports/reports.contract.js"
 import { schedulesContract } from "./schedules/schedules.contract.js"
 import { servicesContract } from "./services/services.contract.js"
 import { supportContract } from "./support/support.contract.js"
-import { demoCheckoutContract } from "./payments/demo-checkout.contract.js"
-import { settlementContract } from "./payments/settlement.contract.js"
 
 /**
  * V1 contract router for the versioned service API.

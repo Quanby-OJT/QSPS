@@ -94,7 +94,6 @@ export class BookingsController {
 		)
 	}
 
-
 	// BKG-2: the client cancels their own unpaid booking, freeing the place.
 	@StrictThrottle()
 	@RequirePermissions("bookings.own:cancel")

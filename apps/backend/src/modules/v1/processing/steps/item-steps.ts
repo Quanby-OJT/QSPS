@@ -5,9 +5,9 @@ import {
 	bookingItems,
 	formFields,
 	formTemplates,
+	services,
 	serviceSteps,
 	stepResults,
-	services,
 	users,
 } from "@repo/db/schema"
 
@@ -170,9 +170,10 @@ export async function itemSteps(
 		const versions: StepResult[] = results
 			.filter(result => result.serviceStepId === step.id)
 			.map((result): StepResult => {
-				const values = result.serviceCode === PE_SERVICE_CODE
-					? decryptPeAnswers(result.answers, { ...result, bookingItemId })
-					: result.answers
+				const values =
+					result.serviceCode === PE_SERVICE_CODE
+						? decryptPeAnswers(result.answers, { ...result, bookingItemId })
+						: result.answers
 
 				return {
 					id: result.id,

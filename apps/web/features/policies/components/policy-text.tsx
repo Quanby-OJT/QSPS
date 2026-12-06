@@ -7,7 +7,7 @@ export function PolicyText({ body, className }: { body: string; className?: stri
 			{policyParagraphs(body).map((paragraph, index) => (
 				<p
 					key={index}
-					className="whitespace-pre-line text-sm leading-relaxed [&:not(:first-child)]:mt-3"
+					className="text-sm leading-relaxed whitespace-pre-line [&:not(:first-child)]:mt-3"
 				>
 					{paragraph}
 				</p>

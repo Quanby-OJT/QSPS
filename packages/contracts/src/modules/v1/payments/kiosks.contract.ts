@@ -13,8 +13,8 @@ import {
 	KioskPayInputSchema,
 	KioskPaymentStatusInputSchema,
 	KioskPaymentStatusSchema,
-	RegisterKioskSchema,
 	RegisteredKioskSchema,
+	RegisterKioskSchema,
 } from "./kiosks.schema.js"
 
 /**

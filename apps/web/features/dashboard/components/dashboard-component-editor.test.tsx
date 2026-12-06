@@ -6,7 +6,9 @@ import { DashboardComponentEditor } from "./dashboard-component-editor"
 describe("DashboardComponentEditor", () => {
 	it("appends a component and preserves the existing order", () => {
 		const onChange = vi.fn()
-		render(<DashboardComponentEditor components={["collections", "applicants"]} onChange={onChange} />)
+		render(
+			<DashboardComponentEditor components={["collections", "applicants"]} onChange={onChange} />
+		)
 
 		fireEvent.click(screen.getByRole("button", { name: "Add Slot utilization" }))
 
@@ -15,7 +17,9 @@ describe("DashboardComponentEditor", () => {
 
 	it("moves components and disables movement past the ends", () => {
 		const onChange = vi.fn()
-		render(<DashboardComponentEditor components={["applicants", "collections"]} onChange={onChange} />)
+		render(
+			<DashboardComponentEditor components={["applicants", "collections"]} onChange={onChange} />
+		)
 
 		expect(screen.getByRole("button", { name: "Move Applicants up" })).toBeDisabled()
 		expect(screen.getByRole("button", { name: "Move Collections down" })).toBeDisabled()

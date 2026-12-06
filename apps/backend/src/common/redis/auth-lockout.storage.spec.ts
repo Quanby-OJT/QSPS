@@ -1,10 +1,7 @@
 import { Logger } from "@nestjs/common"
 import type Redis from "ioredis"
 
-import {
-	createRedisLockoutStore,
-	RECORD_FAILURE_SCRIPT,
-} from "@/common/redis/auth-lockout.storage"
+import { createRedisLockoutStore, RECORD_FAILURE_SCRIPT } from "@/common/redis/auth-lockout.storage"
 
 /**
  * Sign-in lockout counted in the shared Redis (AUTH-3). The script runs against

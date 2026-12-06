@@ -10,8 +10,9 @@ export const metadata: Metadata = { title: "Policies" }
 
 export default async function PoliciesPage() {
 	const access = await getAccess()
-	const canManageDefaults = access.status === "loaded"
-		&& canAccess(access, { requiredPermission: "settings.policies:manage" })
+	const canManageDefaults =
+		access.status === "loaded" &&
+		canAccess(access, { requiredPermission: "settings.policies:manage" })
 
 	return (
 		<div className="flex w-full flex-col gap-6">

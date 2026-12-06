@@ -1,8 +1,8 @@
 import { z } from "zod"
 
 import { BookingStatusSchema, ReferenceNumberSchema } from "../bookings/bookings.schema.js"
-import { CheckoutChannelSchema, PaymentCodeSchema } from "./payments.schema.js"
 import { PaymentStatusSchema } from "./payment-status.js"
+import { CheckoutChannelSchema, PaymentCodeSchema } from "./payments.schema.js"
 
 const dateField = z
 	.union([z.date(), z.string()])

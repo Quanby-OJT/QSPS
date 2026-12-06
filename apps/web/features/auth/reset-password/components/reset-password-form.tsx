@@ -15,8 +15,8 @@ import {
 import { useRateLimitCountdown } from "@/core/hooks/use-rate-limit-countdown"
 import { parseRateLimitError } from "@/core/lib/rate-limit-utils"
 import { cn } from "@/core/lib/utils"
-import { PasswordInput } from "@/features/auth/components/password-input"
 import { useCaptcha } from "@/features/auth/captcha/captcha"
+import { PasswordInput } from "@/features/auth/components/password-input"
 import { RateLimitBanner } from "@/features/auth/components/rate-limit-banner"
 
 import { useResetPasswordMutation } from "../api/reset-password.hooks"

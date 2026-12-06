@@ -14,8 +14,8 @@ import type {
 	KioskPayInput,
 	KioskPaymentStatus,
 	KioskPaymentStatusInput,
-	RegisterKioskInput,
 	RegisteredKiosk,
+	RegisterKioskInput,
 } from "@repo/contracts"
 import {
 	bookingItems,

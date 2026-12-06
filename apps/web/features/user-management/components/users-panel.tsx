@@ -256,7 +256,7 @@ export function UsersPanel({ canManageRoles }: UsersPanelProps) {
 					<HugeiconsIcon
 						icon={Search01Icon}
 						strokeWidth={2}
-						className="text-muted-foreground pointer-events-none absolute left-2.5 top-2.5 size-4"
+						className="text-muted-foreground pointer-events-none absolute top-2.5 left-2.5 size-4"
 					/>
 					<Input
 						value={search}

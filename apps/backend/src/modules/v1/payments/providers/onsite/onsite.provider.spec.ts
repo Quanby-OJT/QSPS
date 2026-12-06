@@ -35,7 +35,10 @@ describe("OnsitePaymentProvider (PAY-4)", () => {
 	})
 
 	it("stores a body that is not JSON without throwing", () => {
-		const parsed = new OnsitePaymentProvider().parseNotification({ headers: {}, rawBody: "not json" })
+		const parsed = new OnsitePaymentProvider().parseNotification({
+			headers: {},
+			rawBody: "not json",
+		})
 
 		expect(parsed.payload).toBe("not json")
 		expect(parsed.signatureValid).toBe(false)

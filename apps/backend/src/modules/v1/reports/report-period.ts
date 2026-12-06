@@ -4,10 +4,7 @@ export type ReportPeriod = "day" | "week" | "month" | "year"
  * Returns a half-open UTC interval for a calendar period in Asia/Manila.
  * Manila is UTC+08:00. Weeks start on Monday.
  */
-export function reportPeriodBounds(
-	period: ReportPeriod,
-	date: string
-): { start: Date; end: Date } {
+export function reportPeriodBounds(period: ReportPeriod, date: string): { start: Date; end: Date } {
 	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date)
 	if (!match) throw new Error("Date must use YYYY-MM-DD format")
 

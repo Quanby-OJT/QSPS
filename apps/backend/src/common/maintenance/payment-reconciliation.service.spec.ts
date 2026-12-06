@@ -5,7 +5,14 @@ jest.mock("@/modules/v1/payments/payments.service", () => ({
 }))
 
 describe("PaymentReconciliationService (PAY-6)", () => {
-	const result = { checked: 2, confirmed: 1, closed: 1, stillPending: 0, amountMismatch: 0, failed: 0 }
+	const result = {
+		checked: 2,
+		confirmed: 1,
+		closed: 1,
+		stillPending: 0,
+		amountMismatch: 0,
+		failed: 0,
+	}
 
 	it("runs the payment service's re-query", async () => {
 		const paymentService = { reconcilePending: jest.fn().mockResolvedValue(result) }
@@ -17,7 +24,9 @@ describe("PaymentReconciliationService (PAY-6)", () => {
 	})
 
 	it("logs instead of throwing when a run fails, so the cron keeps going", async () => {
-		const paymentService = { reconcilePending: jest.fn().mockRejectedValue(new Error("database down")) }
+		const paymentService = {
+			reconcilePending: jest.fn().mockRejectedValue(new Error("database down")),
+		}
 		const job = new PaymentReconciliationService(paymentService as never)
 
 		await expect(job.run()).resolves.toBeUndefined()

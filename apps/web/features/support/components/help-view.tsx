@@ -114,7 +114,7 @@ export function HelpView() {
 					href={env.NEXT_PUBLIC_BOQ_WEBSITE_URL}
 					target="_blank"
 					rel="noopener noreferrer"
-					className="text-primary mt-3 inline-flex items-center gap-2 break-all text-sm font-semibold underline-offset-4 hover:underline"
+					className="text-primary mt-3 inline-flex items-center gap-2 text-sm font-semibold break-all underline-offset-4 hover:underline"
 				>
 					<HugeiconsIcon icon={Globe02Icon} strokeWidth={2} className="size-4 shrink-0" />
 					Official BOQ website
@@ -137,7 +137,7 @@ function ChannelRow({ channel }: { channel: ContactChannel }) {
 					<a
 						href={channel.href}
 						{...(channel.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-						className="text-primary inline-flex items-center gap-1 break-all text-sm font-semibold underline-offset-4 hover:underline"
+						className="text-primary inline-flex items-center gap-1 text-sm font-semibold break-all underline-offset-4 hover:underline"
 					>
 						{channel.value}
 						{channel.external ? (

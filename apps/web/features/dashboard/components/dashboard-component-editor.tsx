@@ -5,8 +5,8 @@ import { DASHBOARD_COMPONENT_IDS, type DashboardComponentId } from "@repo/contra
 import { Button } from "@/core/components/ui/button"
 
 export const componentLabels = {
-	applicants: "Applicants",
-	collections: "Collections",
+	"applicants": "Applicants",
+	"collections": "Collections",
 	"bookings-by-status": "Bookings by status",
 	"no-show-rate": "No-show rate",
 	"payment-channel-mix": "Payment channel mix",

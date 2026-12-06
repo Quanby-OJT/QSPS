@@ -45,7 +45,10 @@ export function useLoginMutation() {
 	const router = useRouter()
 
 	return useMutation({
-		mutationFn: async ({ captchaToken = null, ...data }: Login & { captchaToken?: string | null }) => {
+		mutationFn: async ({
+			captchaToken = null,
+			...data
+		}: Login & { captchaToken?: string | null }) => {
 			const retryAfterCapture = createRetryAfterCapture()
 			const result = await authClient.signIn.email({
 				...data,

@@ -64,7 +64,8 @@ async function kioskPost<T>(path: string, body: unknown): Promise<T> {
 export const kioskKeys = {
 	device: (token: string | null) => ["payments", "kiosk", "device", token] as const,
 	/** Held in memory only (gcTime 0, never persisted): the proof includes the birth date. */
-	status: (input: KioskPaymentStatusInput | null) => ["payments", "kiosk", "status", input] as const,
+	status: (input: KioskPaymentStatusInput | null) =>
+		["payments", "kiosk", "status", input] as const,
 	devices: ["payments", "kiosk-devices"] as const,
 }
 

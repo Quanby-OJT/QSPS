@@ -133,6 +133,8 @@ export function useCaptcha(siteKey: string | undefined = env.NEXT_PUBLIC_TURNSTI
 		token,
 		headers: () => captchaHeaders(token),
 		reset,
-		widget: siteKey ? <TurnstileWidget key={generation} siteKey={siteKey} onToken={onToken} /> : null,
+		widget: siteKey ? (
+			<TurnstileWidget key={generation} siteKey={siteKey} onToken={onToken} />
+		) : null,
 	}
 }

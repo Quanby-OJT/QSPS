@@ -14,12 +14,8 @@ vi.mock("idb-keyval", () => ({
 }))
 
 const { writeCacheIdentity } = await import("./cache-persistence")
-const {
-	decryptOfflinePayload,
-	encryptOfflinePayload,
-	OFFLINE_KEY_PREFIX,
-	wipeOfflineKeys,
-} = await import("./offline-crypto")
+const { decryptOfflinePayload, encryptOfflinePayload, OFFLINE_KEY_PREFIX, wipeOfflineKeys } =
+	await import("./offline-crypto")
 
 beforeEach(() => {
 	idbState.clear()

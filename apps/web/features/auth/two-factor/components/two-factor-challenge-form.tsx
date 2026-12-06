@@ -120,7 +120,7 @@ export function TwoFactorChallengeForm({ className, ...props }: React.ComponentP
 											disabled={isBusy}
 											onClick={() => choose(entry.value)}
 											className={cn(
-												"min-h-10 rounded-md px-2 text-xs font-semibold leading-tight transition-colors hover:cursor-pointer sm:text-sm",
+												"min-h-10 rounded-md px-2 text-xs leading-tight font-semibold transition-colors hover:cursor-pointer sm:text-sm",
 												selected
 													? "bg-background text-foreground shadow-sm"
 													: "text-muted-foreground hover:text-foreground"

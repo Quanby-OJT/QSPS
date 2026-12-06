@@ -183,7 +183,7 @@ export function RegisterForm({ className, ...props }: React.ComponentProps<"div"
 													aria-describedby="privacy-notice"
 													disabled={isPending}
 												/>
-												<FieldLabel htmlFor={field.name} className="font-normal leading-snug">
+												<FieldLabel htmlFor={field.name} className="leading-snug font-normal">
 													I have read and accept the privacy notice below.
 												</FieldLabel>
 											</div>

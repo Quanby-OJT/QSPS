@@ -2,8 +2,8 @@ import type { Metadata } from "next"
 
 import { ADMIN_ROLE, type PermissionName } from "@repo/contracts"
 
-import { getAccess } from "@/features/dashboard/server/get-access"
 import { AuditLogView } from "@/features/audit-log/components/audit-log-view"
+import { getAccess } from "@/features/dashboard/server/get-access"
 
 export const metadata: Metadata = {
 	title: "Audit log",

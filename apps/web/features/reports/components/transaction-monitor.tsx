@@ -519,7 +519,7 @@ export function TransactionMonitor() {
 											}`}
 											onClick={() => setSelectedBookingId(row.bookingId)}
 										>
-											<td className="whitespace-nowrap px-3 py-2 font-medium">
+											<td className="px-3 py-2 font-medium whitespace-nowrap">
 												{row.referenceNumber}
 												{row.source === "legacy" ? (
 													<Badge variant="outline" className="ml-2">
@@ -558,15 +558,15 @@ export function TransactionMonitor() {
 													<span className="text-muted-foreground">{DASH}</span>
 												)}
 											</td>
-											<td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">
+											<td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
 												{formatMoney(row.totalCentavos)}
 											</td>
-											<td className="text-muted-foreground whitespace-nowrap px-3 py-2">
+											<td className="text-muted-foreground px-3 py-2 whitespace-nowrap">
 												{formatDate(row.createdAt)}
 											</td>
 											<td className="px-3 py-2">
 												<div>{row.lastAction}</div>
-												<div className="text-muted-foreground whitespace-nowrap text-xs">
+												<div className="text-muted-foreground text-xs whitespace-nowrap">
 													{formatDate(row.lastActivityAt ?? row.createdAt)}
 												</div>
 											</td>
@@ -836,7 +836,7 @@ function DetailView({ detail }: { detail: TransactionDetail }) {
 					<ol className="border-muted ml-2 space-y-4 border-l pl-4">
 						{detail.timeline.map(event => (
 							<li key={event.id} className="relative text-sm">
-								<span className="bg-primary absolute -left-[21px] top-1.5 size-2.5 rounded-full" />
+								<span className="bg-primary absolute top-1.5 -left-[21px] size-2.5 rounded-full" />
 								<div className="flex flex-wrap items-center gap-2">
 									<span className="font-medium">
 										{event.actionLabel ?? titleCase(event.action)}
@@ -858,11 +858,11 @@ function DetailView({ detail }: { detail: TransactionDetail }) {
 										Change details
 									</summary>
 									<div className="mt-2 grid gap-2 sm:grid-cols-2">
-										<pre className="bg-muted/40 overflow-x-auto whitespace-pre-wrap rounded-md p-2 text-xs">
+										<pre className="bg-muted/40 overflow-x-auto rounded-md p-2 text-xs whitespace-pre-wrap">
 											<span className="text-muted-foreground">Before{"\n"}</span>
 											{displayJson(event.oldValue)}
 										</pre>
-										<pre className="bg-muted/40 overflow-x-auto whitespace-pre-wrap rounded-md p-2 text-xs">
+										<pre className="bg-muted/40 overflow-x-auto rounded-md p-2 text-xs whitespace-pre-wrap">
 											<span className="text-muted-foreground">After{"\n"}</span>
 											{displayJson(event.newValue)}
 										</pre>

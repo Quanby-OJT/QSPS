@@ -18,25 +18,41 @@ describe("cashier schemas (PAY-4)", () => {
 	const collect = { bookingId: 7, tenderType: "cash", amountDueCentavos: 150000 } as const
 
 	it("accepts cash above the amount due, so the screen can show the change", () => {
-		expect(CollectOnsiteSchema.safeParse({ ...collect, amountReceivedCentavos: 200000 }).success).toBe(true)
+		expect(
+			CollectOnsiteSchema.safeParse({ ...collect, amountReceivedCentavos: 200000 }).success
+		).toBe(true)
 	})
 
 	it("refuses less than the amount due", () => {
-		expect(CollectOnsiteSchema.safeParse({ ...collect, amountReceivedCentavos: 100000 }).success).toBe(false)
+		expect(
+			CollectOnsiteSchema.safeParse({ ...collect, amountReceivedCentavos: 100000 }).success
+		).toBe(false)
 	})
 
 	it("needs the exact amount for card and check", () => {
 		expect(
-			CollectOnsiteSchema.safeParse({ ...collect, tenderType: "card", amountReceivedCentavos: 150000 }).success
+			CollectOnsiteSchema.safeParse({
+				...collect,
+				tenderType: "card",
+				amountReceivedCentavos: 150000,
+			}).success
 		).toBe(true)
 		expect(
-			CollectOnsiteSchema.safeParse({ ...collect, tenderType: "check", amountReceivedCentavos: 160000 }).success
+			CollectOnsiteSchema.safeParse({
+				...collect,
+				tenderType: "check",
+				amountReceivedCentavos: 160000,
+			}).success
 		).toBe(false)
 	})
 
 	it("refuses an unknown tender type", () => {
 		expect(
-			CollectOnsiteSchema.safeParse({ ...collect, tenderType: "gcash", amountReceivedCentavos: 150000 }).success
+			CollectOnsiteSchema.safeParse({
+				...collect,
+				tenderType: "gcash",
+				amountReceivedCentavos: 150000,
+			}).success
 		).toBe(false)
 	})
 })

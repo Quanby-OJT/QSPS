@@ -12,8 +12,8 @@ import type {
 	WalkInClient,
 } from "@repo/contracts"
 
-import { env } from "@/env"
 import { readError, toBooking, type BookingJson } from "@/features/bookings/api/bookings.hooks"
+import { env } from "@/env"
 
 const API_BASE = `${env.NEXT_PUBLIC_API_BASE_URL}/${env.NEXT_PUBLIC_API_VERSION}`
 

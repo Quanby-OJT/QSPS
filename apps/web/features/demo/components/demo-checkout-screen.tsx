@@ -80,7 +80,7 @@ export function DemoCheckoutScreen({
 			aria-labelledby="demo-checkout-title"
 		>
 			<header className="px-6 py-5 text-white" style={{ backgroundColor: checkout.colorHint }}>
-				<p className="text-xs font-semibold uppercase tracking-widest opacity-90">Demo gateway</p>
+				<p className="text-xs font-semibold tracking-widest uppercase opacity-90">Demo gateway</p>
 				<h1 id="demo-checkout-title" className="text-2xl font-bold">
 					{checkout.brandName}
 				</h1>

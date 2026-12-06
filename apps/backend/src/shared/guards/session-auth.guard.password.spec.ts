@@ -58,9 +58,7 @@ describe("SessionAuthGuard forced password change (AUTH-3)", () => {
 	})
 
 	it("allows routes marked @AllowWithoutPasswordChange", async () => {
-		mockedResolve.mockResolvedValue(
-			sessionOf({ accountType: "client", mustResetPassword: true })
-		)
+		mockedResolve.mockResolvedValue(sessionOf({ accountType: "client", mustResetPassword: true }))
 
 		await expect(guard.canActivate(contextFor(Controller.prototype.changeFlow))).resolves.toBe(true)
 	})

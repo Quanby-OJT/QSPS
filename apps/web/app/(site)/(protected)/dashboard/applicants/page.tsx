@@ -3,10 +3,10 @@ import Link from "next/link"
 import { redirect } from "next/navigation"
 
 import { Empty, EmptyHeader, EmptyTitle } from "@/core/components/ui/empty"
+import { getSession } from "@/services/better-auth/auth-server"
 import { ApplicantsReport } from "@/features/dashboard/components/applicants-report"
 import { permissionAvailability } from "@/features/dashboard/lib/access"
 import { getAccess } from "@/features/dashboard/server/get-access"
-import { getSession } from "@/services/better-auth/auth-server"
 
 export const metadata: Metadata = { title: "Applicants and collections" }
 
@@ -34,7 +34,9 @@ export default async function ApplicantsAndCollectionsPage() {
 
 	return (
 		<div className="space-y-4">
-			<Link href="/dashboard" className="text-primary text-sm underline">Back to dashboard</Link>
+			<Link href="/dashboard" className="text-primary text-sm underline">
+				Back to dashboard
+			</Link>
 			<ApplicantsReport userKey={session.user.email} />
 		</div>
 	)

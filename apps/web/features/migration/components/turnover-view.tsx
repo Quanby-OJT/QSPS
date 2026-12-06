@@ -240,7 +240,7 @@ function ExportRow({ item }: { item: TurnoverExport }) {
 					<p className="text-muted-foreground mt-2 text-xs">
 						Checksum of the encrypted file (sha256)
 					</p>
-					<p className="break-all font-mono text-xs">{item.checksum}</p>
+					<p className="font-mono text-xs break-all">{item.checksum}</p>
 					{item.manifest.components ? (
 						<div className="mt-2 overflow-x-auto">
 							<table className="text-left text-xs">

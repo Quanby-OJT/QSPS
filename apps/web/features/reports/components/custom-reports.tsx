@@ -591,7 +591,7 @@ export function CustomReports() {
 											{result.data.rows.map((row, i) => (
 												<tr key={i} className="border-t">
 													{row.map((value, j) => (
-														<td key={j} className="wrap-break-word min-w-24 px-3 py-2 align-top">
+														<td key={j} className="min-w-24 px-3 py-2 align-top wrap-break-word">
 															{value === null ? "-" : String(value)}
 														</td>
 													))}

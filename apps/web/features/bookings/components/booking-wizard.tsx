@@ -579,7 +579,7 @@ export function BookingWizard({ start }: { start?: BookingWizardStart } = {}) {
 											type="button"
 											disabled={!item.isAvailable}
 											aria-pressed={item.id === slot?.id}
-											className="border-border hover:bg-muted/60 focus-visible:ring-ring/50 aria-pressed:border-primary aria-pressed:bg-primary/5 rounded-md border px-3 py-2 text-left text-sm outline-none transition-colors focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50"
+											className="border-border hover:bg-muted/60 focus-visible:ring-ring/50 aria-pressed:border-primary aria-pressed:bg-primary/5 rounded-md border px-3 py-2 text-left text-sm transition-colors outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50"
 											onClick={() => setSlot(item)}
 										>
 											<span className="block font-medium">{slotTimeRange(item)}</span>

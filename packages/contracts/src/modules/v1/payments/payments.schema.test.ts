@@ -74,9 +74,9 @@ describe("payment schemas", () => {
 
 		it("accepts a fixed fee, a percentage, or both", () => {
 			expect(UpdatePaymentChannelSchema.safeParse(gcash).success).toBe(true)
-			expect(
-				UpdatePaymentChannelSchema.safeParse({ ...gcash, convenienceFeeBps: 0 }).success
-			).toBe(true)
+			expect(UpdatePaymentChannelSchema.safeParse({ ...gcash, convenienceFeeBps: 0 }).success).toBe(
+				true
+			)
 			expect(
 				UpdatePaymentChannelSchema.safeParse({ ...gcash, convenienceFeeCentavos: 0 }).success
 			).toBe(true)

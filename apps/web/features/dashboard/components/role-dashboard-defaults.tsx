@@ -6,7 +6,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { DEFAULT_DASHBOARD_COMPONENTS, type DashboardComponentId } from "@repo/contracts"
 
 import { Button } from "@/core/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/core/components/ui/card"
+import {
+	Card,
+	CardContent,
+	CardDescription,
+	CardHeader,
+	CardTitle,
+} from "@/core/components/ui/card"
 import { Skeleton } from "@/core/components/ui/skeleton"
 import { useHydrated } from "@/core/hooks/use-hydrated"
 
@@ -41,7 +47,9 @@ function RoleEditor({ role }: { role: RoleDashboardDefault }) {
 	return (
 		<div className="space-y-3">
 			<p className="text-muted-foreground text-sm">
-				{role.components === null ? "This role has no saved default." : "This role has a saved default."}
+				{role.components === null
+					? "This role has no saved default."
+					: "This role has a saved default."}
 			</p>
 			<DashboardComponentEditor
 				components={components}
@@ -99,7 +107,9 @@ export function RoleDashboardDefaults() {
 							>
 								<option value="">Select a role</option>
 								{roles.data?.map(row => (
-									<option key={row.roleId} value={row.roleId}>{row.roleName}</option>
+									<option key={row.roleId} value={row.roleId}>
+										{row.roleName}
+									</option>
 								))}
 							</select>
 						</label>

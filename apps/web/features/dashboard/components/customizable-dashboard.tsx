@@ -1,7 +1,7 @@
 "use client"
 
-import Link from "next/link"
 import { useState } from "react"
+import Link from "next/link"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 
@@ -31,8 +31,8 @@ const field = "border-input bg-background h-9 rounded-md border px-3 text-sm"
 const number = new Intl.NumberFormat("en-PH", { maximumFractionDigits: 1 })
 const pesos = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" })
 const layoutLabels = {
-	personal: "Personal layout",
-	role: "Role default",
+	"personal": "Personal layout",
+	"role": "Role default",
 	"built-in": "Standard layout",
 }
 
@@ -48,7 +48,9 @@ function WidgetCard({ widget }: { widget: DashboardWidgetResponse["widgets"][num
 
 	return (
 		<Card>
-			<CardHeader><CardTitle>{title}</CardTitle></CardHeader>
+			<CardHeader>
+				<CardTitle>{title}</CardTitle>
+			</CardHeader>
 			<CardContent>
 				{points.length === 0 ? (
 					<p className="text-muted-foreground text-sm">No data for this period.</p>
@@ -134,7 +136,9 @@ export function CustomizableDashboard({ userKey }: { userKey: string }) {
 	if (error instanceof ApiError && error.status === 403) {
 		return (
 			<Empty className="border">
-				<EmptyHeader><EmptyTitle>You do not have access to dashboard reports</EmptyTitle></EmptyHeader>
+				<EmptyHeader>
+					<EmptyTitle>You do not have access to dashboard reports</EmptyTitle>
+				</EmptyHeader>
 			</Empty>
 		)
 	}
@@ -145,7 +149,9 @@ export function CustomizableDashboard({ userKey }: { userKey: string }) {
 	return (
 		<section className="space-y-4" aria-label="Dashboard reports">
 			<Card>
-				<CardHeader><CardTitle>Dashboard reports</CardTitle></CardHeader>
+				<CardHeader>
+					<CardTitle>Dashboard reports</CardTitle>
+				</CardHeader>
 				<CardContent className="space-y-4">
 					<div className="flex flex-wrap items-end gap-3">
 						<label className="flex flex-col gap-1 text-sm">
@@ -198,7 +204,12 @@ export function CustomizableDashboard({ userKey }: { userKey: string }) {
 								<Button type="button" disabled={save.isPending} onClick={() => save.mutate(draft)}>
 									Save layout
 								</Button>
-								<Button type="button" variant="outline" disabled={save.isPending} onClick={() => setDraft(null)}>
+								<Button
+									type="button"
+									variant="outline"
+									disabled={save.isPending}
+									onClick={() => setDraft(null)}
+								>
 									Cancel
 								</Button>
 							</div>
@@ -219,7 +230,9 @@ export function CustomizableDashboard({ userKey }: { userKey: string }) {
 			)}
 			{date && !widgets.error && widgets.data && (
 				<div className="grid gap-4 md:grid-cols-2">
-					{widgets.data.widgets.map(widget => <WidgetCard key={widget.component} widget={widget} />)}
+					{widgets.data.widgets.map(widget => (
+						<WidgetCard key={widget.component} widget={widget} />
+					))}
 				</div>
 			)}
 		</section>

@@ -138,10 +138,7 @@ export class ReceiptService {
 		return row
 	}
 
-	private async render(
-		row: ReceiptRow,
-		layout: ReceiptLayout
-	): Promise<RenderedReceipt> {
+	private async render(row: ReceiptRow, layout: ReceiptLayout): Promise<RenderedReceipt> {
 		const verifyUrl = receiptVerifyUrl(row.verificationToken)
 		const qrPng = await this.pdfService.qrPng(verifyUrl)
 		const data = {

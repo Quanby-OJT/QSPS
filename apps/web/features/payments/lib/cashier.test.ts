@@ -13,7 +13,10 @@ describe("cashier helpers (PAY-4)", () => {
 
 	it("accepts the exact amount for every tender", () => {
 		for (const tender of ["cash", "card", "check"] as const) {
-			expect(checkAmountReceived("1500.00", 150000, tender)).toMatchObject({ ok: true, changeCentavos: 0 })
+			expect(checkAmountReceived("1500.00", 150000, tender)).toMatchObject({
+				ok: true,
+				changeCentavos: 0,
+			})
 		}
 	})
 

@@ -80,10 +80,12 @@ export function StepsPanel({
 					/>
 				))}
 			</ol>
-			{canRelease && item.service.documentType === "pe-medical-certificate" &&
-				requiredCount === 3 && pending.length === 0 ? (
-					<PeReleaseControls itemId={item.bookingItemId} />
-				) : null}
+			{canRelease &&
+			item.service.documentType === "pe-medical-certificate" &&
+			requiredCount === 3 &&
+			pending.length === 0 ? (
+				<PeReleaseControls itemId={item.bookingItemId} />
+			) : null}
 		</div>
 	)
 }
