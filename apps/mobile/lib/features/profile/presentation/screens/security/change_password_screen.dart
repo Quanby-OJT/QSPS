@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mobile/core/network/network_status.dart';
+import 'package:mobile/core/widgets/offline_banner.dart';
 import 'package:mobile/core/theme/app_styles.dart';
 import 'package:mobile/features/auth/presentation/utils/auth_validation.dart';
 import 'package:mobile/features/profile/data/account_failure.dart';
@@ -70,6 +72,8 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
   }
 
   Future<void> _save() async {
+    // Read-only offline mode (R023): saving needs the server.
+    if (!ensureOnline(context)) return;
     if (_saving) return;
     FocusScope.of(context).unfocus();
     if (!AppForm.validateAndReveal(_formKey)) return;
@@ -180,10 +184,13 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                       ),
                       const SizedBox(height: AppSpacing.s32),
                       AppButton(
-                        onPressed: _saving ? null : _save,
+                        onPressed: _saving || ref.watch(isOfflineProvider)
+                            ? null
+                            : _save,
                         isLoading: _saving,
                         child: const AppText(AppString.changePassword),
                       ),
+                      const OfflineActionNote(),
                     ],
                   ),
                 ),

@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mobile/core/network/network_status.dart';
 import 'package:mobile/core/theme/app_styles.dart';
+import 'package:mobile/core/widgets/offline_banner.dart';
 import 'package:mobile/features/bookings/data/booking_format.dart';
 import 'package:mobile/features/bookings/presentation/providers/booking_wizard_controller.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
@@ -335,6 +338,7 @@ class WizardActions extends StatelessWidget {
     this.onBack,
     this.backLabel = 'Back',
     this.isLoading = false,
+    this.needsConnection = false,
   });
 
   final VoidCallback? onNext;
@@ -343,23 +347,43 @@ class WizardActions extends StatelessWidget {
   final String backLabel;
   final bool isLoading;
 
+  /// Next sends something to the server (confirm, pay): offline it is
+  /// disabled, with a note saying why (read-only offline mode, R023).
+  final bool needsConnection;
+
   @override
   Widget build(BuildContext context) {
+    if (!needsConnection) return _build(onNext, offline: false);
+    return Consumer(
+      builder: (context, ref, _) {
+        final offline = ref.watch(isOfflineProvider);
+        return _build(offline ? null : onNext, offline: offline);
+      },
+    );
+  }
+
+  Widget _build(VoidCallback? next, {required bool offline}) {
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacing.s24),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (onBack != null) ...[
-            AppTextButton(onPressed: onBack, child: Text(backLabel)),
-            const SizedBox(width: AppSpacing.s8),
-          ],
-          Expanded(
-            child: AppButton(
-              onPressed: onNext,
-              isLoading: isLoading,
-              child: Text(nextLabel),
-            ),
+          Row(
+            children: [
+              if (onBack != null) ...[
+                AppTextButton(onPressed: onBack, child: Text(backLabel)),
+                const SizedBox(width: AppSpacing.s8),
+              ],
+              Expanded(
+                child: AppButton(
+                  onPressed: next,
+                  isLoading: isLoading,
+                  child: Text(nextLabel),
+                ),
+              ),
+            ],
           ),
+          if (offline) const OfflineActionNote(show: true),
         ],
       ),
     );

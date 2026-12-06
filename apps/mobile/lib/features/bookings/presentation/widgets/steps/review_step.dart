@@ -123,6 +123,7 @@ class ReviewStep extends ConsumerWidget {
           onNext: state.canConfirm ? () => controller.confirm() : null,
           isLoading: state.submitting,
           nextLabel: 'Confirm booking',
+          needsConnection: true,
         ),
       ],
     );

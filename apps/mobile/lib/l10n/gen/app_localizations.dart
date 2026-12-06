@@ -421,7 +421,7 @@ abstract class AppLocalizations {
   /// No description provided for @couldNotReachTheServerShowing.
   ///
   /// In en, this message translates to:
-  /// **'Could not reach the server. Showing your saved copy from {savedAt}. It may be out of date.'**
+  /// **'Could not reach the server. Showing your saved copy. Last updated {savedAt}. It may be out of date.'**
   String couldNotReachTheServerShowing(Object savedAt);
 
   /// No description provided for @createAccount.
@@ -801,6 +801,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Now: {endsAt}'**
   String now(Object endsAt);
+
+  /// No description provided for @offlineActionNote.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re offline. This needs a connection; try again when you\'re back online.'**
+  String get offlineActionNote;
+
+  /// No description provided for @offlineBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re offline. Showing what was saved on this phone.'**
+  String get offlineBanner;
+
+  /// No description provided for @offlineDocumentDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Document details'**
+  String get offlineDocumentDetails;
+
+  /// No description provided for @offlineDocumentIssued.
+  ///
+  /// In en, this message translates to:
+  /// **'Issued'**
+  String get offlineDocumentIssued;
+
+  /// No description provided for @offlineDocumentLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Location'**
+  String get offlineDocumentLocation;
+
+  /// No description provided for @offlineDocumentNeedsConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'The PDF needs a connection. Showing the details saved on this phone. Last updated {savedAt}.'**
+  String offlineDocumentNeedsConnection(Object savedAt);
+
+  /// No description provided for @offlineDocumentReference.
+  ///
+  /// In en, this message translates to:
+  /// **'Reference Number'**
+  String get offlineDocumentReference;
+
+  /// No description provided for @offlineDocumentService.
+  ///
+  /// In en, this message translates to:
+  /// **'Service'**
+  String get offlineDocumentService;
+
+  /// No description provided for @offlineDocumentStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get offlineDocumentStatus;
+
+  /// No description provided for @offlineDocumentType.
+  ///
+  /// In en, this message translates to:
+  /// **'Type'**
+  String get offlineDocumentType;
+
+  /// No description provided for @offlineDocumentValidUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid until'**
+  String get offlineDocumentValidUntil;
+
+  /// No description provided for @offlineSavedBookingActions.
+  ///
+  /// In en, this message translates to:
+  /// **'This is a saved copy. Paying, cancelling and rescheduling need a connection; pull down to refresh when you\'re back online.'**
+  String get offlineSavedBookingActions;
+
+  /// No description provided for @offlineToastTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re offline'**
+  String get offlineToastTitle;
 
   /// No description provided for @onlyOpenTimesAtAreShown.
   ///

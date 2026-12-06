@@ -16,6 +16,7 @@ import 'package:mobile/shared/widgets/app_states.dart';
 import 'package:mobile/shared/widgets/status_chip.dart';
 import 'package:mobile/shared/layout/app_layout.dart';
 import 'package:mobile/shared/widgets/app_text.dart';
+import 'package:mobile/features/bookings/presentation/widgets/book_launcher.dart';
 
 /// "Expedite requests": what expedite is, whether it is open, a way to ask,
 /// and the status of every request sent.
@@ -207,7 +208,7 @@ class ExpediteClosedNotice extends StatelessWidget {
                       padding: EdgeInsets.zero,
                       minimumSize: const Size(0, AppSizes.minTapTarget),
                     ),
-                    onPressed: () => context.push(AppRoutes.book),
+                    onPressed: () => openBooking(context),
                     child: const AppText(AppString.bookAnOpenSlot),
                   ),
                 ],

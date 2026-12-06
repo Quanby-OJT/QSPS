@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mobile/core/network/network_status.dart';
+import 'package:mobile/core/widgets/offline_banner.dart';
 import 'package:mobile/features/auth/presentation/providers/auth_provider.dart';
 import 'package:mobile/features/auth/presentation/utils/auth_error_message.dart';
 import 'package:mobile/features/profile/presentation/providers/client_profile_provider.dart';
@@ -47,6 +49,8 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen>
   }
 
   Future<void> _handleSave() => guardSubmit(() async {
+    // Read-only offline mode (R023): saving needs the server.
+    if (!ensureOnline(context)) return;
     FocusScope.of(context).unfocus();
     if (!AppForm.validateAndReveal(_formKey)) return;
 
@@ -115,10 +119,13 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen>
                   ),
                   const SizedBox(height: AppSpacing.s32),
                   AppButton(
-                    onPressed: isSubmitting ? null : _handleSave,
+                    onPressed: isSubmitting || ref.watch(isOfflineProvider)
+                        ? null
+                        : _handleSave,
                     isLoading: isSubmitting,
                     child: const AppText(AppString.saveAndContinue),
                   ),
+                  const OfflineActionNote(),
                   const SizedBox(height: AppSpacing.s16),
                   AppTextButton(
                     onPressed: isSubmitting

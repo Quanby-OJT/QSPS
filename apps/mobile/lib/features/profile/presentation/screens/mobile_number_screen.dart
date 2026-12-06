@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mobile/core/widgets/offline_banner.dart';
 import 'package:mobile/core/theme/app_styles.dart';
 import 'package:mobile/features/profile/data/account_failure.dart';
 import 'package:mobile/features/profile/data/account_repository.dart';
@@ -119,6 +120,8 @@ class _MobileNumberFormState extends ConsumerState<_MobileNumberForm> {
   }
 
   Future<void> _send() async {
+    // Read-only offline mode (R023): saving needs the server.
+    if (!ensureOnline(context)) return;
     if (_sending || _resendIn > 0) return;
     FocusScope.of(context).unfocus();
     if (!AppForm.validateAndReveal(_numberFormKey)) return;
@@ -160,6 +163,8 @@ class _MobileNumberFormState extends ConsumerState<_MobileNumberForm> {
   }
 
   Future<void> _verify() async {
+    // Read-only offline mode (R023): saving needs the server.
+    if (!ensureOnline(context)) return;
     if (_verifying) return;
     setState(() => _codeError = null);
     if (!AppForm.validateAndReveal(_codeFormKey)) return;

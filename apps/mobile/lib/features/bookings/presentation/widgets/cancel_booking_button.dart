@@ -4,6 +4,7 @@ import 'package:mobile/features/bookings/data/booking_failures.dart';
 import 'package:mobile/features/bookings/data/booking_models.dart';
 import 'package:mobile/features/bookings/presentation/providers/bookings_providers.dart';
 import 'package:mobile/features/history/presentation/providers/history_providers.dart';
+import 'package:mobile/core/network/network_status.dart';
 import 'package:mobile/core/theme/app_styles.dart';
 import 'package:mobile/shared/widgets/app_dialog.dart';
 import 'package:mobile/shared/widgets/app_toast.dart';
@@ -143,10 +144,12 @@ class _CancelBookingButtonState extends ConsumerState<CancelBookingButton> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    // Read-only offline (R023): cancelling needs the server.
+    final offline = ref.watch(isOfflineProvider);
     return SizedBox(
       width: double.infinity,
       child: TextButton.icon(
-        onPressed: _busy ? null : _cancel,
+        onPressed: _busy || offline ? null : _cancel,
         style: TextButton.styleFrom(
           foregroundColor: scheme.error,
           minimumSize: const Size.fromHeight(AppSizes.minTapTarget),

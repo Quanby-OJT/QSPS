@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mobile/core/widgets/offline_banner.dart';
 import 'package:mobile/core/theme/app_styles.dart';
 import 'package:mobile/features/bookings/data/booking_format.dart';
 import 'package:mobile/features/bookings/data/booking_models.dart';
@@ -145,6 +146,7 @@ class _UnpaidDetails extends StatelessWidget {
               referenceNumber: booking.referenceNumber,
             ),
           ],
+          const OfflineActionNote(),
         ],
       ),
     );

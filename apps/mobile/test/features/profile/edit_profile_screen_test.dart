@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile/core/network/network_status.dart';
 import 'package:mobile/core/theme/flex_theme_config.dart';
 import 'package:mobile/features/auth/presentation/providers/auth_provider.dart';
 import 'package:mobile/features/profile/data/account_failure.dart';
 import 'package:mobile/features/profile/data/profile_repository.dart';
 import 'package:mobile/features/profile/presentation/screens/edit_profile_screen.dart';
+import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_states.dart';
 
 import 'account_fakes.dart';
@@ -168,4 +170,29 @@ void main() {
       expect(tester.getSize(save).width, lessThanOrEqualTo(560));
     });
   }
+
+  testWidgets('offline, Save changes is disabled and says why', (tester) async {
+    await pumpRouted(
+      tester,
+      const EditProfileScreen(),
+      overrides: [
+        authStateProvider.overrideWith(SignedOutAuth.new),
+        profileRepositoryProvider.overrideWithValue(repo),
+        isOfflineProvider.overrideWithValue(true),
+      ],
+    );
+
+    await tester.enterText(field('Full name'), 'Juana Dela Cruz');
+    await tester.pump();
+    final save = find.ancestor(
+      of: find.text('Save changes'),
+      matching: find.byType(AppButton),
+    );
+    await tester.ensureVisible(save);
+    expect(tester.widget<AppButton>(save).onPressed, isNull);
+    expect(
+      find.textContaining("You're offline. This needs a connection"),
+      findsOneWidget,
+    );
+  });
 }

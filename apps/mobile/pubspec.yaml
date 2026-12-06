@@ -85,6 +85,10 @@ dependencies:
   # RealtimeConstants and the backend README).
   socket_io_client: ^3.1.6
 
+  # Offline banner and read-only offline mode (R023): whether the phone has a
+  # network at all. Failing requests are watched too (see network_status.dart).
+  connectivity_plus: ^7.0.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

@@ -5,21 +5,26 @@ import 'package:mobile/features/auth/presentation/providers/auth_provider.dart';
 import 'package:mobile/features/bookings/data/booking_failures.dart';
 import 'package:mobile/features/bookings/presentation/providers/bookings_providers.dart';
 import 'package:mobile/features/history/data/history_cache.dart';
+import 'package:mobile/features/history/data/history_failures.dart';
 import 'package:mobile/features/history/data/history_models.dart';
 import 'package:mobile/features/history/data/history_repository.dart';
 import 'package:mobile/features/history/data/history_service.dart';
 import 'package:mobile/features/payments/data/payment_models.dart';
 import 'package:mobile/features/payments/presentation/widgets/receipt_pdf_view.dart';
 import 'package:mobile/services/api/api_client.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 final historyRepositoryProvider = Provider<HistoryRepository>((ref) {
   return HistoryRepository(ref.watch(dioProvider));
 });
 
 /// The phone's saved copies. Tests replace this with one over a fake store.
+///
+/// The copies live in secure storage (encrypted at rest). Opening the cache
+/// also deletes any plain-text copy an older version of the app left in
+/// shared preferences.
 final historyCacheProvider = FutureProvider<HistoryCache>((ref) async {
-  return HistoryCache(await SharedPreferences.getInstance());
+  await HistoryCache.clearLegacy();
+  return HistoryCache();
 });
 
 final historyServiceProvider = FutureProvider<HistoryService>((ref) async {
@@ -46,7 +51,10 @@ Future<Lookup<HistoryResult<T>>> _look<T>(
     final service = await ref.watch(historyServiceProvider.future);
     return Lookup<HistoryResult<T>>.loaded(await read(service, userId));
   } on BookingFailure catch (error) {
-    return Lookup<HistoryResult<T>>.failed(error.message);
+    return Lookup<HistoryResult<T>>.failed(
+      error.message,
+      noConnection: serverUnreachable(error),
+    );
   } catch (_) {
     return Lookup<HistoryResult<T>>.failed(
       'Something went wrong. Please try again.',
@@ -98,12 +106,26 @@ final documentPdfProvider = FutureProvider.autoDispose
           ),
         );
       } on BookingFailure catch (error) {
-        return Lookup<ReceiptFile>.failed(error.message);
+        return Lookup<ReceiptFile>.failed(
+          error.message,
+          noConnection: error is HistoryNetworkFailure,
+        );
       } catch (_) {
         return const Lookup<ReceiptFile>.failed(
           'Something went wrong. Please try again.',
         );
       }
+    });
+
+/// A document's details as last saved with "My Documents", for the document
+/// screen to show when its PDF cannot be fetched offline. Null when nothing
+/// was saved. Never asks the server.
+final savedDocumentProvider = FutureProvider.autoDispose
+    .family<HistoryResult<DocumentSummary>?, int>((ref, documentId) async {
+      final userId = ref.watch(currentUserProvider)?.id;
+      if (userId == null) return null;
+      final service = await ref.watch(historyServiceProvider.future);
+      return service.savedDocument(userId, documentId);
     });
 
 /// Saves a document where the client chooses. Gives back where it went, or null

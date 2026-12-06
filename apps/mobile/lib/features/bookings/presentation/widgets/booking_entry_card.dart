@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:mobile/core/navigation/app_router.dart';
 import 'package:mobile/core/theme/app_styles.dart';
 import 'package:mobile/features/bookings/presentation/widgets/unpaid_booking_card.dart';
 import 'package:mobile/features/expedite/expedite_routes.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
 import 'package:mobile/shared/widgets/app_text.dart';
+import 'package:mobile/features/bookings/presentation/widgets/book_launcher.dart';
 
 /// The booking part of the Home tab: the booking awaiting payment, when there
 /// is one, and "Book a service", the way into the booking wizard.
@@ -20,7 +20,7 @@ class BookingEntryCard extends StatelessWidget {
       children: [
         const UnpaidBookingCard(),
         AppCard(
-          onTap: () => context.push(AppRoutes.book),
+          onTap: () => openBooking(context),
           child: ListTile(
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 20,

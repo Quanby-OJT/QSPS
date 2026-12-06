@@ -202,7 +202,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String couldNotReachTheServerShowing(Object savedAt) {
-    return 'Could not reach the server. Showing your saved copy from $savedAt. It may be out of date.';
+    return 'Could not reach the server. Showing your saved copy. Last updated $savedAt. It may be out of date.';
   }
 
   @override
@@ -420,6 +420,50 @@ class AppLocalizationsEn extends AppLocalizations {
   String now(Object endsAt) {
     return 'Now: $endsAt';
   }
+
+  @override
+  String get offlineActionNote =>
+      'You\'re offline. This needs a connection; try again when you\'re back online.';
+
+  @override
+  String get offlineBanner =>
+      'You\'re offline. Showing what was saved on this phone.';
+
+  @override
+  String get offlineDocumentDetails => 'Document details';
+
+  @override
+  String get offlineDocumentIssued => 'Issued';
+
+  @override
+  String get offlineDocumentLocation => 'Location';
+
+  @override
+  String offlineDocumentNeedsConnection(Object savedAt) {
+    return 'The PDF needs a connection. Showing the details saved on this phone. Last updated $savedAt.';
+  }
+
+  @override
+  String get offlineDocumentReference => 'Reference Number';
+
+  @override
+  String get offlineDocumentService => 'Service';
+
+  @override
+  String get offlineDocumentStatus => 'Status';
+
+  @override
+  String get offlineDocumentType => 'Type';
+
+  @override
+  String get offlineDocumentValidUntil => 'Valid until';
+
+  @override
+  String get offlineSavedBookingActions =>
+      'This is a saved copy. Paying, cancelling and rescheduling need a connection; pull down to refresh when you\'re back online.';
+
+  @override
+  String get offlineToastTitle => 'You\'re offline';
 
   @override
   String onlyOpenTimesAtAreShown(Object locationName) {

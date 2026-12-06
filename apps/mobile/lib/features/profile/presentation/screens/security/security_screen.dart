@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mobile/core/widgets/offline_banner.dart';
 import 'package:mobile/core/theme/app_styles.dart';
 import 'package:mobile/features/auth/data/two_factor_repository.dart';
 import 'package:mobile/features/profile/account_routes.dart';
@@ -44,6 +45,8 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
   }
 
   Future<void> _setUp() async {
+    // Read-only offline mode (R023): saving needs the server.
+    if (!ensureOnline(context)) return;
     final turnedOn = await context.push<bool>(AccountRoutes.authenticatorSetup);
     if (turnedOn == true && mounted) {
       await ref.read(smsSettingsProvider.notifier).refresh();
@@ -51,6 +54,8 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
   }
 
   Future<void> _turnOff() async {
+    // Read-only offline mode (R023): saving needs the server.
+    if (!ensureOnline(context)) return;
     final password = await askForPassword(
       context,
       title: 'Turn off two-step verification?',
@@ -80,6 +85,8 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
   }
 
   Future<void> _newRecoveryCodes() async {
+    // Read-only offline mode (R023): saving needs the server.
+    if (!ensureOnline(context)) return;
     final password = await askForPassword(
       context,
       title: 'Get new recovery codes?',
@@ -127,6 +134,7 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
     SignInCodeChannel channel,
   ) async {
     if (channel == settings.signInCodeChannel) return;
+    if (!ensureOnline(context)) return;
     final password = await askForPassword(
       context,
       title: 'Confirm your password',

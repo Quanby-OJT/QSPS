@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mobile/core/widgets/offline_banner.dart';
 import 'package:mobile/core/constants/privacy_notice_constants.dart';
 import 'package:mobile/features/auth/presentation/providers/auth_provider.dart';
 import 'package:mobile/features/auth/presentation/utils/auth_error_message.dart';
@@ -27,6 +28,8 @@ class _PrivacyConsentScreenState extends ConsumerState<PrivacyConsentScreen> {
   bool _saving = false;
 
   Future<void> _handleAccept() async {
+    // Read-only offline mode (R023): saving needs the server.
+    if (!ensureOnline(context)) return;
     if (!_accepted || _saving) return;
 
     setState(() => _saving = true);

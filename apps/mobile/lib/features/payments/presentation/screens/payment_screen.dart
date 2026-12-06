@@ -138,6 +138,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                     nextLabel: selected == null
                         ? 'Choose how to pay'
                         : 'Pay ${formatPesos(selected.totalCentavos)}',
+                    needsConnection: true,
                   ),
               ],
             ),

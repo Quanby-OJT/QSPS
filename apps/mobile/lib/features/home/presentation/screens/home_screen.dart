@@ -11,6 +11,7 @@ import 'package:mobile/features/home/presentation/widgets/dashboard_tab.dart';
 import 'package:mobile/features/home/presentation/widgets/settings_tab.dart';
 import 'package:mobile/services/analytics/analytics_screens.dart';
 import 'package:mobile/shared/widgets/app_text.dart';
+import 'package:mobile/features/bookings/presentation/widgets/book_launcher.dart';
 
 /// The signed-in app: Home, Bookings, Scan, Documents and Account in a bottom
 /// navigation bar.
@@ -110,7 +111,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         floatingActionButton: selected == HomeTabs.bookings
             ? FloatingActionButton.extended(
                 heroTag: 'book-a-service',
-                onPressed: () => context.push(AppRoutes.book),
+                onPressed: () => openBooking(context),
                 icon: const Icon(Icons.add),
                 label: const AppText(AppString.book),
                 tooltip: 'Book a service',
