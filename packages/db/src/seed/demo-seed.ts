@@ -14,6 +14,7 @@ import { expediteDemoModule } from "./expedite-demo.js"
 import { referenceModule } from "./reference.js"
 import { settlementModule } from "./settlement.js"
 import { manilaDayOf } from "./time.js"
+import { transactionMonitorModule } from "./transaction-monitor.js"
 import { transactionsModule } from "./transactions.js"
 import { usersModule } from "./users.js"
 
@@ -36,6 +37,8 @@ const DEMO_SEED_MODULES: SeedModule[] = [
 	transactionsModule,
 	// RON-297: after the history, so it sees the slots' bookings.
 	expediteDemoModule,
+	// RON-294: known transactions and the monitor's missing coverage.
+	transactionMonitorModule,
 	settlementModule,
 	demoSmsModule,
 ]

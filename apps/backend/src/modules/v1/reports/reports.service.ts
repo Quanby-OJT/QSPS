@@ -36,11 +36,12 @@ import { db } from "@/common/database/database.client"
 import { ExportService } from "@/common/export/export.service"
 import { inScope, scopeCondition, type ResolvedScope } from "@/common/scope/scope-match"
 import { ScopeService } from "@/common/scope/scope.service"
-import { displayEmail, NO_EMAIL_LABEL } from "@/common/users/placeholder-email"
+import { displayEmail } from "@/common/users/placeholder-email"
 
 import { transactionNumberOf } from "../payments/transaction-number"
 import { aggregateReport } from "./report-aggregation"
 import { reportPeriodBounds, type ReportPeriod } from "./report-period"
+import { TRANSACTION_EXPORT_COLUMNS, transactionExportRow } from "./transaction-export"
 
 type TransactionFilters = {
 	search?: string
@@ -474,6 +475,7 @@ export class ReportsService {
 		actorId: string
 	) {
 		const conditions = await this.transactionConditions(filters, scope)
+		const creator = alias(users, "transaction_creator")
 		const rows = await db
 			.select({
 				referenceNumber: bookings.referenceNumber,
@@ -484,9 +486,11 @@ export class ReportsService {
 				source: bookings.source,
 				totalCentavos: bookings.totalCentavos,
 				createdAt: bookings.createdAt,
+				createdByName: creator.name,
 			})
 			.from(bookings)
 			.innerJoin(users, eq(users.id, bookings.clientId))
+			.leftJoin(creator, eq(creator.id, bookings.createdBy))
 			.where(and(...conditions))
 			.orderBy(desc(bookings.createdAt), desc(bookings.id))
 
@@ -494,19 +498,8 @@ export class ReportsService {
 			format: filters.format as "csv" | "pdf",
 			fileBaseName: `qsps-transactions-${new Date().toISOString().slice(0, 10)}`,
 			title: "QSPS Transaction Monitor",
-			columns: [
-				{ key: "referenceNumber", header: "Reference Number" },
-				{ key: "clientName", header: "Client" },
-				{ key: "clientEmail", header: "Client Email" },
-				{ key: "status", header: "Booking Status" },
-				{ key: "kind", header: "Booking Kind" },
-				{ key: "totalCentavos", header: "Total (centavos)" },
-				{ key: "createdAt", header: "Created At (UTC)" },
-			],
-			rows: rows.map(row => ({
-				...row,
-				clientEmail: displayEmail(row.clientEmail) ?? NO_EMAIL_LABEL,
-			})),
+			columns: TRANSACTION_EXPORT_COLUMNS,
+			rows: rows.map(row => transactionExportRow(row)),
 		})
 
 		await this.auditService.record({

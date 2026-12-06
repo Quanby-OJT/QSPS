@@ -78,13 +78,14 @@ type BookingStatus = NonNullable<(typeof bookings.$inferInsert)["status"]>
 type BookingKind = NonNullable<(typeof bookings.$inferInsert)["kind"]>
 type ItemStatus = NonNullable<(typeof bookingItems.$inferInsert)["status"]>
 type CancelReason = NonNullable<(typeof bookings.$inferInsert)["cancelReason"]>
-type GatewayChannel = "gcash" | "maya" | "card"
+export type GatewayChannel = "gcash" | "maya" | "card" | "linkbiz"
 type Tender = "cash" | "card" | "check"
 
 const GATEWAY_CHANNEL_NAMES: Record<GatewayChannel, string> = {
 	gcash: "GCash",
 	maya: "Maya",
 	card: "Visa / Mastercard",
+	linkbiz: "Landbank Link.Biz",
 }
 const TENDER_NAMES: Record<Tender, string> = { cash: "Cash", card: "Card", check: "Check" }
 
@@ -133,13 +134,15 @@ interface PersonInfo {
 	gender: string | null
 }
 
-interface ItemPlan {
+export interface ItemPlan {
 	serviceCode: string
 	startsAt: Date
 	status: ItemStatus
+	/** RON-294: the item was moved to `startsAt` from this slot (one reschedule). */
+	rescheduled?: { fromStartsAt: Date; at: Date; by: "client" | "staff"; staffId?: string }
 }
 
-interface PaymentPlan {
+export interface PaymentPlan {
 	kind: "onsite" | "gateway"
 	channel?: GatewayChannel
 	status: SeedPaymentStatus
@@ -155,7 +158,7 @@ interface PaymentPlan {
 	}
 }
 
-interface RefundPlan {
+export interface RefundPlan {
 	kind: "refund" | "forfeiture"
 	status: "requested" | "approved" | "settled" | "rejected"
 	at: Date
@@ -164,7 +167,7 @@ interface RefundPlan {
 	onPayment?: boolean
 }
 
-interface BookingPlan {
+export interface BookingPlan {
 	key: string
 	createdAt: Date
 	clientId: string
@@ -201,7 +204,7 @@ interface WrittenPayment {
 	locationCode: string
 }
 
-interface Run {
+export interface Run {
 	tx: SeedTx
 	now: Date
 	today: ManilaDay
@@ -243,6 +246,7 @@ function cashierFor(locationCode: string): string {
 function convenienceFee(channel: GatewayChannel, total: number): number {
 	if (channel === "gcash") return 1500
 	if (channel === "maya") return Math.round((total * 150) / 10000)
+	if (channel === "linkbiz") return 2000
 	return 1000 + Math.round((total * 250) / 10000)
 }
 
@@ -425,25 +429,41 @@ async function writeDocument(
 	if (revoke) run.revokeNextDocument = false
 	const revokedAt = new Date(issuedAt.getTime() + 2 * DAY)
 
-	await run.tx.insert(documents).values({
-		bookingItemId: itemId,
-		documentType: type,
-		documentNumber,
-		verificationToken,
-		issuingLocationId: locationId,
-		issuedBy: officerFor(plan.locationCode),
-		issuedAt,
-		validUntil,
-		status: revoke ? "revoked" : "valid",
-		source: "qsps",
-		payload,
-		printCount: revoke ? 1 : run.rng.int(0, 2),
-		statusReason: revoke ? "Issued with a wrong birth date (demo)" : null,
-		statusChangedBy: revoke ? BASE_ADMIN_ID : null,
-		createdAt: issuedAt,
-		updatedAt: revoke ? revokedAt : issuedAt,
-	})
+	const [document] = await run.tx
+		.insert(documents)
+		.values({
+			bookingItemId: itemId,
+			documentType: type,
+			documentNumber,
+			verificationToken,
+			issuingLocationId: locationId,
+			issuedBy: officerFor(plan.locationCode),
+			issuedAt,
+			validUntil,
+			status: revoke ? "revoked" : "valid",
+			source: "qsps",
+			payload,
+			printCount: revoke ? 1 : run.rng.int(0, 2),
+			statusReason: revoke ? "Issued with a wrong birth date (demo)" : null,
+			statusChangedBy: revoke ? BASE_ADMIN_ID : null,
+			createdAt: issuedAt,
+			updatedAt: revoke ? revokedAt : issuedAt,
+		})
+		.returning({ id: documents.id })
 	run.counts.documents += 1
+	// Same target as DocumentsService (the document row id), so the
+	// transaction monitor's timeline finds it (RON-294).
+	const documentTarget = String(document?.id ?? documentNumber)
+	run.audit.push({
+		key: `document.issue:${documentNumber}`,
+		domain: "certificates",
+		action: "document.issue",
+		actorId: officerFor(plan.locationCode),
+		targetType: "document",
+		targetId: documentTarget,
+		newValue: { bookingItemId: itemId, documentType: type, documentNumber },
+		createdAt: issuedAt,
+	})
 
 	if (revoke) {
 		run.sampleTokens.revoked ??= verificationToken
@@ -454,7 +474,7 @@ async function writeDocument(
 			action: "document.revoke",
 			actorId: BASE_ADMIN_ID,
 			targetType: "document",
-			targetId: documentNumber,
+			targetId: documentTarget,
 			oldValue: { status: "valid" },
 			newValue: { status: "revoked" },
 			reason: "Issued with a wrong birth date (demo)",
@@ -490,9 +510,15 @@ function notification(
 	}
 }
 
-async function writeBooking(run: Run, plan: BookingPlan): Promise<number> {
+/** QSPS-YYMMDD-XXXXXX: the Manila day the booking was made and a suffix from its stable key. */
+export function bookingReference(plan: Pick<BookingPlan, "key" | "createdAt">): string {
+	return `QSPS-${yymmdd(manilaDayOf(plan.createdAt))}-${stableReferenceSuffix(plan.key)}`
+}
+
+/** Writes one planned booking with its items, payments, documents and audit (pushed to `run.audit`). */
+export async function writeBooking(run: Run, plan: BookingPlan): Promise<number> {
 	const { tx } = run
-	const referenceNumber = `QSPS-${yymmdd(manilaDayOf(plan.createdAt))}-${stableReferenceSuffix(plan.key)}`
+	const referenceNumber = bookingReference(plan)
 	const itemServices = plan.items.map(item => service(run, item.serviceCode))
 	const total = itemServices.reduce((sum, s) => sum + s.feeCentavos, 0)
 	const expediteService = plan.expedite ? service(run, plan.expedite.serviceCode) : null
@@ -539,8 +565,9 @@ async function writeBooking(run: Run, plan: BookingPlan): Promise<number> {
 				locationId,
 				feeCentavos: serviceInfo.feeCentavos,
 				status: item.status,
+				rescheduleCount: item.rescheduled ? 1 : 0,
 				createdAt: plan.createdAt,
-				updatedAt: plan.createdAt,
+				updatedAt: item.rescheduled?.at ?? plan.createdAt,
 			})
 			.returning({ id: bookingItems.id })
 		if (!row) continue
@@ -549,8 +576,41 @@ async function writeBooking(run: Run, plan: BookingPlan): Promise<number> {
 			run.slotIncrements.set(scheduleSlotId, (run.slotIncrements.get(scheduleSlotId) ?? 0) + 1)
 		}
 
+		// RON-294: a reschedule, audited like BookingsService (client or staff).
+		if (item.rescheduled) {
+			const moved = item.rescheduled
+			const byStaff = moved.by === "staff"
+			run.audit.push({
+				key: `reschedule:${plan.key}:${index}`,
+				domain: "bookings",
+				action: byStaff ? "booking_item.staff_reschedule" : "booking_item.reschedule",
+				actorId: byStaff ? (moved.staffId ?? officerFor(plan.locationCode)) : plan.clientId,
+				targetType: "booking_item",
+				targetId: String(row.id),
+				oldValue: { bookingId: booking.id, startsAt: moved.fromStartsAt.toISOString() },
+				newValue: { bookingId: booking.id, startsAt: item.startsAt.toISOString() },
+				reason: byStaff ? "Demo: client asked at the counter" : null,
+				createdAt: moved.at,
+			})
+		}
+
 		if (PROCESSED_ITEM_STATUSES.includes(item.status)) {
 			const officer = officerFor(plan.locationCode)
+			// RON-294: the check-in, audited like BookingsService.checkIn.
+			const checkedInAt = new Date(
+				Math.min(item.startsAt.getTime() + 2 * MINUTE, run.now.getTime() - 2 * MINUTE)
+			)
+			run.audit.push({
+				key: `check_in:${plan.key}:${index}`,
+				domain: "bookings",
+				action: "booking_item.check_in",
+				actorId: officer,
+				targetType: "booking_item",
+				targetId: String(row.id),
+				oldValue: { status: "booked" },
+				newValue: { status: "checked_in" },
+				createdAt: checkedInAt,
+			})
 			const assessedAt = new Date(
 				Math.min(item.startsAt.getTime() + 40 * MINUTE, run.now.getTime() - MINUTE)
 			)
@@ -617,7 +677,7 @@ async function writeBooking(run: Run, plan: BookingPlan): Promise<number> {
 						: "booking.expedite.reject",
 				actorId: BASE_ADMIN_ID,
 				targetType: "booking",
-				targetId: referenceNumber,
+				targetId: String(booking.id),
 				newValue: { decision: plan.expedite.decision },
 				createdAt: plan.expedite.decidedAt ?? plan.createdAt,
 			})
@@ -765,16 +825,28 @@ async function writeBooking(run: Run, plan: BookingPlan): Promise<number> {
 						newValue: { status: payment.status, amountCentavos: row.amountCentavos },
 						createdAt: payment.at,
 					}
-				: {
-						key: `payment:${plan.key}:${index}`,
-						domain: "payments",
-						action: paid ? "payment.succeeded" : `payment.${payment.status}`,
-						actorId: null,
-						targetType: "payment",
-						targetId: String(written.id),
-						newValue: { status: payment.status, channel: payment.channel },
-						createdAt: payment.at,
-					}
+				: payment.status === "initiated" || payment.status === "pending"
+					? {
+							// RON-294: a checkout the client started that never completed.
+							key: `payment:${plan.key}:${index}`,
+							domain: "payments",
+							action: "payment.checkout",
+							actorId: plan.clientId,
+							targetType: "payment",
+							targetId: String(written.id),
+							newValue: { status: payment.status, channel: payment.channel },
+							createdAt: payment.at,
+						}
+					: {
+							key: `payment:${plan.key}:${index}`,
+							domain: "payments",
+							action: paid ? "payment.succeeded" : `payment.${payment.status}`,
+							actorId: null,
+							targetType: "payment",
+							targetId: String(written.id),
+							newValue: { status: payment.status, channel: payment.channel },
+							createdAt: payment.at,
+						}
 		)
 	}
 
@@ -806,7 +878,7 @@ async function writeBooking(run: Run, plan: BookingPlan): Promise<number> {
 			action: "refund.request",
 			actorId: DEMO_STAFF_IDS.sysadmin,
 			targetType: "booking",
-			targetId: referenceNumber,
+			targetId: String(booking.id),
 			newValue: { kind: refund.kind },
 			reason: refund.reason,
 			createdAt: refund.at,
@@ -818,9 +890,21 @@ async function writeBooking(run: Run, plan: BookingPlan): Promise<number> {
 				action: refund.status === "rejected" ? "refund.reject" : "refund.approve",
 				actorId: decider,
 				targetType: "booking",
-				targetId: referenceNumber,
+				targetId: String(booking.id),
 				newValue: { status: refund.status === "rejected" ? "rejected" : "approved" },
 				createdAt: new Date(refund.at.getTime() + DAY),
+			})
+		}
+		if (refund.status === "settled") {
+			run.audit.push({
+				key: `refund.settle:${plan.key}`,
+				domain: "payments",
+				action: "refund.settle",
+				actorId: decider,
+				targetType: "booking",
+				targetId: String(booking.id),
+				newValue: { status: "settled", kind: refund.kind },
+				createdAt: new Date(Math.min(refund.at.getTime() + 3 * DAY, run.now.getTime() - MINUTE)),
 			})
 		}
 	}
@@ -856,7 +940,7 @@ async function writeBooking(run: Run, plan: BookingPlan): Promise<number> {
 					: "booking.create",
 		actorId: plan.createdBy,
 		targetType: "booking",
-		targetId: referenceNumber,
+		targetId: String(booking.id),
 		newValue: { kind: plan.kind, totalCentavos },
 		createdAt: plan.createdAt,
 	})
@@ -867,7 +951,7 @@ async function writeBooking(run: Run, plan: BookingPlan): Promise<number> {
 			action: "booking.cancelled",
 			actorId: plan.cancelReason === "client_cancelled" ? plan.clientId : null,
 			targetType: "booking",
-			targetId: referenceNumber,
+			targetId: String(booking.id),
 			oldValue: { status: "pending_payment" },
 			newValue: { status: "cancelled", cancelReason: plan.cancelReason },
 			createdAt: plan.cancelledAt,
@@ -1501,13 +1585,19 @@ function currentPlans(run: Run, clients: readonly PersonInfo[]): BookingPlan[] {
 // After the bookings
 // ---------------------------------------------------------------------------
 
-async function applySlotCounts(run: Run): Promise<void> {
+/** Adds the place-holding bookings written in this run to their slots' counts. */
+export async function applySlotIncrements(run: Run): Promise<void> {
 	for (const [id, increment] of run.slotIncrements) {
 		await run.tx
 			.update(scheduleSlots)
 			.set({ bookedCount: sql`${scheduleSlots.bookedCount} + ${increment}` })
 			.where(eq(scheduleSlots.id, id))
 	}
+	run.slotIncrements.clear()
+}
+
+async function applySlotCounts(run: Run): Promise<void> {
+	await applySlotIncrements(run)
 	// The demo's full slot: capacity equals its two bookings.
 	const yellowFever = run.services.get("YV-FAX")
 	const manila = run.locationIds.get("MNL")
@@ -1525,7 +1615,7 @@ async function applySlotCounts(run: Run): Promise<void> {
 	}
 }
 
-async function applyDocumentSequences(run: Run): Promise<void> {
+export async function applyDocumentSequences(run: Run): Promise<void> {
 	for (const [key, last] of run.documentNumbers) {
 		const [documentType, locationId] = key.split(":")
 		if (!documentType || !locationId) continue
@@ -1840,7 +1930,14 @@ function authAndConfigurationAudit(run: Run): void {
 	}
 }
 
-async function loadRun(context: SeedContext): Promise<Run> {
+/**
+ * The state `writeBooking` needs. `rngSeed` names the deterministic random
+ * stream (the history keeps its original one).
+ */
+export async function loadRun(
+	context: SeedContext,
+	rngSeed = "qsps-demo-history-v1"
+): Promise<Run> {
 	const { tx, now, today } = context
 	const serviceRows = await tx
 		.select({
@@ -1889,7 +1986,7 @@ async function loadRun(context: SeedContext): Promise<Run> {
 		tx,
 		now,
 		today,
-		rng: new SeedRandom("qsps-demo-history-v1"),
+		rng: new SeedRandom(rngSeed),
 		services: new Map(
 			serviceRows.map(row => [row.code, { ...row, capacity: capacityByCode.get(row.code) ?? 4 }])
 		),

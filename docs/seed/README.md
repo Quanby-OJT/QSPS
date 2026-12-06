@@ -1,4 +1,4 @@
-# Demo seed data (RON-280 to RON-283)
+# Demo seed data (RON-280 to RON-283, RON-294)
 
 One command builds a complete, realistic **made-up** dataset for development,
 staging and the demo; one command resets it. Every name, email and mobile
@@ -72,6 +72,7 @@ and `packages/db/src/seed/demo-env.spec.ts`.
 | `random.ts`, `time.ts` | Deterministic randomness and Asia/Manila calendar helpers.                                 |
 | `counts.ts`            | The tables whose counts are printed and compared.                                          |
 | `expedite-demo.ts`     | RON-297: the fully booked day, the closed day and the expedite requests (below).           |
+| `transaction-monitor.ts` | RON-294: known transactions and the Transaction monitor's missing coverage (below).      |
 
 Idempotency rules: reference rows are upserted on their natural key; seeded
 accounts keep their existing password (to apply a new `SEED_DEFAULT_PASSWORD`,
@@ -175,7 +176,7 @@ no support-ticket table, so none are seeded.
 | Settlement demo day       | With `DEMO_MODE=true` the summary names the latest finished day (last 7) with demo payments per gateway, e.g. `2026-12-05: demo-gcash 3`: generate and import its file on Settlement reconciliation. Nothing extra is written. |
 | Demo SMS inbox             | With `DEMO_MODE=true` and an empty inbox, two sample messages for `client.mobile` (`+63 917 000 0104`). Codes requested during the demo (sign-in, mobile verification) arrive there too. |
 | Notifications and policies | Confirmation and payment emails (sent and failed); policy acceptances.                                                                                                                                                             |
-| Audit log                  | Sign-ins, failed sign-ins, data entry, changes, approvals, payments and configuration, chained so `pnpm audit:verify` passes. Older rows fall outside the seeded retention windows, so the archive job has work.                   |
+| Audit log                  | Sign-ins, failed sign-ins, data entry, changes, approvals, payments and configuration, chained so `pnpm audit:verify` passes. Older rows fall outside the seeded retention windows, so the archive job has work. Booking, check-in, certificate issue, refund settle and document rows target the row id, as the services do, so the Transaction monitor's timeline and "Acting user" filter find them (RON-294; a database seeded before RON-294 needs `pnpm db:reset:demo` for this). |
 
 Reports (dashboard, schedule and sales) show data for day, week, month and year.
 
@@ -195,6 +196,65 @@ can be requested, and an Available day says to book it normally. Then approve
 or reject it as `admin@qsps.local` on **Expedite requests**. A re-run finds
 the days it already prepared (today or later) and changes nothing; the
 requests are written once per database.
+
+### Transaction monitor (`seed/transaction-monitor.ts`, RON-294)
+
+TOR: R033 (every transaction with user, action, date and time), R034 (search
+and filters), R035 (PDF and CSV export). Open **Administration → Transaction
+monitor** (permission `reports.transactions:read`; Super Admin, System Admin
+and Auditor have it). Runs after the expedite data; it adds only what the
+history lacks:
+
+| Dataset | What is seeded |
+| --- | --- |
+| Known transactions | The 13 below, with **fixed** Manila timestamps (June to 4 December 2026) so their reference and transaction numbers never change. Written once per database (found again by reference number). |
+| Coverage | 24 bookings, one a week over the last ~6 months (generated once, relative to the first run), at Manila, Cebu, Davao and Clark: **Landbank Link.Biz** payments, `initiated` (abandoned checkout) and `pending` payments, client and staff **reschedules**, check-ins, failed-then-paid, refunded. |
+| Today | 5 bookings made earlier today (booked, paid by Link.Biz, a Davao walk-in paid at the cashier, a client cancellation, a Maya checkout still on hold), keyed by the day so the Today and This week filters have rows after any later re-seed. A second run on the same day adds nothing; a run on a later day adds that day's 5. |
+
+Every monitor row has a client (user), a status (action), and a date and time;
+its timeline shows booked, paid / collected, check-in, assessment, certificate
+issued, reschedule, cancelled, refund requested/approved/settled with the
+acting user. Gateway confirmations and hold expiries are system actions (no
+user), as in production. Booking ids and receipt numbers depend on the
+database; reference numbers and transaction numbers do not.
+
+The CSV/PDF export (Export CSV / Export PDF) has the columns Reference Number,
+Client, Client Email, **Created By**, **Action**, Booking Status, Booking Kind,
+Total, **Date (Asia/Manila)**, **Time (Asia/Manila)** and Created At (UTC).
+
+**Known transactions.** Search by the reference, the transaction number or
+the client's name (the name also finds their other bookings).
+
+| ID | Reference | Client (user) | Action / status | Station | Created (Manila) | Payment (transaction number) | Acting users in the timeline |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| KT01 | `QSPS-260615-MB27A6` | Ana Demo Reyes (`client.verified@example.test`) | Booked, paid, certificate issued: Completed | Manila | 2026-06-15 09:12 | GCash succeeded `GC-260615-31K56DBT` | client; `processing.mnl` (check-in, assessment, issue) |
+| KT02 | `QSPS-260714-PAV4DY` | Gabriel Demo Santos (`client01`) | Completed (Physical exam, certificate) | Cebu | 2026-07-14 14:37 | Maya succeeded `MY-260714-RVYXXAEN` | client; `processing.mnlceb` |
+| KT03 | `QSPS-260818-KQ5B2N` | Hannah Demo Garcia (`client02`) | Refunded (refund settled) | Davao | 2026-08-18 10:05 | Card refunded `CD-260818-PR8US9D0` | client; `sysadmin` (request); `admin2` (approve, settle) |
+| KT04 | `QSPS-260922-F27QBZ` | Ivan Demo Mendoza (`client03`) | Completed (Sanitary permit) | Clark | 2026-09-22 16:48 | **Link.Biz** succeeded `LB-260922-VQ1PCMZA` | client; `admin` (processing at Clark) |
+| KT05 | `QSPS-261006-3NLY7C` | Joy Demo Bautista (`client04`) | Walk-in, completed | Manila | 2026-10-06 10:18 | Cashier, cash | `processing.mnl` (created); `cashier.mnl` (collected) |
+| KT06 | `QSPS-261020-9CJLT6` | Karl Demo Ramos (`client05`) | Cancelled by the client | Manila | 2026-10-20 19:03 | none (pay at the cashier) | client (booked 19:03, cancelled 21 Oct 07:30) |
+| KT07 | `QSPS-261110-5JHSBD` | Lea Demo Villanueva (`client06`) | **Rescheduled by the client**, completed | Cebu | 2026-11-10 11:30 | GCash succeeded `GC-261110-91ZJ5284` | client (reschedule 12 Nov 20:15); `processing.mnlceb` |
+| KT08 | `QSPS-261124-B8QHCB` | Marco Demo Aquino (`client07`) | **Rescheduled by staff**, paid, **checked in** | Manila | 2026-11-24 07:45 | Link.Biz failed `LB-261124-Z284GYNN`, then card `CD-261124-LANLP48G` | client; `processing.mnl` (reschedule 26 Nov 15:40, check-in) |
+| KT09 | `QSPS-261201-XVTSPT` | Nina Demo Castillo (`client08`) | Forfeited (no-show) | Davao | 2026-12-01 13:15 | Maya succeeded `MY-261201-ER3H7WFW` | client; `sysadmin`; `admin2` |
+| KT10 | `QSPS-261202-YLHFXQ` | Oscar Demo Flores (`client09`) | Cancelled (hold expired) | Clark | 2026-12-02 22:10 | Link.Biz **pending** `LB-261202-7T707XGS` | client (checkout) |
+| KT11 | `QSPS-261203-YP2G7A` | Paula Demo Navarro (`client10`) | Cancelled (hold expired) | Manila | 2026-12-03 21:40 | Card **initiated** `CD-261203-D1LCK6B7` | client (checkout) |
+| KT12 | `QSPS-261204-RMNLG7` | Dan Demo Mobile (`client.mobile@example.test`) | Refund requested | Manila | 2026-12-04 08:05 | GCash succeeded `GC-261204-KUVJ4K7X` | client; `sysadmin` (request) |
+| KT13 | `QSPS-261105-9U38YW` | Quinn Demo Torres (`client11`) | VIP, completed | Manila | 2026-11-05 08:05 | Cashier, check | `admin` (created); `cashier.mnl` |
+
+The fixed dates were chosen for the December 2026 demo: KT09-KT12 are in
+"this month" and "this week" (30 Nov-6 Dec), KT07, KT08 and KT13 in the past
+month, the rest one to six months back. Use **From 2026-06-01** to list all
+13. As time passes they move into older ranges; the Today, Coverage and
+history data keep the recent ranges filled.
+
+**Without the permission:** `cashier.mnl@qsps.local` (Cashier) has no
+`reports.transactions:read`: the menu entry is hidden and the API answers 403.
+The other cashiers, processing and collecting officers, the module admin and
+every client lack it too.
+
+Quick checks: status **Initiated** or **Pending** (payment), channel
+**linkbiz**, location **Clark**, From/To today, and Acting user
+`cashier.mnl` each give a different, non-empty list.
 
 ## Tests
 
