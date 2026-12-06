@@ -43,6 +43,19 @@ describe("transaction last action labels (RON-301)", () => {
 		expect(auditActionLabel("refund.approve")).toBe("Refund approved")
 	})
 
+	it.each([
+		["refund.request", "Refund requested"],
+		["refund.reject", "Refund rejected"],
+		["refund.settle", "Refund settled"],
+		["booking.cancel", "Cancelled"],
+		["booking.cancelled", "Cancelled"],
+		["booking.cancel_and_refund", "Cancelled, refund requested"],
+		["booking.override.cancel", "Cancelled (override)"],
+		["booking_item.no_show", "No-show"],
+	])("labels %s as %s", (action, label) => {
+		expect(auditActionLabel(action)).toBe(label)
+	})
+
 	it("humanises an action it has no label for, and marks a refusal", () => {
 		expect(auditActionLabel("booking_item.something_new")).toBe("Booking item something new")
 		expect(auditActionLabel("receipt.read", "denied")).toBe("Receipt viewed (denied)")

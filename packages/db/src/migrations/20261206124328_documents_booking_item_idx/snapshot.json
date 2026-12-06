@@ -1,9 +1,9 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "5d99f275-7602-405f-b39f-363ac0f7964c",
+  "id": "b4c8fd79-2eb8-4592-acf1-dde2b6be0556",
   "prevIds": [
-    "150bb184-0610-48b8-bcce-9f8c8071f51d"
+    "80b0a889-340e-4d89-a8ab-6c0523da3a84"
   ],
   "ddl": [
     {
@@ -5089,6 +5089,19 @@
       "generated": null,
       "identity": null,
       "name": "reason",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "refund_requests"
+    },
+    {
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "name": "include_convenience_fee",
       "entityType": "columns",
       "schema": "public",
       "table": "refund_requests"
