@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto"
 import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import path from "node:path"
-import { and, eq, inArray, like } from "drizzle-orm"
+import { and, eq, inArray, like, sql } from "drizzle-orm"
 
 import {
 	announcements,
@@ -391,9 +391,36 @@ async function seedPolicies(tx: SeedTx, now: Date): Promise<void> {
 	}
 }
 
+/**
+ * The demo policies' document keys. The API treats a document key as a UUID
+ * (`PolicyDocumentKeySchema`, the admin routes' path parameter, and the
+ * booking policies response), and PolicyDocumentService draws one with
+ * randomUUID(). The demo keys are fixed v4-form UUIDs, so a rerun finds the
+ * same rows. `5eed…` marks seeded data, as the announcement keys do.
+ */
+export const DEMO_POLICY_KEYS = {
+	refund: "5eed0000-0000-4000-8000-00000000d0c1",
+	noShow: "5eed0000-0000-4000-8000-00000000d0c2",
+	expedite: "5eed0000-0000-4000-8000-00000000d0c3",
+	oldHealthCardNotice: "5eed0000-0000-4000-8000-00000000d0c4",
+} as const
+
+/**
+ * Keys an earlier demo seed wrote. They are not UUIDs, so the booking
+ * policies endpoint failed output validation (500) on every demo-seeded
+ * database. A reseed renames them in place to {@link DEMO_POLICY_KEYS}, which
+ * keeps each row's id and so every policy acceptance that points at it.
+ */
+export const LEGACY_DEMO_POLICY_KEYS: ReadonlyArray<readonly [string, string]> = [
+	["demo-refund-policy", DEMO_POLICY_KEYS.refund],
+	["demo-no-show-policy", DEMO_POLICY_KEYS.noShow],
+	["demo-expedite-policy", DEMO_POLICY_KEYS.expedite],
+	["demo-old-health-card-notice", DEMO_POLICY_KEYS.oldHealthCardNotice],
+]
+
 export const DEMO_POLICY_DOCUMENTS = [
 	{
-		documentKey: "demo-refund-policy",
+		documentKey: DEMO_POLICY_KEYS.refund,
 		version: 1,
 		title: "Refund and cancellation policy",
 		body: "Demo text. Paid bookings cancelled at least 24 hours before the appointment may be refunded within the refund window.\n\nConvenience fees are not refunded.",
@@ -404,7 +431,7 @@ export const DEMO_POLICY_DOCUMENTS = [
 		withdrawnDaysAgo: null as number | null,
 	},
 	{
-		documentKey: "demo-refund-policy",
+		documentKey: DEMO_POLICY_KEYS.refund,
 		version: 2,
 		title: "Refund and cancellation policy",
 		body: "Demo text. Paid bookings cancelled at least 24 hours before the appointment may be refunded within 30 days.\n\nConvenience fees are not refunded. A no-show forfeits the fee.",
@@ -415,7 +442,7 @@ export const DEMO_POLICY_DOCUMENTS = [
 		withdrawnDaysAgo: null,
 	},
 	{
-		documentKey: "demo-no-show-policy",
+		documentKey: DEMO_POLICY_KEYS.noShow,
 		version: 1,
 		title: "Hold expiry and no-show policy",
 		body: "Demo text. An unpaid booking is released when its hold expires. A client who does not arrive before the cutoff is marked no-show.",
@@ -426,7 +453,7 @@ export const DEMO_POLICY_DOCUMENTS = [
 		withdrawnDaysAgo: null,
 	},
 	{
-		documentKey: "demo-expedite-policy",
+		documentKey: DEMO_POLICY_KEYS.expedite,
 		version: 1,
 		title: "Expedite and VIP bookings",
 		body: "Demo text. Expedite requests are reviewed by the station head. VIP bookings are made by staff only, with a written justification.",
@@ -437,7 +464,7 @@ export const DEMO_POLICY_DOCUMENTS = [
 		withdrawnDaysAgo: null,
 	},
 	{
-		documentKey: "demo-old-health-card-notice",
+		documentKey: DEMO_POLICY_KEYS.oldHealthCardNotice,
 		version: 1,
 		title: "Old health card notice (withdrawn)",
 		body: "Demo text. Withdrawn notice kept to show the withdrawn state.",
@@ -455,6 +482,7 @@ async function seedPolicyDocuments(
 	today: ManilaDay,
 	now: Date
 ): Promise<void> {
+	await repairLegacyPolicyKeys(tx)
 	for (const document of DEMO_POLICY_DOCUMENTS) {
 		await tx
 			.insert(policyDocuments)
@@ -477,6 +505,34 @@ async function seedPolicyDocuments(
 				createdAt: manilaTime(addDays(today, -document.effectiveDaysAgo - 2), 10),
 			})
 			.onConflictDoNothing()
+	}
+}
+
+/**
+ * Repairs rows an earlier demo seed wrote under a non-UUID key: renamed in
+ * place to the demo key or, when that key and version already exist,
+ * withdrawn under a fresh UUID. No row is deleted.
+ */
+async function repairLegacyPolicyKeys(tx: SeedTx): Promise<void> {
+	for (const [legacy, current] of LEGACY_DEMO_POLICY_KEYS) {
+		await tx.execute(sql`
+			update ${policyDocuments} as legacy
+			set document_key = ${current}
+			where legacy.document_key = ${legacy}
+			  and not exists (
+			    select 1 from ${policyDocuments} as taken
+			    where taken.document_key = ${current} and taken.version = legacy.version
+			  )
+		`)
+		// Any row left under the legacy key duplicates a version the demo now
+		// owns: give it its own UUID and withdraw it, so it still parses and no
+		// longer applies to bookings. Its id, and any acceptance of it, are kept.
+		await tx.execute(sql`
+			update ${policyDocuments}
+			set document_key = gen_random_uuid()::text,
+			    withdrawn_at = coalesce(withdrawn_at, now())
+			where document_key = ${legacy}
+		`)
 	}
 }
 

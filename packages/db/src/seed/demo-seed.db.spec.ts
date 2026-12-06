@@ -5,9 +5,11 @@ import path from "node:path"
 import { Pool } from "pg"
 import { afterAll, describe, expect, it } from "vitest"
 
+import { PolicyDocumentSummarySchema } from "@repo/contracts"
 import { isDemoModeValue } from "@repo/contracts/demo-mode"
 
 import { DEMO_COUNTED_TABLES } from "./counts.js"
+import { DEMO_POLICY_KEYS } from "./reference.js"
 import { SETTLEMENT_SUMMARY_KEY } from "./settlement.js"
 
 /**
@@ -128,6 +130,78 @@ describe.skipIf(!enabled)("db:seed:demo against a throwaway database", () => {
 		expect(pending.rows.length).toBeGreaterThan(0)
 		for (const row of pending.rows) {
 			expect(approverIds.filter(id => id !== row.requested_by).length).toBeGreaterThan(0)
+		}
+	}, 600_000)
+
+	/** Every stored policy version, shaped as GET /bookings/policies returns it. */
+	async function policySummaries() {
+		const rows = await pool.query<{
+			id: number
+			document_key: string
+			version: number
+			title: string
+			body: string
+			requires_acceptance: boolean
+			effective_from: string
+			applies_to_all_services: boolean
+		}>(
+			`select id, document_key, version, title, body, requires_acceptance,
+			        effective_from::text as effective_from, applies_to_all_services
+			 from policy_documents order by id`
+		)
+		return rows.rows.map(row => ({
+			id: row.id,
+			documentKey: row.document_key,
+			version: row.version,
+			title: row.title,
+			body: row.body,
+			requiresAcceptance: row.requires_acceptance,
+			effectiveFrom: row.effective_from,
+			appliesToAllServices: row.applies_to_all_services,
+			serviceNames: [] as string[],
+		}))
+	}
+
+	// RON-250 follow-up: the demo policies used non-UUID document keys, so
+	// GET /bookings/policies failed output validation (500) on demo data.
+	it("stores booking policies that parse against the contract", async () => {
+		if (!lastOutput) runSeedDemo()
+		const summaries = await policySummaries()
+		expect(summaries.length).toBeGreaterThan(0)
+		for (const summary of summaries) {
+			expect(PolicyDocumentSummarySchema.safeParse(summary).success).toBe(true)
+		}
+		expect(new Set(summaries.map(row => row.documentKey))).toEqual(
+			new Set(Object.values(DEMO_POLICY_KEYS))
+		)
+	}, 600_000)
+
+	// A database seeded by the old demo seed holds the bad keys; a reseed repairs
+	// them in place (same ids, so policy acceptances still point at them).
+	it("repairs policy rows an older demo seed wrote under non-UUID keys", async () => {
+		if (!lastOutput) runSeedDemo()
+		const before = await pool.query<{ id: number; version: number }>(
+			`select id, version from policy_documents where document_key = $1 order by version`,
+			[DEMO_POLICY_KEYS.refund]
+		)
+		await pool.query(
+			`update policy_documents set document_key = 'demo-refund-policy' where document_key = $1`,
+			[DEMO_POLICY_KEYS.refund]
+		)
+		await pool.query(
+			`update policy_documents set document_key = 'demo-no-show-policy' where document_key = $1`,
+			[DEMO_POLICY_KEYS.noShow]
+		)
+
+		runSeedDemo()
+
+		const after = await pool.query<{ id: number; version: number }>(
+			`select id, version from policy_documents where document_key = $1 order by version`,
+			[DEMO_POLICY_KEYS.refund]
+		)
+		expect(after.rows).toEqual(before.rows)
+		for (const summary of await policySummaries()) {
+			expect(PolicyDocumentSummarySchema.safeParse(summary).success).toBe(true)
 		}
 	}, 600_000)
 })

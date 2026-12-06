@@ -36,6 +36,7 @@ import { SeedRandom, stableReferenceSuffix } from "./random.js"
 import {
 	BASE_ADMIN_ID,
 	DEMO_LOCATION_CODES,
+	DEMO_POLICY_KEYS,
 	DEMO_POLICY_VALUES,
 	DEMO_SERVICES,
 	SLOT_HOURS,
@@ -1875,7 +1876,7 @@ async function loadRun(context: SeedContext): Promise<Run> {
 				documentKey: policyDocuments.documentKey,
 			})
 			.from(policyDocuments)
-			.where(like(policyDocuments.documentKey, "demo-%"))
+			.where(inArray(policyDocuments.documentKey, Object.values(DEMO_POLICY_KEYS)))
 	)
 		.filter(row => row.requiresAcceptance)
 		.map(row => ({
