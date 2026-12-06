@@ -209,11 +209,14 @@ describe("BookingService own bookings (BKG-4)", () => {
 				status: "booked",
 			}
 
+			// The last query of each load is the RON-299 refund status (none here).
 			selectQueue.push(
 				[baseRow],
 				[itemRow],
+				[],
 				[{ ...baseRow, status: "cancelled", cancelReason: "client_cancelled" }],
-				[itemRow]
+				[itemRow],
+				[]
 			)
 
 			const first = await service.listOwn("client-1")

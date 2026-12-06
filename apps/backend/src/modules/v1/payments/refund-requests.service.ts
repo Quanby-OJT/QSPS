@@ -5,6 +5,7 @@ import { alias } from "drizzle-orm/pg-core"
 
 import type {
 	BookingStatus,
+	CancelAndRequestRefundInput,
 	DecideRefundRequestInput,
 	FileRefundRequestInput,
 	ListRefundRequestsInput,
@@ -24,6 +25,11 @@ import { NATIONWIDE_SCOPE, type ResolvedScope } from "@/common/scope/scope-match
 import { displayEmail } from "@/common/users/placeholder-email"
 
 import { BookingService, type Transaction } from "../bookings/bookings.service"
+import {
+	clientCancelRefundMessage,
+	clientCancelRefundRefusal,
+	refundableCentavos,
+} from "../bookings/client-cancel-refund"
 import { visibleToCashier } from "./cashier-scope"
 import { PaymentService } from "./payments.service"
 
@@ -107,10 +113,12 @@ export class RefundRequestService {
 				bookingId: refundRequests.bookingId,
 				referenceNumber: bookings.referenceNumber,
 				bookingStatus: bookings.status,
+				clientId: bookings.clientId,
 				clientName: client.name,
 				clientEmail: client.email,
 				paymentId: refundRequests.paymentId,
 				amountCentavos: payments.amountCentavos,
+				convenienceFeeCentavos: payments.convenienceFeeCentavos,
 				paymentNeedsReview: payments.needsReview,
 				reason: refundRequests.reason,
 				requestedBy: refundRequests.requestedBy,
@@ -148,11 +156,23 @@ export class RefundRequestService {
 					scope
 				)
 			)
-			.map(({ requestedBy, paymentNeedsReview, ...row }) => ({
+			.map(({ requestedBy, paymentNeedsReview, clientId, convenienceFeeCentavos, ...row }) => ({
 				...row,
 				clientEmail: displayEmail(row.clientEmail),
 				amountCentavos: row.amountCentavos ?? null,
+				// RON-299: the convenience fee is not refunded, except for money that
+				// was never applied to the Booking (PAY-6).
+				refundCentavos:
+					row.amountCentavos === null
+						? null
+						: paymentNeedsReview === true
+							? row.amountCentavos
+							: refundableCentavos({
+									amountCentavos: row.amountCentavos,
+									convenienceFeeCentavos: convenienceFeeCentavos ?? 0,
+								}),
 				fromPaymentException: paymentNeedsReview === true,
+				filedByClient: requestedBy === clientId,
 				requestedByYou: requestedBy === actorId,
 			}))
 		return { requests }
@@ -332,6 +352,141 @@ export class RefundRequestService {
 		}
 	}
 
+	/**
+	 * RON-299: the client cancels their own paid Booking and asks for its
+	 * service fees back (`bookings.own:cancel`). In one transaction the
+	 * Booking is cancelled (`client_cancelled`, places released) and a refund
+	 * request filed by the client is opened; it then goes through approval
+	 * and settlement like any other (RON-298: the Booking stays cancelled
+	 * until settled, then is refunded; rejected, it stays cancelled).
+	 *
+	 * Refused (409) by `clientCancelRefundRefusal`: not paid, a service not
+	 * `booked`, the earliest appointment closer than
+	 * `booking.client_cancel_min_hours_before`, outside
+	 * `payment.refund_window_days`, or a refund already open or settled.
+	 * Someone else's Booking answers like a missing one (404), audited as
+	 * denied. The client is notified that the request was received.
+	 */
+	async cancelOwnAndRequest(
+		input: CancelAndRequestRefundInput,
+		actorId: string | null,
+		now: Date = new Date()
+	): Promise<RefundRequestActionResult> {
+		if (!actorId) {
+			throw new ORPCError("UNAUTHORIZED", { message: "Sign in to cancel a booking" })
+		}
+		// Read once, outside the transaction: a Policy read may go to Redis.
+		const policy = await this.bookingService.clientCancelRefundPolicy()
+		const reason =
+			input.reason && input.reason.length > 0 ? input.reason : "Cancelled by the client online"
+
+		let outcome: { denied: "not_owner" | "not_found" } | { result: RefundRequestActionResult }
+		try {
+			outcome = await db.transaction(async tx => {
+				const [locked] = await tx
+					.select({ id: bookings.id, clientId: bookings.clientId })
+					.from(bookings)
+					.where(eq(bookings.id, input.bookingId))
+					.for("update")
+				if (!locked || locked.clientId !== actorId) {
+					return { denied: locked ? ("not_owner" as const) : ("not_found" as const) }
+				}
+
+				const state = await this.bookingService.loadClientCancelRefundState(tx, locked.id)
+				const refusal = clientCancelRefundRefusal({
+					status: state.status,
+					itemStatuses: state.itemStatuses,
+					earliestStartsAt: state.earliestStartsAt,
+					paidAt: state.payment?.paidAt ?? null,
+					hasOpenOrSettledRefund: state.hasOpenOrSettledRefund,
+					...policy,
+					now,
+				})
+				if (refusal !== null || !state.payment) {
+					throw new ORPCError("CONFLICT", {
+						message: clientCancelRefundMessage(refusal ?? "no_payment", policy),
+					})
+				}
+
+				await this.bookingService.cancelPaidForClientRefund(tx, locked.id, { actorId, now })
+
+				const [request] = await tx
+					.insert(refundRequests)
+					.values({
+						bookingId: locked.id,
+						paymentId: state.payment.id,
+						kind: "refund",
+						status: "requested",
+						reason,
+						requestedBy: actorId,
+						createdAt: now,
+						updatedAt: now,
+					})
+					.returning({ id: refundRequests.id })
+				if (!request) {
+					throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "The request was not saved" })
+				}
+
+				// The reason is free text: kept on the row, not in the log.
+				await this.auditService.record(
+					{
+						domain: AUDIT_DOMAIN_PAYMENTS,
+						action: "refund.request",
+						actorId,
+						targetType: "refund_request",
+						targetId: String(request.id),
+						oldValue: null,
+						newValue: {
+							id: request.id,
+							kind: "refund",
+							status: "requested",
+							bookingId: locked.id,
+							paymentId: state.payment.id,
+							filedByClient: true,
+							refundCentavos: state.payment.refundCentavos,
+						},
+					},
+					tx
+				)
+				await NotificationService.enqueue(
+					tx,
+					locked.id,
+					"refund_requested",
+					`refund_request:${request.id}:requested`,
+					{ refundRequestId: request.id }
+				)
+				return {
+					result: {
+						id: request.id,
+						status: "requested" as const,
+						bookingStatus: "cancelled" as const,
+					},
+				}
+			})
+		} catch (error) {
+			if (isUniqueViolation(error)) {
+				throw new ORPCError("CONFLICT", {
+					message: clientCancelRefundMessage("refund_exists", policy),
+				})
+			}
+			throw error
+		}
+
+		if ("denied" in outcome) {
+			await this.auditService.record({
+				domain: "bookings",
+				action: "booking.cancel_and_refund",
+				outcome: "denied",
+				actorId,
+				targetType: "booking",
+				targetId: String(input.bookingId),
+				reason: outcome.denied,
+			})
+			throw new ORPCError("NOT_FOUND", { message: "Booking not found" })
+		}
+		return outcome.result
+	}
+
 	/** Approve or reject (`payments.refunds:approve`), never by the person who filed it. */
 	async decide(
 		input: DecideRefundRequestInput,
@@ -396,6 +551,16 @@ export class RefundRequestService {
 				.update(refundRequests)
 				.set({ status, decidedBy: actorId, decidedAt: now, decisionNote: note, updatedAt: now })
 				.where(eq(refundRequests.id, request.id))
+			// RON-299: the client who asked for the refund hears the decision.
+			if (request.kind === "refund" && (await this.filedByClient(tx, request))) {
+				await NotificationService.enqueue(
+					tx,
+					request.bookingId,
+					status === "approved" ? "refund_approved" : "refund_rejected",
+					`refund_request:${request.id}:${status}`,
+					{ refundRequestId: request.id }
+				)
+			}
 			await this.auditService.record(
 				{
 					domain: AUDIT_DOMAIN_PAYMENTS,
@@ -565,6 +730,20 @@ export class RefundRequestService {
 			.for("update")
 		if (!request) throw new ORPCError("NOT_FOUND", { message: NOT_FOUND_MESSAGE })
 		return request
+	}
+
+	/** RON-299: whether the Booking's client filed the request themselves. */
+	private async filedByClient(
+		tx: Transaction,
+		request: { id: number; bookingId: number }
+	): Promise<boolean> {
+		const [row] = await tx
+			.select({ requestedBy: refundRequests.requestedBy, clientId: bookings.clientId })
+			.from(refundRequests)
+			.innerJoin(bookings, eq(bookings.id, refundRequests.bookingId))
+			.where(eq(refundRequests.id, request.id))
+			.limit(1)
+		return row !== undefined && row.requestedBy === row.clientId
 	}
 
 	/** A Payment flagged by PAY-6 never paid its Booking, so the Booking is left alone. */

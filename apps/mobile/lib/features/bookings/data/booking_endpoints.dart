@@ -12,6 +12,12 @@ class BookingEndpoints {
   static String cancel(int bookingId) =>
       '${ApiConstants.versionedUrl}/bookings/$bookingId/cancel';
 
+  /// `POST /bookings/{bookingId}/cancel-and-refund` (RON-299): the client
+  /// cancels their own paid booking and asks for its service fees back. The
+  /// server releases the slot places and files the refund request together.
+  static String cancelAndRefund(int bookingId) =>
+      '${ApiConstants.versionedUrl}/bookings/$bookingId/cancel-and-refund';
+
   /// `POST /bookings/{bookingId}/pay-onsite`: the client chooses to pay at
   /// the BOQ cashier. The online payment hold no longer applies; an unpaid
   /// booking is cancelled at the arrival cutoff instead.

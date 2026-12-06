@@ -54,6 +54,37 @@ class AppDialog {
     return result ?? false;
   }
 
+  /// Asks a yes/no question with an optional free-text note (RON-299: the
+  /// reason for a refund). Resolves to the trimmed note, empty when none was
+  /// typed, only when the confirm button is tapped; null otherwise.
+  static Future<String?> confirmWithNote(
+    BuildContext context, {
+    required String title,
+    required String message,
+    required String noteLabel,
+    String confirmLabel = 'Confirm',
+    String cancelLabel = 'Cancel',
+    bool destructive = false,
+    IconData? icon,
+    int noteMaxLength = 1000,
+    Key? noteFieldKey,
+  }) {
+    return showDialog<String>(
+      context: context,
+      builder: (dialogContext) => _NoteDialog(
+        title: title,
+        message: message,
+        noteLabel: noteLabel,
+        confirmLabel: confirmLabel,
+        cancelLabel: cancelLabel,
+        destructive: destructive,
+        icon: icon,
+        noteMaxLength: noteMaxLength,
+        noteFieldKey: noteFieldKey,
+      ),
+    );
+  }
+
   /// Shows something to read with a single close button. [content] may be
   /// a long text; it scrolls.
   static Future<void> info(
@@ -147,6 +178,80 @@ class _ConfirmButton extends StatelessWidget {
           : null,
       onPressed: onPressed,
       child: Text(label),
+    );
+  }
+}
+
+class _NoteDialog extends StatefulWidget {
+  const _NoteDialog({
+    required this.title,
+    required this.message,
+    required this.noteLabel,
+    required this.confirmLabel,
+    required this.cancelLabel,
+    required this.destructive,
+    required this.icon,
+    required this.noteMaxLength,
+    required this.noteFieldKey,
+  });
+
+  final String title;
+  final String message;
+  final String noteLabel;
+  final String confirmLabel;
+  final String cancelLabel;
+  final bool destructive;
+  final IconData? icon;
+  final int noteMaxLength;
+  final Key? noteFieldKey;
+
+  @override
+  State<_NoteDialog> createState() => _NoteDialogState();
+}
+
+class _NoteDialogState extends State<_NoteDialog> {
+  final _note = TextEditingController();
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AppDialogView(
+      title: widget.title,
+      icon: widget.icon,
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(widget.message),
+            const SizedBox(height: AppSpacing.s12),
+            TextField(
+              key: widget.noteFieldKey,
+              controller: _note,
+              maxLength: widget.noteMaxLength,
+              minLines: 1,
+              maxLines: 3,
+              decoration: InputDecoration(labelText: widget.noteLabel),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(widget.cancelLabel),
+        ),
+        _ConfirmButton(
+          label: widget.confirmLabel,
+          destructive: widget.destructive,
+          onPressed: () => Navigator.of(context).pop(_note.text.trim()),
+        ),
+      ],
     );
   }
 }

@@ -256,11 +256,19 @@ function RequestCard({ request, canApprove }: { request: RefundRequest; canAppro
 						{request.amountCentavos === null ? "—" : pesos(request.amountCentavos)}
 					</dd>
 				</div>
+				{request.kind === "refund" ? (
+					<div>
+						<dt className="text-muted-foreground">To refund</dt>
+						<dd className="font-semibold">
+							{request.refundCentavos === null ? "—" : pesos(request.refundCentavos)}
+						</dd>
+					</div>
+				) : null}
 				<div>
 					<dt className="text-muted-foreground">Filed</dt>
 					<dd>
 						{DATE_TIME.format(request.createdAt)} by {request.requestedByName}
-						{request.requestedByYou ? " (you)" : ""}
+						{request.requestedByYou ? " (you)" : request.filedByClient ? " (the client)" : ""}
 					</dd>
 				</div>
 				{request.decidedAt ? (
@@ -291,6 +299,12 @@ function RequestCard({ request, canApprove }: { request: RefundRequest; canAppro
 				<p className="text-sm">
 					<span className="text-muted-foreground">Approver&apos;s note: </span>
 					{request.decisionNote}
+				</p>
+			) : null}
+			{request.filedByClient ? (
+				<p className="text-muted-foreground text-sm">
+					Filed by the client with Cancel and request refund: the booking was cancelled and its
+					places released. The convenience fee is not refunded.
 				</p>
 			) : null}
 			{request.fromPaymentException ? (

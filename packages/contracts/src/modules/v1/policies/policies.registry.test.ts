@@ -19,6 +19,7 @@ describe("policy registry (ADM-6, ADM-8)", () => {
 				"booking.arrival_cutoff_minutes",
 				"booking.max_reschedules",
 				"booking.reschedule_min_hours_before",
+				"booking.client_cancel_min_hours_before",
 				"booking.expedite_enabled",
 				"booking.client_reschedule_enabled",
 				"booking.vip_daily_limit",

@@ -12,6 +12,7 @@ import {
 	type CreateBookingInput,
 	type FormUpload,
 	type MyBookingsResponse,
+	type RefundRequestActionResult,
 	type RescheduleBookingItemInput,
 } from "@repo/contracts"
 
@@ -486,6 +487,39 @@ export function useCancelBookingMutation() {
 /** Pay at the BOQ cashier instead of online (BKG-2). */
 export function usePayOnsiteMutation() {
 	return useBookingAction("pay-onsite")
+}
+
+/**
+ * RON-299: cancel the client's own paid booking and request a refund of its
+ * service fees, sent once per `idempotencyKey`. The places are released.
+ */
+export function useCancelAndRequestRefundMutation() {
+	const queryClient = useQueryClient()
+	return useMutation({
+		mutationFn: async ({
+			bookingId,
+			reason,
+			idempotencyKey,
+		}: {
+			bookingId: number
+			reason?: string
+			idempotencyKey: string
+		}): Promise<RefundRequestActionResult> => {
+			const response = await fetch(`${API_BASE}/bookings/${bookingId}/cancel-and-refund`, {
+				method: "POST",
+				credentials: "include",
+				headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
+				body: JSON.stringify(reason ? { reason } : {}),
+			})
+			if (!response.ok) throw await readError(response)
+			return (await response.json()) as RefundRequestActionResult
+		},
+		onSuccess: (_data, { bookingId }) => {
+			void queryClient.invalidateQueries({ queryKey: MY_BOOKINGS_QUERY_KEY })
+			void queryClient.invalidateQueries({ queryKey: bookingDetailQueryKey(bookingId) })
+			void queryClient.invalidateQueries({ queryKey: ["schedules"] })
+		},
+	})
 }
 
 /**

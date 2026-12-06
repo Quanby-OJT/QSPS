@@ -136,7 +136,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cancel => 'Cancel';
 
   @override
+  String get cancelAndRequestRefund => 'Cancel and request refund';
+
+  @override
   String get cancelBooking => 'Cancel booking';
+
+  @override
+  String cancelRefundContactBoq(int hours) {
+    return 'This booking can no longer be cancelled in the app: your appointment is less than $hours hours away, a service was already checked in, or the refund period has passed. Please contact BOQ if you need to cancel.';
+  }
+
+  @override
+  String cancelRefundNotice(int hours) {
+    return 'Up to $hours hours before your appointment. The convenience fee is not refunded.';
+  }
 
   @override
   String cartTotalForServices(String total, int count) {

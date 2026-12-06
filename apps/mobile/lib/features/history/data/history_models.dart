@@ -47,6 +47,7 @@ class BookingSummary {
     required this.createdAt,
     required this.items,
     this.clientRescheduleEnabled = true,
+    this.refundStatus,
   });
 
   factory BookingSummary.fromJson(Map<String, dynamic> json) {
@@ -61,6 +62,7 @@ class BookingSummary {
       holdExpiresAt: _optionalInstant(json['holdExpiresAt'], 'holdExpiresAt'),
       createdAt: _instant(json['createdAt'], 'createdAt'),
       clientRescheduleEnabled: clientRescheduleEnabledFrom(json),
+      refundStatus: _optionalText(json['refundStatus']),
       items: [
         for (final item in asJsonList(json['items']))
           BookingItem.fromJson(asJsonMap(item)),
@@ -93,6 +95,74 @@ class BookingSummary {
   /// RON-291: false when `booking.client_reschedule_enabled` is off; the
   /// detail screen then offers no Reschedule. Defaults to true when absent.
   final bool clientRescheduleEnabled;
+
+  /// RON-299: the latest refund request's status (`requested`, `approved`,
+  /// `settled` or `rejected`), or null when there is none.
+  final String? refundStatus;
+
+  /// A refund was asked for and is not finished yet.
+  bool get refundInProgress =>
+      status == 'refund_requested' ||
+      refundStatus == 'requested' ||
+      refundStatus == 'approved';
+}
+
+/// RON-299: the latest refund request on the booking, as the client sees it.
+class BookingRefundInfo {
+  const BookingRefundInfo({
+    required this.id,
+    required this.status,
+    required this.amountCentavos,
+    required this.decisionNote,
+    required this.filedByYou,
+  });
+
+  factory BookingRefundInfo.fromJson(Map<String, dynamic> json) {
+    return BookingRefundInfo(
+      id: _wholeNumber(json['id'], 'id'),
+      status: _text(json['status'], 'status'),
+      amountCentavos: _wholeNumber(json['amountCentavos'], 'amountCentavos'),
+      decisionNote: _optionalText(json['decisionNote']),
+      filedByYou: json['filedByYou'] == true,
+    );
+  }
+
+  final int id;
+
+  /// `requested`, `approved`, `settled` or `rejected`.
+  final String status;
+
+  /// The service fees; the convenience fee is not refunded.
+  final int amountCentavos;
+
+  /// Why it was rejected, or null.
+  final String? decisionNote;
+  final bool filedByYou;
+}
+
+/// RON-299: whether the client may cancel this paid booking and request a
+/// refund. `allowed` shows the button; `contact_boq` means the appointment is
+/// too close, a service was checked in or the refund period passed.
+class ClientCancelRefundInfo {
+  const ClientCancelRefundInfo({
+    required this.availability,
+    required this.refundCentavos,
+    required this.minHoursBefore,
+  });
+
+  factory ClientCancelRefundInfo.fromJson(Map<String, dynamic> json) {
+    return ClientCancelRefundInfo(
+      availability: _text(json['availability'], 'availability'),
+      refundCentavos: _wholeNumber(json['refundCentavos'], 'refundCentavos'),
+      minHoursBefore: _wholeNumber(json['minHoursBefore'], 'minHoursBefore'),
+    );
+  }
+
+  final String availability;
+  final int refundCentavos;
+  final int minHoursBefore;
+
+  bool get allowed => availability == 'allowed';
 }
 
 /// How the booking was paid, shown on its detail screen.
@@ -199,6 +269,8 @@ class BookingDetail {
     required this.payment,
     required this.receipt,
     required this.documents,
+    this.refund,
+    this.clientCancelRefund,
   });
 
   /// The detail answer holds everything the list row holds, so one reader
@@ -216,6 +288,14 @@ class BookingDetail {
         for (final document in asJsonList(json['documents'] ?? const []))
           BookingDocumentInfo.fromJson(asJsonMap(document)),
       ],
+      refund: json['refund'] == null
+          ? null
+          : BookingRefundInfo.fromJson(asJsonMap(json['refund'])),
+      clientCancelRefund: json['clientCancelRefund'] == null
+          ? null
+          : ClientCancelRefundInfo.fromJson(
+              asJsonMap(json['clientCancelRefund']),
+            ),
     );
   }
 
@@ -223,6 +303,12 @@ class BookingDetail {
   final BookingPaymentInfo? payment;
   final BookingReceiptInfo? receipt;
   final List<BookingDocumentInfo> documents;
+
+  /// RON-299: the latest refund request, or null.
+  final BookingRefundInfo? refund;
+
+  /// RON-299: set only for a paid booking with no refund open or settled.
+  final ClientCancelRefundInfo? clientCancelRefund;
 }
 
 /// One document in "My Documents".

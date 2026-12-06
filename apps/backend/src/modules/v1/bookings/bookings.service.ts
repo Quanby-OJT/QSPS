@@ -7,12 +7,14 @@ import type {
 	ActiveBookingErrorData,
 	ActiveBookingReason,
 	Booking,
+	BookingClientCancelRefund,
 	BookingDetail,
 	BookingIssuedDocument,
 	BookingItem,
 	BookingItemStatus,
 	BookingPaymentDetail,
 	BookingReceiptDetail,
+	BookingRefundDetail,
 	BookingStatus,
 	BookingSummary,
 	CreateBookingInput,
@@ -42,6 +44,7 @@ import {
 	payments,
 	policyAcceptances,
 	receipts,
+	refundRequests,
 	scheduleSlots,
 	services,
 	users,
@@ -78,6 +81,7 @@ import {
 } from "./booking-expiry"
 import { canOverrideItem, canTransitionItem, isTerminalItem } from "./booking-item-state"
 import { canOverride, canTransition, initialStatus, toClientBookingStatus } from "./booking-state"
+import { clientCancelRefundRefusal, refundableCentavos } from "./client-cancel-refund"
 import { generateReferenceNumber } from "./reference-number"
 
 const AUDIT_DOMAIN_BOOKINGS = "bookings"
@@ -95,7 +99,7 @@ const MS_PER_DAY = 86_400_000
 export type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0]
 
 /** The database, or a transaction: anything that can run a select. */
-type Reader = typeof db | Transaction
+export type Reader = typeof db | Transaction
 
 type BookingItemsById = Map<number, BookingItem[]>
 
@@ -279,6 +283,10 @@ export class BookingService {
 		// BKG-6: an expedite request has no item until it is approved; the
 		// client follows it on the Expedite requests page instead.
 		const withItems = rows.filter(row => (itemsByBooking.get(row.id) ?? []).length > 0)
+		const refundStatusByBooking = await this.latestRefundStatuses(
+			db,
+			withItems.map(row => row.id)
+		)
 		const summaries: BookingSummary[] = withItems.map(row => ({
 			id: row.id,
 			referenceNumber: row.referenceNumber,
@@ -290,6 +298,7 @@ export class BookingService {
 			holdExpiresAt: row.holdExpiresAt,
 			createdAt: row.createdAt,
 			items: itemsByBooking.get(row.id) ?? [],
+			refundStatus: refundStatusByBooking.get(row.id) ?? null,
 		}))
 
 		return { bookings: summaries }
@@ -301,7 +310,11 @@ export class BookingService {
 	 * Documents. Someone else's Booking answers like a missing one (`404
 	 * NOT_FOUND`) and the attempt is audited as denied.
 	 */
-	async getOwn(bookingId: number, actorId: string | null): Promise<BookingDetail> {
+	async getOwn(
+		bookingId: number,
+		actorId: string | null,
+		now: Date = new Date()
+	): Promise<BookingDetail> {
 		if (!actorId) {
 			throw new ORPCError("UNAUTHORIZED", { message: "Sign in to view your booking" })
 		}
@@ -323,6 +336,9 @@ export class BookingService {
 		const payment = await this.loadLatestPayment(db, booking.id)
 		const receipt = payment ? await this.loadReceiptForPayment(db, payment.id) : null
 		const issuedDocuments = await this.loadDocumentsForItems(db, booking.items)
+		const refund = await this.loadClientRefund(db, booking.id, actorId)
+		const clientCancelRefund =
+			booking.status === "paid" ? await this.clientCancelRefundFor(db, booking.id, now) : null
 
 		return {
 			...booking,
@@ -331,7 +347,287 @@ export class BookingService {
 			payment: payment && receipt ? { ...payment, paidAt: receipt.issuedAt } : payment,
 			receipt,
 			documents: issuedDocuments,
+			refund,
+			clientCancelRefund,
 		}
+	}
+
+	/**
+	 * RON-299: what the client may do about a refund of this Booking: null
+	 * unless it is paid with a succeeded payment and no open or settled refund;
+	 * otherwise `allowed`, or `contact_boq` when the rule refuses it.
+	 */
+	private async clientCancelRefundFor(
+		reader: Reader,
+		bookingId: number,
+		now: Date = new Date()
+	): Promise<BookingClientCancelRefund | null> {
+		const state = await this.loadClientCancelRefundState(reader, bookingId)
+		if (!state.payment) return null
+		const policy = await this.clientCancelRefundPolicy()
+		const refusal = clientCancelRefundRefusal({
+			status: state.status,
+			itemStatuses: state.itemStatuses,
+			earliestStartsAt: state.earliestStartsAt,
+			paidAt: state.payment.paidAt,
+			hasOpenOrSettledRefund: state.hasOpenOrSettledRefund,
+			...policy,
+			now,
+		})
+		if (refusal === "not_paid" || refusal === "refund_exists" || refusal === "no_payment") {
+			return null
+		}
+		return {
+			availability: refusal === null ? "allowed" : "contact_boq",
+			refundCentavos: state.payment.refundCentavos,
+			minHoursBefore: policy.minHoursBefore,
+		}
+	}
+
+	/**
+	 * RON-299: the Policy values of the client cancel-and-refund rule. Falls
+	 * back to the documented defaults if the store cannot answer.
+	 */
+	async clientCancelRefundPolicy(): Promise<{ minHoursBefore: number; refundWindowDays: number }> {
+		const read = async (
+			key: "booking.client_cancel_min_hours_before" | "payment.refund_window_days",
+			fallback: number
+		) => {
+			try {
+				const value = await this.policyService.get(key)
+				return typeof value === "number" && Number.isFinite(value) ? value : fallback
+			} catch {
+				return fallback
+			}
+		}
+		const [minHoursBefore, refundWindowDays] = await Promise.all([
+			read("booking.client_cancel_min_hours_before", 24),
+			read("payment.refund_window_days", 30),
+		])
+		return { minHoursBefore, refundWindowDays }
+	}
+
+	/**
+	 * RON-299: the facts the client cancel-and-refund rule reads about one
+	 * Booking: its status, its items, its earliest appointment, the succeeded
+	 * payment applied to it (not one flagged by PAY-6), and whether a refund
+	 * is open or that payment was already refunded. Read in the caller's
+	 * transaction when it is about to act on them.
+	 */
+	async loadClientCancelRefundState(reader: Reader, bookingId: number) {
+		const [booking] = await reader
+			.select({ status: bookings.status, clientId: bookings.clientId })
+			.from(bookings)
+			.where(eq(bookings.id, bookingId))
+			.limit(1)
+		if (!booking) throw new ORPCError("NOT_FOUND", { message: "Booking not found" })
+		const items = await reader
+			.select({ status: bookingItems.status, startsAt: scheduleSlots.startsAt })
+			.from(bookingItems)
+			.innerJoin(scheduleSlots, eq(scheduleSlots.id, bookingItems.scheduleSlotId))
+			.where(eq(bookingItems.bookingId, bookingId))
+		const [payment] = await reader
+			.select({
+				id: payments.id,
+				amountCentavos: payments.amountCentavos,
+				convenienceFeeCentavos: payments.convenienceFeeCentavos,
+				updatedAt: payments.updatedAt,
+				issuedAt: receipts.issuedAt,
+			})
+			.from(payments)
+			.leftJoin(receipts, eq(receipts.paymentId, payments.id))
+			.where(
+				and(
+					eq(payments.bookingId, bookingId),
+					eq(payments.status, "succeeded"),
+					eq(payments.needsReview, false)
+				)
+			)
+			.orderBy(desc(payments.id))
+			.limit(1)
+		const [refund] = await reader
+			.select({ id: refundRequests.id })
+			.from(refundRequests)
+			.where(
+				and(
+					eq(refundRequests.bookingId, bookingId),
+					or(
+						inArray(refundRequests.status, ["requested", "approved"]),
+						and(
+							eq(refundRequests.status, "settled"),
+							payment ? eq(refundRequests.paymentId, payment.id) : sql`true`
+						)
+					)
+				)
+			)
+			.limit(1)
+		const earliest = items.reduce<Date | null>(
+			(min, item) => (min === null || item.startsAt < min ? item.startsAt : min),
+			null
+		)
+		return {
+			status: booking.status,
+			clientId: booking.clientId,
+			itemStatuses: items.map(item => item.status),
+			earliestStartsAt: earliest,
+			payment: payment
+				? {
+						id: payment.id,
+						// The refund window runs from when the money arrived (as PAY-7 filing).
+						paidAt: payment.issuedAt ?? payment.updatedAt,
+						refundCentavos: refundableCentavos(payment),
+					}
+				: null,
+			hasOpenOrSettledRefund: refund !== undefined,
+		}
+	}
+
+	/** RON-299: the latest refund (not forfeiture) request on the client's Booking. */
+	private async loadClientRefund(
+		reader: Reader,
+		bookingId: number,
+		clientId: string
+	): Promise<BookingRefundDetail | null> {
+		const [row] = await reader
+			.select({
+				id: refundRequests.id,
+				status: refundRequests.status,
+				decisionNote: refundRequests.decisionNote,
+				requestedBy: refundRequests.requestedBy,
+				amountCentavos: payments.amountCentavos,
+				convenienceFeeCentavos: payments.convenienceFeeCentavos,
+				needsReview: payments.needsReview,
+			})
+			.from(refundRequests)
+			.innerJoin(payments, eq(payments.id, refundRequests.paymentId))
+			.where(
+				and(
+					eq(refundRequests.bookingId, bookingId),
+					eq(refundRequests.kind, "refund"),
+					// A PAY-6 exception refund is about money never applied to this Booking.
+					eq(payments.needsReview, false)
+				)
+			)
+			.orderBy(desc(refundRequests.createdAt), desc(refundRequests.id))
+			.limit(1)
+		if (!row) return null
+		return {
+			id: row.id,
+			status: row.status,
+			amountCentavos: refundableCentavos(row),
+			decisionNote: row.status === "rejected" ? row.decisionNote : null,
+			filedByYou: row.requestedBy === clientId,
+		}
+	}
+
+	/** RON-299: the latest refund request's status per Booking (refunds only, not PAY-6 exceptions). */
+	private async latestRefundStatuses(
+		reader: Reader,
+		bookingIds: number[]
+	): Promise<Map<number, BookingRefundDetail["status"]>> {
+		const statuses = new Map<number, BookingRefundDetail["status"]>()
+		if (bookingIds.length === 0) return statuses
+		const rows = await reader
+			.select({ bookingId: refundRequests.bookingId, status: refundRequests.status })
+			.from(refundRequests)
+			.innerJoin(payments, eq(payments.id, refundRequests.paymentId))
+			.where(
+				and(
+					inArray(refundRequests.bookingId, bookingIds),
+					eq(refundRequests.kind, "refund"),
+					eq(payments.needsReview, false)
+				)
+			)
+			.orderBy(asc(refundRequests.createdAt), asc(refundRequests.id))
+		// Ascending, so the latest request per Booking is written last.
+		for (const row of rows) statuses.set(row.bookingId, row.status)
+		return statuses
+	}
+
+	/**
+	 * RON-299: the client cancels their own paid Booking to have it refunded,
+	 * in the caller's transaction (RefundRequestService files the refund in
+	 * the same one). Same effect as the BKG-8 override cancel: `cancelled`
+	 * with `cancel_reason = client_cancelled`, each item's place released in
+	 * slot order, audited, the client notified. The caller has checked the
+	 * rule (`clientCancelRefundRefusal`) on the locked Booking.
+	 */
+	async cancelPaidForClientRefund(
+		tx: Transaction,
+		bookingId: number,
+		options: { actorId: string; now: Date }
+	): Promise<void> {
+		const [booking] = await tx
+			.select({ id: bookings.id, status: bookings.status })
+			.from(bookings)
+			.where(eq(bookings.id, bookingId))
+			.for("update")
+		if (!booking) throw new ORPCError("NOT_FOUND", { message: "Booking not found" })
+		if (!canOverride(booking.status, "cancelled")) {
+			throw new ORPCError("CONFLICT", {
+				message: "Only a paid booking can be cancelled for a refund.",
+			})
+		}
+		const items = await tx
+			.select({
+				id: bookingItems.id,
+				scheduleSlotId: bookingItems.scheduleSlotId,
+				status: bookingItems.status,
+			})
+			.from(bookingItems)
+			.where(eq(bookingItems.bookingId, bookingId))
+			.orderBy(asc(bookingItems.scheduleSlotId), asc(bookingItems.id))
+		if (items.some(item => item.status !== "booked")) {
+			throw new ORPCError("CONFLICT", {
+				message:
+					"A service of this booking has already been checked in or processed, so it cannot be cancelled online. Please contact BOQ.",
+			})
+		}
+
+		await tx
+			.update(bookings)
+			.set({
+				status: "cancelled",
+				cancelReason: "client_cancelled",
+				cancelledAt: options.now,
+				holdExpiresAt: null,
+				updatedAt: options.now,
+			})
+			.where(eq(bookings.id, bookingId))
+		for (const item of items) {
+			await tx
+				.update(scheduleSlots)
+				.set({
+					bookedCount: sql`greatest(${scheduleSlots.bookedCount} - 1, 0)`,
+					updatedAt: options.now,
+				})
+				.where(eq(scheduleSlots.id, item.scheduleSlotId))
+		}
+
+		await this.auditService.record(
+			{
+				domain: AUDIT_DOMAIN_BOOKINGS,
+				action: "booking.cancelled",
+				actorId: options.actorId,
+				targetType: "booking",
+				targetId: String(bookingId),
+				oldValue: { status: booking.status },
+				newValue: {
+					status: "cancelled",
+					cancelReason: "client_cancelled",
+					forRefund: true,
+					releasedScheduleSlotIds: items.map(item => item.scheduleSlotId),
+				},
+			},
+			tx
+		)
+		await NotificationService.enqueue(
+			tx,
+			bookingId,
+			"booking_cancelled",
+			// Its own key: an earlier cancellation of this Booking may have used the plain one.
+			`booking:${bookingId}:client-refund-cancelled:${options.now.getTime()}`
+		)
 	}
 
 	/**

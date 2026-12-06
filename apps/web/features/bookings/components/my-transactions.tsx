@@ -103,7 +103,9 @@ export function TransactionCard({
 						) : null}
 						{booking.status === "refunded" ? <Badge variant="outline">Refunded</Badge> : null}
 						{booking.status === "forfeited" ? <Badge variant="outline">Forfeited</Badge> : null}
-						{booking.status === "refund_requested" ? (
+						{booking.status === "refund_requested" ||
+						booking.refundStatus === "requested" ||
+						booking.refundStatus === "approved" ? (
 							<Badge variant="outline">Refund in progress</Badge>
 						) : null}
 						{booking.status === "pending_payment" && booking.payOnsite ? (

@@ -127,6 +127,20 @@ export const POLICY_DEFINITIONS = [
 		defaultValue: 24,
 	},
 	{
+		// RON-299: "Cancel and request refund" on a paid booking (booking terms: at
+		// least 24 hours before the appointment). Staff cancel is not affected.
+		key: "booking.client_cancel_min_hours_before",
+		area: "booking",
+		label: "Client cancel and refund notice",
+		description:
+			"A client may cancel a paid booking and request a refund only up to this many hours before the earliest appointment. Closer than that, they contact BOQ.",
+		type: "integer",
+		min: 0,
+		max: 720,
+		unit: "hours",
+		defaultValue: 24,
+	},
+	{
 		// RON-291 (TOR R113): admins decide whether clients may move their own bookings.
 		// Staff reschedule (bookings.all:reschedule) is not affected.
 		key: "booking.client_reschedule_enabled",
