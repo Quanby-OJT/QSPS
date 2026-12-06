@@ -198,6 +198,27 @@ export const CheckInResponseSchema = z.object({
 	items: z.array(ProcessingItemSchema).min(1),
 })
 
+/** One Booking Item named by a refused check-in, inside the caller's Scope. */
+export const CheckInRefusedItemSchema = z.object({
+	bookingItemId: z.number().int().positive(),
+	serviceName: z.string(),
+	locationName: z.string(),
+	status: BookingItemStatusSchema,
+})
+
+/**
+ * The data of the check-in refusal for an unpaid Booking (409
+ * CONFLICT, "Payment required: ..."). Names the Booking and only its items
+ * inside the caller's Scope, so staff can open an item (for example to print
+ * the Request for Payment) without checking the client in.
+ */
+export const CheckInPaymentRequiredDataSchema = z.object({
+	reason: z.literal("payment_required"),
+	bookingId: z.number().int().positive(),
+	referenceNumber: z.string(),
+	items: z.array(CheckInRefusedItemSchema),
+})
+
 /** Shortest override reason staff may write (PRC-3: the reason is mandatory). */
 export const MIN_OVERRIDE_REASON_LENGTH = 10
 
@@ -388,6 +409,8 @@ export type RecordAssessmentInput = z.infer<typeof RecordAssessmentSchema>
 export type Assessment = z.infer<typeof AssessmentSchema>
 export type ProcessingItem = z.infer<typeof ProcessingItemSchema>
 export type CheckInResponse = z.infer<typeof CheckInResponseSchema>
+export type CheckInRefusedItem = z.infer<typeof CheckInRefusedItemSchema>
+export type CheckInPaymentRequiredData = z.infer<typeof CheckInPaymentRequiredDataSchema>
 export type AssessmentKind = z.infer<typeof AssessmentKindSchema>
 export type ApprovalQueueView = z.infer<typeof ApprovalQueueViewSchema>
 export type ApprovalQueueRequest = z.infer<typeof ApprovalQueueRequestSchema>

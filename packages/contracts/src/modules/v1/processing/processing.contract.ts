@@ -57,7 +57,7 @@ export const processingContract = {
 			path: "/processing/check-in",
 			summary: "Check a client in by Reference Number",
 			description:
-				"Moves the Booking's items at the caller's Location from booked to checked_in. Refused with 'Payment required' unless the Booking is paid (Annex B). Needs processing.assessments:perform.",
+				"Moves the Booking's items at the caller's Location from booked to checked_in. Refused with 'Payment required' (409 CONFLICT) unless the Booking is paid (Annex B); that refusal's data (CheckInPaymentRequiredData) names the bookingId and the Booking's items inside the caller's Scope, so staff can open them without checking the client in. Needs processing.assessments:perform.",
 			tags: ["Processing"],
 		})
 		.input(CheckInSchema)
