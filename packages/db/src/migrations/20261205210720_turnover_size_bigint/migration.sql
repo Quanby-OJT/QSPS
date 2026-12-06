@@ -1,1 +1,0 @@
-ALTER TABLE "turnover_exports" ALTER COLUMN "size_bytes" SET DATA TYPE bigint USING "size_bytes"::bigint;
