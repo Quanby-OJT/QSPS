@@ -89,7 +89,7 @@ export function RefundRequestsView({
 			<PageHeader
 				icon={File01Icon}
 				title="Refunds"
-				description="Refund and forfeiture requests against paid bookings. Another approver decides each request, and a refund is marked settled with the reference of the payout made outside QSPS. Every step is recorded in the audit log."
+				description="Refund and forfeiture requests against paid bookings, including paid bookings that were later cancelled. Another approver decides each request, and a refund is marked settled with the reference of the payout made outside QSPS. Every step is recorded in the audit log."
 			/>
 
 			{canRequest ? <FileRequestForm /> : null}
@@ -190,7 +190,9 @@ function FileRequestForm() {
 				</div>
 			</fieldset>
 			<div className="flex max-w-sm flex-col gap-2">
-				<Label htmlFor="refund-reference">Reference Number of the paid booking</Label>
+				<Label htmlFor="refund-reference">
+					Reference Number of the paid (or paid, then cancelled) booking
+				</Label>
 				<Input
 					id="refund-reference"
 					value={reference}

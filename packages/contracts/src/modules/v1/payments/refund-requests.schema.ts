@@ -68,7 +68,7 @@ export const ListRefundRequestsSchema = z.object({
 	status: RefundRequestStatusSchema.optional(),
 })
 
-/** File a refund or forfeiture against a paid Booking (`payments.refunds:request`). */
+/** File a refund or forfeiture against a paid Booking, or a refund against a paid Booking that was then cancelled (RON-298) (`payments.refunds:request`). */
 export const FileRefundRequestSchema = z.object({
 	referenceNumber: z.string().trim().toUpperCase().min(1, "Enter the booking's Reference Number"),
 	kind: RefundRequestKindSchema,

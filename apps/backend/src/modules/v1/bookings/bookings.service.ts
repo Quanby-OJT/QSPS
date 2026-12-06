@@ -2500,7 +2500,9 @@ export class BookingService {
 	 * - `refund_requested`: a refund was filed against a `paid` Booking
 	 * - `paid`: that refund was rejected, so the Booking is given back
 	 * - `refunded`: the refund was settled; each place still held by a
-	 *   `booked` item is released, like a cancellation
+	 *   `booked` item is released, like a cancellation. From `cancelled`
+	 *   (RON-298, paid then cancelled by staff) nothing is released: the
+	 *   cancellation already gave the places back
 	 * - `forfeited`: a forfeiture was approved after a no-show
 	 *
 	 * Throws CONFLICT, changing nothing, when the Booking is not in a status
@@ -2524,10 +2526,14 @@ export class BookingService {
 		this.refuseLegacyHistory(booking)
 		// Back to paid only from refund_requested: markPaid is the only other way in.
 		// PAY-7 (Sir Sean, 1 Dec): an all-no-show Booking auto-completes; a forfeiture may still end it. The caller checks every item is no_show.
+		// RON-298: a paid Booking cancelled by staff keeps its money; settling its
+		// refund ends it as refunded. Its places were released at cancel.
+		const refundAfterCancel = to === "refunded" && booking.status === "cancelled"
 		const allowed =
 			to === "paid"
 				? booking.status === "refund_requested"
 				: (to === "forfeited" && booking.status === "completed") ||
+					refundAfterCancel ||
 					canTransition(booking.status, to)
 		if (!allowed) {
 			throw new ORPCError("CONFLICT", {
@@ -2536,7 +2542,7 @@ export class BookingService {
 		}
 
 		const released: number[] = []
-		if (to === "refunded") {
+		if (to === "refunded" && !refundAfterCancel) {
 			const items = await tx
 				.select({ id: bookingItems.id, scheduleSlotId: bookingItems.scheduleSlotId })
 				.from(bookingItems)
