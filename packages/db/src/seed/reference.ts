@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto"
-import { existsSync, mkdirSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
+import { fileURLToPath } from "node:url"
 import { and, eq, inArray, like, sql } from "drizzle-orm"
 
 import {
@@ -553,14 +554,34 @@ function storageRoot(): string | null {
 	return existsSync(backendDir) ? path.join(backendDir, ".storage") : null
 }
 
+/**
+ * The Gender and Development flash screen (AUTH-4) is shown to every client
+ * before sign-in, so it gets a real graphic rather than the colour-band
+ * placeholder. Replace it with BOQ's official GAD material when supplied.
+ */
+const GAD_ANNOUNCEMENT_IMAGE = fileURLToPath(new URL("./assets/gad-awareness.png", import.meta.url))
+
+/** Earlier seed title, renamed in place so a re-run does not add a second GAD row. */
+const LEGACY_GAD_TITLE = "Demo: Gender and Development awareness week"
+
 async function seedAnnouncements(tx: SeedTx, today: ManilaDay): Promise<number> {
-	const plans = [
+	const plans: Array<{
+		title: string
+		previousTitle?: string
+		startsAt: Date
+		endsAt: Date | null
+		isActive: boolean
+		colour: readonly [number, number, number]
+		image?: string
+	}> = [
 		{
-			title: "Demo: Gender and Development awareness week",
+			title: "Gender and Development Awareness Week",
+			previousTitle: LEGACY_GAD_TITLE,
 			startsAt: manilaTime(addDays(today, -7), 0),
 			endsAt: manilaTime(addDays(today, 30), 0),
 			isActive: true,
 			colour: [37, 99, 235] as const,
+			image: GAD_ANNOUNCEMENT_IMAGE,
 		},
 		{
 			title: "Demo: New vaccination schedule next month",
@@ -591,18 +612,31 @@ async function seedAnnouncements(tx: SeedTx, today: ManilaDay): Promise<number> 
 		const mediaUrl = announcementKey(index + 1)
 		if (root) {
 			const file = path.join(root, mediaUrl)
-			if (!existsSync(file)) {
-				mkdirSync(path.dirname(file), { recursive: true })
+			mkdirSync(path.dirname(file), { recursive: true })
+			if (plan.image) {
+				// Always refreshed, so a database seeded with the placeholder picks up the graphic.
+				const image = readFileSync(plan.image)
+				if (!existsSync(file) || !readFileSync(file).equals(image)) writeFileSync(file, image)
+			} else if (!existsSync(file)) {
 				writeFileSync(file, placeholderPng(640, 360, plan.colour, [255, 255, 255]))
 			}
 		}
 
+		const titles = plan.previousTitle ? [plan.title, plan.previousTitle] : [plan.title]
 		const [existing] = await tx
-			.select({ id: announcements.id })
+			.select({ id: announcements.id, title: announcements.title })
 			.from(announcements)
-			.where(eq(announcements.title, plan.title))
+			.where(inArray(announcements.title, titles))
 			.limit(1)
-		if (existing) continue
+		if (existing) {
+			if (existing.title !== plan.title) {
+				await tx
+					.update(announcements)
+					.set({ title: plan.title, updatedAt: new Date() })
+					.where(eq(announcements.id, existing.id))
+			}
+			continue
+		}
 		await tx.insert(announcements).values({
 			title: plan.title,
 			mediaUrl,
