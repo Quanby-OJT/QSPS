@@ -112,7 +112,7 @@ Web: **Settlement reconciliation** (`/settlement-reconciliation`). API:
 | Who                       | Key                            | Can                                                 |
 | ------------------------- | ------------------------------ | --------------------------------------------------- |
 | Auditor, Module Admin, Super Admin | `payments.reconciliation:read` | See the report, the imported files and their lines  |
-| Module Admin, Super Admin | `payments.deposits:verify`     | Import a file, generate a demo file, resolve a line |
+| Module Admin, Collecting Officer (RON-258), Super Admin | `payments.deposits:verify`     | Import a file, generate a demo file, resolve a line |
 
 Module Admin holds both keys (the integration step granted it
 `payments.reconciliation:read`, migration

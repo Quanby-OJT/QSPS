@@ -183,6 +183,8 @@ export const ROLE_PERMISSIONS: Record<RoleName, readonly PermissionName[]> = {
 		// RON-293 (R212): System Admin approves assessments and exports the audit log.
 		"processing.assessments:approve",
 		"audit.logs:export",
+		// RON-258: System Admin approves and settles refunds and forfeitures.
+		"payments.refunds:approve",
 	],
 	"Module Admin": [
 		"users.accounts:read",
@@ -224,6 +226,8 @@ export const ROLE_PERMISSIONS: Record<RoleName, readonly PermissionName[]> = {
 		"payments.refunds:request",
 		"bookings.all:read",
 		"reports.dashboard:read",
+		// RON-258: the RCO verifies deposits; never their own report (segregation of duties).
+		"payments.deposits:verify",
 	],
 	"Auditor": [
 		"audit.logs:read",

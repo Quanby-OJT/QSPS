@@ -81,6 +81,23 @@ describe("QSPS RBAC catalog", () => {
 		expect(ROLE_PERMISSIONS["Module Admin"]).toContain("payments.deposits:verify")
 	})
 
+	// RON-258: System Admin approves refunds; the Collecting Officer (RCO) verifies deposits.
+	it("gives payments.refunds:approve to System Admin and payments.deposits:verify to the Collecting Officer", () => {
+		const holders = (key: string) =>
+			ROLE_NAMES.filter(role => (ROLE_PERMISSIONS[role] as readonly string[]).includes(key))
+		expect(holders("payments.refunds:approve")).toEqual(["System Admin"])
+		expect(holders("payments.deposits:verify").sort()).toEqual([
+			"Collecting Officer",
+			"Module Admin",
+		])
+		// System Admin also keeps the audit export granted by RON-293.
+		expect(ROLE_PERMISSIONS["System Admin"]).toContain("audit.logs:export")
+		// Segregation of duties stays in the service: a role that requests refunds
+		// does not also approve them.
+		expect(ROLE_PERMISSIONS["Collecting Officer"]).not.toContain("payments.refunds:approve")
+		expect(ROLE_PERMISSIONS.Cashier).not.toContain("payments.deposits:verify")
+	})
+
 	it("keeps settings.changes:approve with Super Admin only", () => {
 		for (const [role, grants] of Object.entries(ROLE_PERMISSIONS)) {
 			if (role === ADMIN_ROLE) continue
