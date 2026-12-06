@@ -791,6 +791,9 @@ export const documents = createTable(
 		uniqueIndex("documents_booking_item_valid_uq")
 			.on(t.bookingItemId)
 			.where(sql`${t.status} = 'valid'`),
+		// Every Document of a Booking Item, any status: the transaction monitor's
+		// last action (RON-301) looks them up per Booking.
+		index("documents_booking_item_idx").on(t.bookingItemId),
 		index("documents_issuing_location_idx").on(t.issuingLocationId),
 	]
 )

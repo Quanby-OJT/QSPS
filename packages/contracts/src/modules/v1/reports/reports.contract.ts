@@ -117,8 +117,20 @@ const TransactionListRowSchema = z.object({
 	latestTransactionNumber: z.string().nullable().default(null),
 	/** RON-290: the latest payment is simulated (demo). */
 	latestIsSimulated: z.boolean().default(false),
+	/**
+	 * RON-301: the Booking's last action, the newest entry of its audit timeline
+	 * (the Booking's own creation when it has no audit event).
+	 * Readable label, e.g. "Certificate issued".
+	 */
+	lastAction: z.string(),
+	/** The audit action behind `lastAction`, e.g. "document.issue"; null for the creation fallback. */
+	lastActionCode: z.string().nullable(),
+	/** When the last action happened (ISO 8601, UTC). */
 	lastActivityAt: z.string().nullable(),
+	/** Who did the last action: their name, or "System" (hold expiry, gateway confirmation). */
 	lastActor: z.string().nullable(),
+	/** The actor's role names at that moment, e.g. "Cashier"; null for System. */
+	lastActorRole: z.string().nullable(),
 })
 
 const ListTransactionsResponseSchema = z.object({
@@ -195,8 +207,12 @@ const TransactionDetailResponseSchema = z.object({
 			action: z.string(),
 			outcome: z.string(),
 			actorId: z.string().nullable(),
+			/** RON-301: the actor's name, or "System"; the list's "By". */
+			actorName: z.string().optional(),
 			actorEmail: z.string().nullable(),
 			actorRole: z.string().nullable(),
+			/** RON-301: readable action, e.g. "Certificate issued"; the list's "Last action". */
+			actionLabel: z.string().optional(),
 			targetType: z.string().nullable(),
 			targetId: z.string().nullable(),
 			oldValue: z.unknown().nullable(),

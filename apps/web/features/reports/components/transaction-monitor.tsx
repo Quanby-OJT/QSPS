@@ -23,6 +23,8 @@ const API_BASE = `${env.NEXT_PUBLIC_API_BASE_URL}/${env.NEXT_PUBLIC_API_VERSION}
 const PAGE_SIZE = 25
 const DASH = "—"
 const DOT = " · "
+/** An action no user took: a hold expiry, a gateway confirmation. */
+const SYSTEM = "System"
 
 const FIELD =
 	"border-input bg-background focus-visible:ring-ring h-9 w-full rounded-md border px-3 text-sm shadow-xs outline-none focus-visible:ring-2"
@@ -71,8 +73,14 @@ type TransactionRow = {
 	latestTransactionNumber?: string | null
 	/** RON-290: the latest payment is simulated (demo). */
 	latestIsSimulated?: boolean
+	/** RON-301: newest audit timeline entry, e.g. "Certificate issued". */
+	lastAction: string
+	lastActionCode: string | null
+	/** When the last action happened. */
 	lastActivityAt: string | null
+	/** Who did it: a name, or "System". */
 	lastActor: string | null
+	lastActorRole: string | null
 }
 
 type TransactionDetail = {
@@ -131,8 +139,12 @@ type TransactionDetail = {
 		action: string
 		outcome: string
 		actorId: string | null
+		/** RON-301: name, or "System". */
+		actorName?: string
 		actorEmail: string | null
 		actorRole: string | null
+		/** RON-301: readable action, as the list's Last action shows it. */
+		actionLabel?: string
 		targetType: string | null
 		targetId: string | null
 		oldValue: unknown
@@ -493,6 +505,8 @@ export function TransactionMonitor() {
 										<th className="px-3 py-2 font-medium">Latest payment</th>
 										<th className="px-3 py-2 text-right font-medium">Total</th>
 										<th className="px-3 py-2 font-medium">Created</th>
+										<th className="px-3 py-2 font-medium">Last action</th>
+										<th className="px-3 py-2 font-medium">By</th>
 										<th className="px-3 py-2" />
 									</tr>
 								</thead>
@@ -550,6 +564,18 @@ export function TransactionMonitor() {
 											<td className="text-muted-foreground whitespace-nowrap px-3 py-2">
 												{formatDate(row.createdAt)}
 											</td>
+											<td className="px-3 py-2">
+												<div>{row.lastAction}</div>
+												<div className="text-muted-foreground whitespace-nowrap text-xs">
+													{formatDate(row.lastActivityAt ?? row.createdAt)}
+												</div>
+											</td>
+											<td className="px-3 py-2">
+												<div>{row.lastActor ?? SYSTEM}</div>
+												{row.lastActorRole ? (
+													<div className="text-muted-foreground text-xs">{row.lastActorRole}</div>
+												) : null}
+											</td>
 											<td className="px-3 py-2 text-right">
 												<Button
 													type="button"
@@ -567,7 +593,7 @@ export function TransactionMonitor() {
 									))}
 									{listQuery.data.rows.length === 0 ? (
 										<tr>
-											<td className="text-muted-foreground px-3 py-6 text-center" colSpan={7}>
+											<td className="text-muted-foreground px-3 py-6 text-center" colSpan={9}>
 												No matching Bookings.
 											</td>
 										</tr>
@@ -812,7 +838,9 @@ function DetailView({ detail }: { detail: TransactionDetail }) {
 							<li key={event.id} className="relative text-sm">
 								<span className="bg-primary absolute -left-[21px] top-1.5 size-2.5 rounded-full" />
 								<div className="flex flex-wrap items-center gap-2">
-									<span className="font-medium">{titleCase(event.action)}</span>
+									<span className="font-medium">
+										{event.actionLabel ?? titleCase(event.action)}
+									</span>
 									<StatusBadge
 										status={event.outcome === "success" ? "completed" : "failed"}
 										label={titleCase(event.outcome)}
@@ -821,7 +849,7 @@ function DetailView({ detail }: { detail: TransactionDetail }) {
 								<div className="text-muted-foreground text-xs">
 									{formatDate(event.createdAt)}
 									{DOT}
-									{event.actorEmail ?? event.actorId ?? "System"}
+									{event.actorName ?? event.actorEmail ?? event.actorId ?? SYSTEM}
 									{event.actorRole ? `${DOT}${event.actorRole}` : ""}
 								</div>
 								{event.reason ? <p className="mt-1">Reason: {event.reason}</p> : null}

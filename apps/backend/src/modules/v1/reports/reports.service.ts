@@ -25,6 +25,7 @@ import {
 	locations,
 	payments,
 	receipts,
+	refundRequests,
 	scheduleSlots,
 	serviceCategories,
 	services,
@@ -42,6 +43,12 @@ import { transactionNumberOf } from "../payments/transaction-number"
 import { aggregateReport } from "./report-aggregation"
 import { reportPeriodBounds, type ReportPeriod } from "./report-period"
 import { TRANSACTION_EXPORT_COLUMNS, transactionExportRow } from "./transaction-export"
+import {
+	auditActionLabel,
+	auditActorLabel,
+	lastActionLateral,
+	lastActionOf,
+} from "./transaction-last-action"
 
 type TransactionFilters = {
 	search?: string
@@ -139,7 +146,9 @@ export class ReportsService {
 			.innerJoin(users, eq(users.id, bookings.clientId))
 			.where(where)
 
-		const pageRows = await db
+		// Page first, then find each page row's last action (RON-301): the LATERAL
+		// join then runs for the page's rows only, not for every matching Booking.
+		const page = db
 			.select({
 				bookingId: bookings.id,
 				referenceNumber: bookings.referenceNumber,
@@ -150,7 +159,6 @@ export class ReportsService {
 				source: bookings.source,
 				totalCentavos: bookings.totalCentavos,
 				createdAt: bookings.createdAt,
-				updatedAt: bookings.updatedAt,
 				createdBy: bookings.createdBy,
 			})
 			.from(bookings)
@@ -159,6 +167,36 @@ export class ReportsService {
 			.orderBy(desc(bookings.createdAt), desc(bookings.id))
 			.limit(input.pageSize)
 			.offset((input.page - 1) * input.pageSize)
+			.as("transaction_page")
+		const creator = alias(users, "transaction_creator")
+		const lastAction = lastActionLateral(page.bookingId, scope)
+
+		const pageRows = await db
+			.select({
+				bookingId: page.bookingId,
+				referenceNumber: page.referenceNumber,
+				clientName: page.clientName,
+				clientEmail: page.clientEmail,
+				status: page.status,
+				kind: page.kind,
+				source: page.source,
+				totalCentavos: page.totalCentavos,
+				createdAt: page.createdAt,
+				createdByName: creator.name,
+				lastAction: {
+					action: lastAction.action,
+					outcome: lastAction.outcome,
+					actorId: lastAction.actorId,
+					actorRole: lastAction.actorRole,
+					at: lastAction.at,
+					actorName: lastAction.actorName,
+					actorEmail: lastAction.actorEmail,
+				},
+			})
+			.from(page)
+			.leftJoin(creator, eq(creator.id, page.createdBy))
+			.leftJoinLateral(lastAction, sql`true`)
+			.orderBy(desc(page.createdAt), desc(page.bookingId))
 
 		const ids = pageRows.map(row => row.bookingId)
 		if (ids.length === 0) {
@@ -220,22 +258,13 @@ export class ReportsService {
 			}
 		}
 
-		const creatorIds = [...new Set(pageRows.map(row => row.createdBy))]
-		const creatorRows =
-			creatorIds.length > 0
-				? await db
-						.select({ id: users.id, name: users.name })
-						.from(users)
-						.where(inArray(users.id, creatorIds))
-				: []
-		const creatorNames = new Map(creatorRows.map(row => [row.id, row.name]))
-
 		return {
 			page: input.page,
 			pageSize: input.pageSize,
 			total: countRow?.total ?? 0,
 			rows: pageRows.map(row => {
 				const payment = latestPayment.get(row.bookingId)
+				const last = lastActionOf(row.lastAction, row)
 				return {
 					bookingId: row.bookingId,
 					referenceNumber: row.referenceNumber,
@@ -252,8 +281,11 @@ export class ReportsService {
 					latestReceiptNumber: payment?.receiptNumber ?? null,
 					latestTransactionNumber: payment?.transactionNumber ?? null,
 					latestIsSimulated: payment?.isSimulated ?? false,
-					lastActivityAt: (payment?.createdAt ?? row.updatedAt).toISOString(),
-					lastActor: creatorNames.get(row.createdBy) ?? null,
+					lastAction: last.lastAction,
+					lastActionCode: last.lastActionCode,
+					lastActivityAt: last.lastActionAt.toISOString(),
+					lastActor: last.lastActor,
+					lastActorRole: last.lastActorRole,
 				}
 			}),
 		}
@@ -404,6 +436,22 @@ export class ReportsService {
 				and(eq(auditLog.targetType, "document"), inArray(auditLog.targetId, documentIds))!
 			)
 		}
+		// RON-301: refund and forfeiture requests are audited on the request row.
+		const refundRows = await db
+			.select({ id: refundRequests.id })
+			.from(refundRequests)
+			.where(eq(refundRequests.bookingId, id))
+		if (refundRows.length > 0) {
+			targetConditions.push(
+				and(
+					eq(auditLog.targetType, "refund_request"),
+					inArray(
+						auditLog.targetId,
+						refundRows.map(row => String(row.id))
+					)
+				)!
+			)
+		}
 
 		const timeline = await db
 			.select({
@@ -412,6 +460,7 @@ export class ReportsService {
 				action: auditLog.action,
 				outcome: auditLog.outcome,
 				actorId: auditLog.actorId,
+				actorName: users.name,
 				actorEmail: users.email,
 				actorRole: auditLog.actorRole,
 				targetType: auditLog.targetType,
@@ -464,6 +513,9 @@ export class ReportsService {
 			})),
 			timeline: timeline.map(row => ({
 				...row,
+				// RON-301: the same label and actor the list's Last action column shows.
+				actionLabel: auditActionLabel(row.action, row.outcome),
+				actorName: auditActorLabel(row),
 				createdAt: row.createdAt.toISOString(),
 			})),
 		}
@@ -476,6 +528,7 @@ export class ReportsService {
 	) {
 		const conditions = await this.transactionConditions(filters, scope)
 		const creator = alias(users, "transaction_creator")
+		const lastAction = lastActionLateral(bookings.id, scope)
 		const rows = await db
 			.select({
 				referenceNumber: bookings.referenceNumber,
@@ -487,10 +540,20 @@ export class ReportsService {
 				totalCentavos: bookings.totalCentavos,
 				createdAt: bookings.createdAt,
 				createdByName: creator.name,
+				lastAction: {
+					action: lastAction.action,
+					outcome: lastAction.outcome,
+					actorId: lastAction.actorId,
+					actorRole: lastAction.actorRole,
+					at: lastAction.at,
+					actorName: lastAction.actorName,
+					actorEmail: lastAction.actorEmail,
+				},
 			})
 			.from(bookings)
 			.innerJoin(users, eq(users.id, bookings.clientId))
 			.leftJoin(creator, eq(creator.id, bookings.createdBy))
+			.leftJoinLateral(lastAction, sql`true`)
 			.where(and(...conditions))
 			.orderBy(desc(bookings.createdAt), desc(bookings.id))
 
@@ -499,7 +562,7 @@ export class ReportsService {
 			fileBaseName: `qsps-transactions-${new Date().toISOString().slice(0, 10)}`,
 			title: "QSPS Transaction Monitor",
 			columns: TRANSACTION_EXPORT_COLUMNS,
-			rows: rows.map(row => transactionExportRow(row)),
+			rows: rows.map(row => transactionExportRow({ ...row, ...lastActionOf(row.lastAction, row) })),
 		})
 
 		await this.auditService.record({
@@ -690,6 +753,17 @@ export class ReportsService {
 						.from(documents)
 						.innerJoin(bookingItems, eq(bookingItems.id, documents.bookingItemId))
 						.where(inArray(documents.id, documentIds))
+					for (const row of linked) matchedBookingIds.add(row.bookingId)
+				}
+				// RON-301: the timeline lists Refund request events too.
+				const refundIds = positiveIds(
+					events.filter(row => row.targetType === "refund_request").map(row => row.targetId)
+				)
+				if (refundIds.length > 0) {
+					const linked = await db
+						.select({ bookingId: refundRequests.bookingId })
+						.from(refundRequests)
+						.where(inArray(refundRequests.id, refundIds))
 					for (const row of linked) matchedBookingIds.add(row.bookingId)
 				}
 
