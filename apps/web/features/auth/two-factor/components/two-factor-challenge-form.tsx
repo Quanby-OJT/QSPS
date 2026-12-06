@@ -18,6 +18,7 @@ import { useRateLimitCountdown } from "@/core/hooks/use-rate-limit-countdown"
 import { parseRateLimitError } from "@/core/lib/rate-limit-utils"
 import { cn } from "@/core/lib/utils"
 import { RateLimitBanner } from "@/features/auth/components/rate-limit-banner"
+import { useDemoModeQuery } from "@/features/demo/api/demo-mode.hooks"
 
 import {
 	ChallengeExpiredError,
@@ -53,6 +54,9 @@ export function TwoFactorChallengeForm({ className, ...props }: React.ComponentP
 	const [method, setMethod] = useState<TwoFactorMethod>("totp")
 	const verify = useVerifyTwoFactorMutation()
 	const sendCode = useSendEmailCodeMutation()
+	// Demo only: the API fixes the Email / SMS code at 123456 in demo mode.
+	// Same cached query as the demo banner, so no extra request.
+	const demo = useDemoModeQuery()
 
 	const error = verify.error ?? sendCode.error
 	const isExpired = error instanceof ChallengeExpiredError
@@ -180,6 +184,11 @@ export function TwoFactorChallengeForm({ className, ...props }: React.ComponentP
 									{sendCode.isSuccess && (
 										<FieldDescription className="text-success" role="status">
 											Code sent. Check your email or text messages.
+										</FieldDescription>
+									)}
+									{demo.data?.demoMode && (
+										<FieldDescription data-testid="two-factor-demo-code">
+											Demo mode: the code is 123456
 										</FieldDescription>
 									)}
 								</Field>

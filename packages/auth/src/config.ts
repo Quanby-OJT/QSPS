@@ -33,6 +33,7 @@ import {
 import { CAPTCHA_HEADER, CAPTCHA_PATHS, resolveCaptchaVerifier } from "./captcha.js"
 import { AUTH_CLIENT_ADDRESS_HEADER } from "./client-address.js"
 import { cookieDomainSchema } from "./cookie-domain-schema.js"
+import { demoTwoFactorOtp } from "./demo-mode.js"
 import { emailVerificationEnv } from "./email-verification-env.js"
 import { unclaimedLegacyEmail } from "./legacy-claim.js"
 import { lockoutKey, lockoutStore } from "./lockout-store.js"
@@ -1079,6 +1080,13 @@ export function createAuth() {
 		 * `spec.json` — so the two cannot disagree.
 		 */
 		plugins: buildAuthPlugins(isApiDocsEnabled(process.env.NODE_ENV, authEnv.ENABLE_API_DOCS), {
+			/**
+			 * Demo only: the Email / SMS code is always 123456 while the demo
+			 * switch is on, so presenters can sign in without the mail log.
+			 * Undefined otherwise (random codes). Two-step sign-in is still
+			 * required either way; see `demoTwoFactorOtp`.
+			 */
+			fixedTwoFactorOtp: demoTwoFactorOtp(),
 			/**
 			 * AUTH-2: the emailed one-time sign-in code. Unlike a reset link, a
 			 * failure here is surfaced: the user is already past the password

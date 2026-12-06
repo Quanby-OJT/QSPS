@@ -13,6 +13,36 @@ export interface AuthPluginOptions {
 	 * ever sent.
 	 */
 	sendTwoFactorOtp?: (input: { userId: string; email: string; otp: string }) => Promise<void>
+	/**
+	 * Demo only: when set, every Email / SMS two-step code is this value
+	 * instead of a random one. The code is still sent (or logged by the demo
+	 * SMS inbox), still expires, and still counts wrong attempts. `createAuth`
+	 * sets it only when DEMO_MODE is on (`demoTwoFactorOtp` in `demo-mode.ts`).
+	 * Left out, the plugin behaves exactly as before: a random code, stored
+	 * encrypted. Authenticator (TOTP) and recovery codes are never affected.
+	 */
+	fixedTwoFactorOtp?: string
+}
+
+/**
+ * Where the Email / SMS code is stored, and what the user is sent.
+ *
+ * Better Auth 1.7 always generates a random code and has no `generateOTP`
+ * hook, so the demo code is applied on both sides of that random value: the
+ * stored value is the fixed code (via a custom `storeOTP`), and the code
+ * handed to `sendOTP` is the fixed code too. Verification then compares the
+ * user's input with the fixed code in constant time, through the plugin's
+ * own expiry, attempt counter and lockout.
+ *
+ * The fixed code is public by design (it is printed in the demo docs), so
+ * there is nothing to encrypt; `decrypt` returns it as stored.
+ */
+function otpStorage(fixedOtp: string | undefined) {
+	if (fixedOtp === undefined) return "encrypted" as const
+	return {
+		encrypt: async (_randomOtp: string) => fixedOtp,
+		decrypt: async (stored: string) => stored,
+	}
 }
 
 /**
@@ -30,14 +60,19 @@ export interface AuthPluginOptions {
  * connection or `createEnv()`.
  */
 export function buildAuthPlugins(docsEnabled: boolean, options: AuthPluginOptions = {}) {
+	const fixedOtp = options.fixedTwoFactorOtp
 	return [
 		twoFactor({
 			issuer: MFA_ISSUER,
 			otpOptions: {
 				period: MFA_EMAIL_CODE_MINUTES,
-				storeOTP: "encrypted",
+				storeOTP: otpStorage(fixedOtp),
 				sendOTP: async ({ user, otp }) => {
-					await options.sendTwoFactorOtp?.({ userId: user.id, email: user.email, otp })
+					await options.sendTwoFactorOtp?.({
+						userId: user.id,
+						email: user.email,
+						otp: fixedOtp ?? otp,
+					})
 				},
 			},
 			backupCodeOptions: { amount: 10, length: 10 },
