@@ -46,6 +46,7 @@ class BookingSummary {
     required this.holdExpiresAt,
     required this.createdAt,
     required this.items,
+    this.clientRescheduleEnabled = true,
   });
 
   factory BookingSummary.fromJson(Map<String, dynamic> json) {
@@ -59,6 +60,7 @@ class BookingSummary {
       payOnsite: json['payOnsite'] == true,
       holdExpiresAt: _optionalInstant(json['holdExpiresAt'], 'holdExpiresAt'),
       createdAt: _instant(json['createdAt'], 'createdAt'),
+      clientRescheduleEnabled: clientRescheduleEnabledFrom(json),
       items: [
         for (final item in asJsonList(json['items']))
           BookingItem.fromJson(asJsonMap(item)),
@@ -87,6 +89,10 @@ class BookingSummary {
   final DateTime? holdExpiresAt;
   final DateTime createdAt;
   final List<BookingItem> items;
+
+  /// RON-291: false when `booking.client_reschedule_enabled` is off; the
+  /// detail screen then offers no Reschedule. Defaults to true when absent.
+  final bool clientRescheduleEnabled;
 }
 
 /// How the booking was paid, shown on its detail screen.

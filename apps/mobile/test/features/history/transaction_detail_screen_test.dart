@@ -349,6 +349,34 @@ void main() {
     },
   );
 
+  // RON-291: the booking says whether the client may reschedule.
+  testWidgets('a paid booking with a booked item offers Reschedule', (
+    tester,
+  ) async {
+    repository.onDetail = (_) async => {
+      ...bareJson(status: 'paid', clientStatus: 'Paid'),
+      'clientRescheduleEnabled': true,
+    };
+    await pump(tester, repository);
+
+    expect(find.text('Change a time'), findsOneWidget);
+    expect(find.text('Reschedule Physical Examination'), findsOneWidget);
+  });
+
+  testWidgets('hides Reschedule when client rescheduling is turned off', (
+    tester,
+  ) async {
+    repository.onDetail = (_) async => {
+      ...bareJson(status: 'paid', clientStatus: 'Paid'),
+      'clientRescheduleEnabled': false,
+    };
+    await pump(tester, repository);
+
+    expect(find.text('Physical Examination'), findsWidgets);
+    expect(find.text('Change a time'), findsNothing);
+    expect(find.text('Reschedule Physical Examination'), findsNothing);
+  });
+
   testWidgets('a failed load can be tried again', (tester) async {
     var tries = 0;
     repository.onDetail = (_) async {
