@@ -252,3 +252,58 @@ describe("BookingDetailContent (BKG-4 AC 2 & AC 3)", () => {
 		expect(screen.getByText(/Cancelled by you/)).toBeInTheDocument()
 	})
 })
+
+describe("BookingDetailContent reschedule switch (RON-291, R113)", () => {
+	const paidDetail: BookingDetail = {
+		id: 42,
+		referenceNumber: "QSPS-261123-NEW123",
+		status: "paid",
+		clientStatus: "Paid",
+		kind: "regular",
+		totalCentavos: 150000,
+		holdExpiresAt: null,
+		payOnsite: false,
+		cancelReason: null,
+		cancelledAt: null,
+		createdAt: new Date("2026-11-23T09:00:00.000Z"),
+		rescheduleLimit: 2,
+		items: [
+			{
+				id: 90,
+				serviceId: 1,
+				serviceName: "Yellow fever vaccination",
+				locationId: 2,
+				locationName: "Manila",
+				scheduleSlotId: 5,
+				startsAt: new Date("2026-11-25T00:00:00.000Z"),
+				endsAt: new Date("2026-11-25T04:00:00.000Z"),
+				feeCentavos: 150000,
+				rescheduleCount: 0,
+				status: "booked",
+			},
+		],
+		payment: null,
+		receipt: null,
+		documents: [],
+	}
+
+	it("offers Reschedule while booking.client_reschedule_enabled is on", () => {
+		render(
+			<BookingDetailContent
+				booking={{ ...paidDetail, clientRescheduleEnabled: true }}
+				onReschedule={vi.fn()}
+			/>
+		)
+		expect(screen.getByRole("button", { name: "Reschedule" })).toBeInTheDocument()
+	})
+
+	it("hides Reschedule while booking.client_reschedule_enabled is off", () => {
+		render(
+			<BookingDetailContent
+				booking={{ ...paidDetail, clientRescheduleEnabled: false }}
+				onReschedule={vi.fn()}
+			/>
+		)
+		expect(screen.queryByRole("button", { name: "Reschedule" })).not.toBeInTheDocument()
+	})
+})

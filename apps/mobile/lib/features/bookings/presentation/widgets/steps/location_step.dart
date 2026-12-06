@@ -6,6 +6,7 @@ import 'package:mobile/features/bookings/presentation/providers/booking_wizard_c
 import 'package:mobile/features/bookings/presentation/providers/bookings_providers.dart';
 import 'package:mobile/features/bookings/presentation/widgets/wizard_common.dart';
 import 'package:mobile/shared/widgets/app_states.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// Step 2: which Bureau location.
 class LocationStep extends ConsumerWidget {
@@ -22,8 +23,8 @@ class LocationStep extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Choose a location',
+        AppText(
+          AppString.chooseALocation,
           style: theme.textTheme.titleLarge?.copyWith(
             fontWeight: FontWeight.w700,
           ),
@@ -31,7 +32,7 @@ class LocationStep extends ConsumerWidget {
         if (service != null) ...[
           const SizedBox(height: 4),
           Text(
-            'For ${service.name}',
+            context.l10n.forService(service.name),
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),

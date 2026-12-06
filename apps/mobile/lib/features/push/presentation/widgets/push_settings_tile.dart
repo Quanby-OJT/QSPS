@@ -5,12 +5,14 @@ import 'package:mobile/services/notifications/notification_service.dart';
 import 'package:mobile/shared/widgets/section_header.dart';
 import 'package:mobile/shared/widgets/settings_group.dart';
 import 'package:mobile/shared/widgets/app_toast.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// The push notification switch on the Settings tab (MOB-5).
 ///
 /// On: the phone is registered for booking, payment and document alerts. Off:
-/// the phone is removed from the server, so nothing more is sent to it. Hidden
-/// in a build without Firebase configuration.
+/// the phone is removed from the server, so nothing more is sent to it, and
+/// the realtime connection closes. Hidden in a build with neither Firebase
+/// configuration nor realtime notifications.
 class PushSettingsTile extends ConsumerStatefulWidget {
   const PushSettingsTile({super.key});
 
@@ -30,6 +32,8 @@ class _PushSettingsTileState extends ConsumerState<PushSettingsTile> {
     });
     try {
       final allowed = await registration.setEnabled(value);
+      // Realtime notifications follow the same switch.
+      await ref.read(realtimeNotificationsProvider)?.setEnabled(value);
       if (value && !allowed) {
         AppToast.show(
           mounted ? context : null,
@@ -71,11 +75,8 @@ class _PushSettingsTileState extends ConsumerState<PushSettingsTile> {
               type: MaterialType.transparency,
               child: SwitchListTile(
                 secondary: const Icon(Icons.notifications_active_outlined),
-                title: const Text('Booking and payment alerts'),
-                subtitle: const Text(
-                  'A notification on this phone when your booking, payment '
-                  'or document changes',
-                ),
+                title: const AppText(AppString.bookingAndPaymentAlerts),
+                subtitle: const AppText(AppString.aNotificationOnThisPhoneWhen),
                 value: on,
                 onChanged: _saving ? null : _change,
               ),

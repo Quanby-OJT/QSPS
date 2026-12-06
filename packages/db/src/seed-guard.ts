@@ -1,3 +1,5 @@
+import { isDemoModeValue } from "@repo/contracts/demo-mode"
+
 /**
  * Boot guards for the database seeder.
  *
@@ -64,10 +66,11 @@ export const DEMO_MODE_ENV = "DEMO_MODE"
 /**
  * The one DEMO_MODE rule shared by every reader: on when the value is `true`
  * or `1` (case ignored, surrounding spaces ignored), off for anything else.
+ * Delegates to `isDemoModeValue` in `@repo/contracts`, which the backend and
+ * the auth package use too.
  */
 export function isDemoMode(value: string | undefined): boolean {
-	const normalized = value?.trim().toLowerCase()
-	return normalized === "true" || normalized === "1"
+	return isDemoModeValue(value)
 }
 
 /** Printed (to stderr) when a demo environment seeds with NODE_ENV=production. */

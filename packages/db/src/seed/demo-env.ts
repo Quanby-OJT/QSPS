@@ -22,7 +22,7 @@ export const PAYMENT_FAKE_ENABLED_ENV = "PAYMENT_FAKE_ENABLED"
 
 export interface DemoSeedPlan {
 	databaseUrl: string
-	/** DEMO_MODE=true: simulators on, linkbiz demo channel enabled. */
+	/** DEMO_MODE=true: simulators on; gcash, maya, card and linkbiz enabled on the demo gateways. */
 	demoMode: boolean
 	/** DEMO_MODE=true or the legacy PAYMENT_FAKE_ENABLED=true: gateway channels use the fake provider. */
 	fakeGateway: boolean

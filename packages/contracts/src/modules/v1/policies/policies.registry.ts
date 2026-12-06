@@ -127,6 +127,17 @@ export const POLICY_DEFINITIONS = [
 		defaultValue: 24,
 	},
 	{
+		// RON-291 (TOR R113): admins decide whether clients may move their own bookings.
+		// Staff reschedule (bookings.all:reschedule) is not affected.
+		key: "booking.client_reschedule_enabled",
+		area: "booking",
+		label: "Client self-reschedule",
+		description:
+			"Whether clients may reschedule their own bookings online. When off, the Reschedule button is hidden and only staff can move a booking.",
+		type: "boolean",
+		defaultValue: true,
+	},
+	{
 		key: "booking.expedite_enabled",
 		area: "booking",
 		label: "Expedite requests",

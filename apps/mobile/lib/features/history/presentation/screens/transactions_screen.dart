@@ -12,8 +12,10 @@ import 'package:mobile/features/history/presentation/providers/history_providers
 import 'package:mobile/features/history/presentation/widgets/history_widgets.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
 import 'package:mobile/shared/widgets/app_states.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
+import 'package:mobile/features/bookings/presentation/widgets/book_launcher.dart';
 
-/// "My Transactions": every booking the client has made, newest first.
+/// "My bookings" (the Bookings tab): every booking the client has made, newest first.
 class TransactionsScreen extends ConsumerWidget {
   const TransactionsScreen({super.key});
 
@@ -37,7 +39,7 @@ class TransactionsScreen extends ConsumerWidget {
     );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('My Transactions')),
+      appBar: AppBar(title: const AppText(AppString.myBookings)),
       body: SafeArea(
         child: bookings.when(
           loading: () =>
@@ -66,7 +68,7 @@ class TransactionsScreen extends ConsumerWidget {
                         'When you book a service, it appears here with its QR '
                         'code and e-Receipt.',
                     actionLabel: 'Book a service',
-                    onAction: () => context.push(AppRoutes.book),
+                    onAction: () => openBooking(context),
                   )
                 else
                   for (final booking in items)

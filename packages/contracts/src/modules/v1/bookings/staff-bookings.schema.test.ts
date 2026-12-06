@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 
+import { staffBookingsContract } from "./staff-bookings.contract.js"
 import {
 	StaffBookingLookupSchema,
 	StaffBookingSchema,
@@ -37,6 +38,25 @@ describe("Staff booking schemas (BKG-8)", () => {
 				reason: "x".repeat(501),
 			}).success
 		).toBe(false)
+	})
+
+	// Integration (MIG-3): staff can find an imported booking by its legacy reference.
+	it("finds a booking by its legacy reference too", () => {
+		expect(StaffBookingLookupSchema.parse({ referenceNumber: " boq-2024-0001 " })).toEqual({
+			referenceNumber: "BOQ-2024-0001",
+		})
+	})
+
+	// RON-292 (R210): "mark paid" is POST /staff/bookings/{bookingId}/mark-paid and needs a reason.
+	it("routes mark-paid as a staff override that refuses a missing or blank reason", () => {
+		const route = staffBookingsContract.markPaid["~orpc"]
+		expect(route.route).toMatchObject({
+			method: "POST",
+			path: "/staff/bookings/{bookingId}/mark-paid",
+		})
+		expect(route.inputSchema).toBe(StaffOverrideSchema)
+		expect(StaffOverrideSchema.safeParse({ bookingId: 31 }).success).toBe(false)
+		expect(StaffOverrideSchema.safeParse({ bookingId: 31, reason: "    " }).success).toBe(false)
 	})
 
 	it("reads the slot query from the URL", () => {

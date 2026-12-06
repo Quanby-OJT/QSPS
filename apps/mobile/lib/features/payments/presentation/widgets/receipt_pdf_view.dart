@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:mobile/core/theme/app_styles.dart';
 import 'package:pdfx/pdfx.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// Shows a PDF held in memory, with pinch to zoom.
 ///
@@ -55,8 +56,7 @@ class _ReceiptPdfViewState extends State<ReceiptPdfView> {
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.s24),
           child: Text(
-            'We could not show the ${widget.subject} on this phone. You can still '
-            'download it and open it in another app.',
+            context.l10n.weCouldNotShowTheOn(widget.subject),
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodyMedium,
           ),

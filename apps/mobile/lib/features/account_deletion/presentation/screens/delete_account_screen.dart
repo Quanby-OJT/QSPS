@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mobile/core/network/network_status.dart';
+import 'package:mobile/core/widgets/offline_banner.dart';
 import 'package:mobile/features/account_deletion/data/account_deletion_repository.dart';
 import 'package:mobile/features/auth/presentation/providers/auth_provider.dart';
 import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:mobile/shared/widgets/app_states.dart';
 import 'package:mobile/core/theme/app_styles.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// AUTH-5: a client deletes their own account. Sign-in is disabled and
 /// personal details are removed; bookings, payments, receipts and documents
@@ -46,6 +49,8 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
       (!info.hasPassword || _password.text.isNotEmpty);
 
   Future<void> _submit(AccountDeletionInfo info) async {
+    // Read-only offline mode (R023): saving needs the server.
+    if (!ensureOnline(context)) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -77,7 +82,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
     final info = ref.watch(accountDeletionInfoProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Delete account')),
+      appBar: AppBar(title: const AppText(AppString.deleteAccount)),
       body: info.when(
         loading: () => AppSkeletonList(
           semanticLabel: 'Loading',
@@ -101,8 +106,8 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
             return const Center(
               child: Padding(
                 padding: EdgeInsets.all(24),
-                child: Text(
-                  'This account cannot be deleted from the app.',
+                child: AppText(
+                  AppString.thisAccountCannotBeDeletedFrom,
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -111,17 +116,13 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              Text(
-                'Deleting your account signs you out on every device and '
-                'removes your name, email, mobile number, birth date, '
-                'nationality and gender. You cannot undo this.',
+              AppText(
+                AppString.deletingYourAccountSignsYouOut,
                 style: theme.textTheme.bodyMedium,
               ),
               const SizedBox(height: 12),
-              Text(
-                'Your bookings, payments, receipts and issued documents are '
-                'kept as government records, shown as "Deleted user". '
-                'Finish or cancel any active booking first.',
+              AppText(
+                AppString.yourBookingsPaymentsReceiptsAndIssued,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
                 ),
@@ -146,9 +147,9 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
                 )
               else
                 Text(
-                  'For your security, you must have signed in within the last '
-                  '${data.recentSignInMinutes} minutes. If not, sign out, '
-                  'sign in again with your text message code, and come back.',
+                  context.l10n.forYourSecurityYouMustHave(
+                    data.recentSignInMinutes,
+                  ),
                   style: theme.textTheme.bodySmall,
                 ),
               const SizedBox(height: 16),
@@ -171,9 +172,12 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
                   backgroundColor: theme.colorScheme.error,
                   foregroundColor: theme.colorScheme.onError,
                 ),
-                onPressed: _ready(data) ? () => _submit(data) : null,
+                onPressed: _ready(data) && !ref.watch(isOfflineProvider)
+                    ? () => _submit(data)
+                    : null,
                 child: Text(_busy ? 'Deleting...' : 'Delete my account'),
               ),
+              const OfflineActionNote(),
             ],
           );
         },

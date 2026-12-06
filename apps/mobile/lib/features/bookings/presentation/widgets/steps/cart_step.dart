@@ -7,6 +7,7 @@ import 'package:mobile/features/bookings/presentation/providers/booking_wizard_c
 import 'package:mobile/features/bookings/presentation/widgets/wizard_common.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// Step 4: the Services chosen so far. Add more, change a time, or remove one.
 class CartStep extends ConsumerWidget {
@@ -22,8 +23,8 @@ class CartStep extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Your services',
+        AppText(
+          AppString.yourServices,
           style: theme.textTheme.titleLarge?.copyWith(
             fontWeight: FontWeight.w700,
           ),
@@ -37,7 +38,7 @@ class CartStep extends ConsumerWidget {
           const SizedBox(height: AppSpacing.s16),
         ],
         if (cart.isEmpty)
-          const Text('No services added yet.')
+          const AppText(AppString.noServicesAddedYet)
         else
           for (final item in cart)
             Padding(
@@ -51,9 +52,10 @@ class CartStep extends ConsumerWidget {
         if (cart.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.s4),
           Text(
-            'Total ${formatPesos(cartTotalCentavos(cart))} for '
-            '${cart.length} ${cart.length == 1 ? 'service' : 'services'}, '
-            'paid once.',
+            context.l10n.cartTotalForServices(
+              formatPesos(cartTotalCentavos(cart)),
+              cart.length,
+            ),
             style: theme.textTheme.bodyLarge?.copyWith(
               fontWeight: FontWeight.w600,
             ),
@@ -64,11 +66,11 @@ class CartStep extends ConsumerWidget {
           AppButton(
             onPressed: controller.addAnotherService,
             isSecondary: true,
-            child: const Text('Add another service'),
+            child: const AppText(AppString.addAnotherService),
           )
         else
           Text(
-            'You can book up to $kMaxBookingItems services in one checkout.',
+            context.l10n.youCanBookUpToServices(kMaxBookingItems),
             style: theme.textTheme.bodyMedium,
           ),
         WizardActions(
@@ -139,7 +141,10 @@ class _CartItemCard extends StatelessWidget {
                 child: Text(slot == null ? 'Choose a new time' : 'Change time'),
               ),
               const SizedBox(width: AppSpacing.s8),
-              TextButton(onPressed: onRemove, child: const Text('Remove')),
+              TextButton(
+                onPressed: onRemove,
+                child: const AppText(AppString.remove),
+              ),
             ],
           ),
         ],

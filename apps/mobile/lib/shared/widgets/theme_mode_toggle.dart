@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile/core/theme/theme_provider.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// A simple switch widget for toggling between light and dark mode.
 ///
@@ -142,17 +143,17 @@ class ThemeModeSegmentedButton extends ConsumerWidget {
         ButtonSegment<ThemeMode>(
           value: ThemeMode.system,
           icon: showIcons ? const Icon(Icons.brightness_auto) : null,
-          label: showLabels ? const Text('System') : null,
+          label: showLabels ? const AppText(AppString.system) : null,
         ),
         ButtonSegment<ThemeMode>(
           value: ThemeMode.light,
           icon: showIcons ? const Icon(Icons.light_mode) : null,
-          label: showLabels ? const Text('Light') : null,
+          label: showLabels ? const AppText(AppString.light) : null,
         ),
         ButtonSegment<ThemeMode>(
           value: ThemeMode.dark,
           icon: showIcons ? const Icon(Icons.dark_mode) : null,
-          label: showLabels ? const Text('Dark') : null,
+          label: showLabels ? const AppText(AppString.dark) : null,
         ),
       ],
       selected: {themeMode},
@@ -185,7 +186,7 @@ class ThemeModeDropdown extends ConsumerWidget {
             children: [
               Icon(Icons.brightness_auto, size: 20),
               SizedBox(width: 8),
-              Text('System'),
+              AppText(AppString.system),
             ],
           ),
         ),
@@ -196,7 +197,7 @@ class ThemeModeDropdown extends ConsumerWidget {
             children: [
               Icon(Icons.light_mode, size: 20),
               SizedBox(width: 8),
-              Text('Light'),
+              AppText(AppString.light),
             ],
           ),
         ),
@@ -207,7 +208,7 @@ class ThemeModeDropdown extends ConsumerWidget {
             children: [
               Icon(Icons.dark_mode, size: 20),
               SizedBox(width: 8),
-              Text('Dark'),
+              AppText(AppString.dark),
             ],
           ),
         ),
@@ -252,7 +253,7 @@ class ThemeModePopupMenu extends ConsumerWidget {
           value: ThemeMode.system,
           child: ListTile(
             leading: Icon(Icons.brightness_auto),
-            title: Text('System'),
+            title: AppText(AppString.system),
             contentPadding: EdgeInsets.zero,
             visualDensity: VisualDensity.compact,
           ),
@@ -261,7 +262,7 @@ class ThemeModePopupMenu extends ConsumerWidget {
           value: ThemeMode.light,
           child: ListTile(
             leading: Icon(Icons.light_mode),
-            title: Text('Light'),
+            title: AppText(AppString.light),
             contentPadding: EdgeInsets.zero,
             visualDensity: VisualDensity.compact,
           ),
@@ -270,7 +271,7 @@ class ThemeModePopupMenu extends ConsumerWidget {
           value: ThemeMode.dark,
           child: ListTile(
             leading: Icon(Icons.dark_mode),
-            title: Text('Dark'),
+            title: AppText(AppString.dark),
             contentPadding: EdgeInsets.zero,
             visualDensity: VisualDensity.compact,
           ),
@@ -299,7 +300,7 @@ class ThemeModeListTile extends ConsumerWidget {
 
     return ListTile(
       leading: Icon(icon),
-      title: const Text('Theme Mode'),
+      title: const AppText(AppString.themeMode),
       subtitle: Text(displayName),
       trailing: Icon(
         Icons.chevron_right,
@@ -323,8 +324,8 @@ class ThemeModeListTile extends ConsumerWidget {
             children: [
               Padding(
                 padding: const EdgeInsets.all(16),
-                child: Text(
-                  'Select Theme Mode',
+                child: AppText(
+                  AppString.selectThemeMode,
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),

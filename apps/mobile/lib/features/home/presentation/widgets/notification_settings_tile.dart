@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:mobile/services/notifications/notification_service.dart';
 import 'package:mobile/shared/widgets/section_header.dart';
 import 'package:mobile/shared/widgets/settings_group.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// A Settings section that links to the OS notification settings, shown only
 /// while notifications are off.
@@ -62,8 +63,8 @@ class _NotificationSettingsTileState extends State<NotificationSettingsTile>
               type: MaterialType.transparency,
               child: ListTile(
                 leading: const Icon(Icons.notifications_off_outlined),
-                title: const Text('Turn on notifications'),
-                subtitle: const Text('Opens your device settings'),
+                title: const AppText(AppString.turnOnNotifications),
+                subtitle: const AppText(AppString.opensYourDeviceSettings),
                 trailing: Icon(
                   Icons.chevron_right,
                   color: Theme.of(

@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile/core/navigation/app_router.dart';
+import 'package:mobile/core/network/network_status.dart';
 import 'package:mobile/core/theme/app_styles.dart';
+import 'package:mobile/core/widgets/offline_banner.dart';
 import 'package:mobile/features/bookings/data/booking_format.dart';
 import 'package:mobile/features/bookings/data/booking_models.dart';
 import 'package:mobile/features/bookings/data/manila_time.dart';
@@ -21,6 +23,7 @@ import 'package:mobile/features/payments/presentation/screens/receipt_screen.dar
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
 import 'package:mobile/shared/widgets/app_states.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// One booking: its QR code, Services, payment, e-Receipt and documents.
 class TransactionDetailScreen extends ConsumerStatefulWidget {
@@ -71,7 +74,7 @@ class _TransactionDetailScreenState
     );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Booking')),
+      appBar: AppBar(title: const AppText(AppString.booking)),
       body: SafeArea(
         child: detail.when(
           // Laid out like the loaded page: QR card, then detail cards.
@@ -110,6 +113,12 @@ class _TransactionDetailScreenState
         !booking.payOnsite &&
         !r.fromCache &&
         (hold == null || hold.isAfter(DateTime.now()));
+    // Read-only offline (R023): a fresh page whose connection then drops
+    // keeps its actions in view, disabled, with a note.
+    final offline = ref.watch(isOfflineProvider);
+    final hasActions =
+        booking.status == 'pending_payment' ||
+        _reschedulable(booking).isNotEmpty;
 
     return [
       if (r.fromCache) ...[
@@ -131,24 +140,22 @@ class _TransactionDetailScreenState
       if (booking.status == 'pending_payment') ...[
         const SizedBox(height: AppSpacing.s12),
         if (booking.payOnsite)
-          Text(
-            'You chose to pay at the BOQ cashier. Arrive early: an unpaid '
-            'booking is cancelled shortly before its slot starts.',
+          AppText(
+            AppString.youChoseToPayAtThe,
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium,
           )
         else if (hold != null)
           Text(
-            'Pay by ${deadlineLabel(hold)} or the booking is cancelled and '
-            'the slot is released.',
+            context.l10n.payByOrTheBookingIs2(deadlineLabel(hold)),
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium,
           ),
         if (canPayNow) ...[
           const SizedBox(height: AppSpacing.s12),
           AppButton(
-            onPressed: () => _pay(booking),
-            child: const Text('Pay now'),
+            onPressed: offline ? null : () => _pay(booking),
+            child: const AppText(AppString.payNow),
           ),
         ],
         // Only an unpaid booking can be cancelled from the app; a paid one
@@ -159,8 +166,15 @@ class _TransactionDetailScreenState
             bookingId: booking.id,
             referenceNumber: booking.referenceNumber,
           ),
+          const OfflineActionNote(),
         ],
       ],
+      // A saved copy offers no Pay, Cancel or Reschedule; say why.
+      if (r.fromCache && hasActions)
+        OfflineActionNote(
+          show: true,
+          message: context.l10n.offlineSavedBookingActions,
+        ),
       const SectionTitle('Services'),
       AppCard(
         padding: const EdgeInsets.all(AppSpacing.s16),
@@ -217,6 +231,7 @@ class _TransactionDetailScreenState
   }
 
   List<Widget> _reschedule(BookingSummary booking) {
+    final offline = ref.watch(isOfflineProvider);
     return [
       const SectionTitle('Change a time'),
       AppCard(
@@ -228,14 +243,17 @@ class _TransactionDetailScreenState
               Padding(
                 padding: const EdgeInsets.only(bottom: AppSpacing.s8),
                 child: OutlinedButton.icon(
-                  onPressed: () => _openReschedule(booking, item),
+                  onPressed: offline
+                      ? null
+                      : () => _openReschedule(booking, item),
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size.fromHeight(AppSizes.minTapTarget),
                   ),
                   icon: const Icon(Icons.edit_calendar_outlined),
-                  label: Text('Reschedule ${item.serviceName}'),
+                  label: Text(context.l10n.reschedule2(item.serviceName)),
                 ),
               ),
+            const OfflineActionNote(),
           ],
         ),
       ),
@@ -301,7 +319,7 @@ class _TransactionDetailScreenState
                   receiptNumber: receipt.receiptNumber,
                 ),
               ),
-              child: const Text('View e-Receipt'),
+              child: const AppText(AppString.viewEReceipt),
             ),
           ],
         ),
@@ -361,7 +379,7 @@ class _DocumentRow extends StatelessWidget {
                 ),
                 if (validUntil != null)
                   Text(
-                    'Valid until ${dateLabel(validUntil)}',
+                    context.l10n.validUntil(dateLabel(validUntil)),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),

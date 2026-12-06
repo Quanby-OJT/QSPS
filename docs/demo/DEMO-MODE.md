@@ -9,16 +9,18 @@ every screen says so.
 
 | Variable               | Default                                                                 | Meaning                                                                                                     |
 | ---------------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `DEMO_MODE`            | off                                                                     | On only when the value is `true` or `1` (any letter case). Anything else, including unset or empty, is off. |
+| `DEMO_MODE`            | off                                                                     | On only when the value is `true` or `1` (any letter case, surrounding spaces ignored). Anything else, including unset or empty, is off. |
 | `DEMO_BANNER_TEXT`     | "DEMO MODE - payments and messages are simulated. No real money moves." | The banner wording.                                                                                         |
 | `DEMO_GATEWAY_SECRET`  | `local-demo-gateway-secret` (public)                                    | Signs the demo gateways' notifications and mock-checkout links.                                             |
 | `PAYMENT_FAKE_ENABLED` | off                                                                     | **Deprecated.** Registers the original `fake` gateway only, with a deprecation warning. Use `DEMO_MODE`.    |
 
-The rule is implemented three times, with no shared import, and must stay identical:
+The rule lives once, in `@repo/contracts` (`isDemoModeValue`, `packages/contracts/src/common/demo-mode.ts`), and every reader delegates to it:
 
 - `apps/backend/src/config/demo-mode.ts` (`isDemoModeValue`) — API: gateways, mock checkout, settlement generator, banner endpoint.
-- `packages/db/src/seed-guard.ts` — seeding (WT-B).
+- `packages/db/src/seed-guard.ts` (`isDemoMode`) — seeding (WT-B).
 - `packages/auth/src/demo-mode.ts` (`isDemoMode`) — demo SMS adapter and inbox (WT-D).
+
+Each reader's spec runs the same shared table (`DEMO_MODE_RULE_CASES`), so a reader that drifts fails its own tests.
 
 Set it per environment (for example in the demo server's environment or as
 `DEMO_MODE=true pnpm ...` for one run). It is deliberately not in any committed
@@ -109,11 +111,12 @@ Web: **Settlement reconciliation** (`/settlement-reconciliation`). API:
 
 | Who                       | Key                            | Can                                                 |
 | ------------------------- | ------------------------------ | --------------------------------------------------- |
-| Auditor, Super Admin      | `payments.reconciliation:read` | See the report, the imported files and their lines  |
+| Auditor, Module Admin, Super Admin | `payments.reconciliation:read` | See the report, the imported files and their lines  |
 | Module Admin, Super Admin | `payments.deposits:verify`     | Import a file, generate a demo file, resolve a line |
 
-Module Admin does not hold `payments.reconciliation:read` today, so it can
-import and resolve but not list. Granting it is a role-catalog change (WT-D).
+Module Admin holds both keys (the integration step granted it
+`payments.reconciliation:read`, migration
+`rbac_reconciliation_assessment_audit_grants`), so it can import, resolve and list.
 
 Demo walkthrough:
 

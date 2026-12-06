@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mobile/core/widgets/offline_banner.dart';
 import 'package:mobile/core/theme/app_styles.dart';
 import 'package:mobile/features/profile/data/account_failure.dart';
 import 'package:mobile/features/profile/data/account_repository.dart';
@@ -18,6 +19,9 @@ import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:mobile/shared/widgets/section_header.dart';
 import 'package:mobile/shared/widgets/settings_group.dart';
 import 'package:mobile/shared/widgets/status_chip.dart';
+import 'package:mobile/shared/widgets/app_form.dart';
+import 'package:mobile/core/widgets/demo_mode_banner.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// Wrong codes the server accepts for one texted code before it needs a new
 /// one.
@@ -36,7 +40,7 @@ class MobileNumberScreen extends ConsumerWidget {
     final state = ref.watch(smsSettingsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Mobile number and SMS')),
+      appBar: AppBar(title: const AppText(AppString.mobileNumberAndSms)),
       body: SafeArea(
         child: switch (state) {
           AsyncData(:final value) => _MobileNumberForm(settings: value),
@@ -116,9 +120,11 @@ class _MobileNumberFormState extends ConsumerState<_MobileNumberForm> {
   }
 
   Future<void> _send() async {
+    // Read-only offline mode (R023): saving needs the server.
+    if (!ensureOnline(context)) return;
     if (_sending || _resendIn > 0) return;
     FocusScope.of(context).unfocus();
-    if (!_numberFormKey.currentState!.validate()) return;
+    if (!AppForm.validateAndReveal(_numberFormKey)) return;
     final mobile = MobileNumber.normalize(_number.text)!;
 
     final saved = MobileNumber.normalize(_settings.mobile);
@@ -157,9 +163,11 @@ class _MobileNumberFormState extends ConsumerState<_MobileNumberForm> {
   }
 
   Future<void> _verify() async {
+    // Read-only offline mode (R023): saving needs the server.
+    if (!ensureOnline(context)) return;
     if (_verifying) return;
     setState(() => _codeError = null);
-    if (!_codeFormKey.currentState!.validate()) return;
+    if (!AppForm.validateAndReveal(_codeFormKey)) return;
 
     setState(() => _verifying = true);
     try {
@@ -248,19 +256,23 @@ class _MobileNumberFormState extends ConsumerState<_MobileNumberForm> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
+                  // Wraps the status under the number when the text is very
+                  // large.
+                  Wrap(
+                    spacing: AppSpacing.s8,
+                    runSpacing: AppSpacing.s8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    alignment: WrapAlignment.spaceBetween,
                     children: [
-                      Expanded(
-                        child: Text(
-                          savedNumber == null || savedNumber.isEmpty
-                              ? 'No number yet'
-                              : MobileNumber.display(
-                                  MobileNumber.normalize(savedNumber) ??
-                                      savedNumber,
-                                ),
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
+                      Text(
+                        savedNumber == null || savedNumber.isEmpty
+                            ? 'No number yet'
+                            : MobileNumber.display(
+                                MobileNumber.normalize(savedNumber) ??
+                                    savedNumber,
+                              ),
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                       StatusChip(
@@ -299,7 +311,7 @@ class _MobileNumberFormState extends ConsumerState<_MobileNumberForm> {
                     Icons.sms_outlined,
                     color: theme.colorScheme.primary,
                   ),
-                  title: const Text('SMS notifications'),
+                  title: const AppText(AppString.smsNotifications),
                   subtitle: Text(
                     verified
                         ? 'Booking and payment updates by text message.'
@@ -331,8 +343,8 @@ class _MobileNumberFormState extends ConsumerState<_MobileNumberForm> {
 
     return [
       const SizedBox(height: AppSpacing.s16),
-      Form(
-        key: _numberFormKey,
+      AppForm(
+        formKey: _numberFormKey,
         child: AppTextField(
           controller: _number,
           labelText: 'Mobile number',
@@ -366,12 +378,13 @@ class _MobileNumberFormState extends ConsumerState<_MobileNumberForm> {
       if (sent) ...[
         const SizedBox(height: AppSpacing.s24),
         Text(
-          'Enter the code we texted to ${MobileNumber.display(_sentTo!)}.',
+          context.l10n.enterTheCodeWeTextedTo(MobileNumber.display(_sentTo!)),
           style: theme.textTheme.bodyMedium,
         ),
+        const DemoSmsHint(),
         const SizedBox(height: AppSpacing.s8),
-        Form(
-          key: _codeFormKey,
+        AppForm(
+          formKey: _codeFormKey,
           child: AppTextField(
             controller: _code,
             labelText: 'Verification code',
@@ -420,7 +433,7 @@ class _MobileNumberFormState extends ConsumerState<_MobileNumberForm> {
         AppButton(
           onPressed: _verifying ? null : _verify,
           isLoading: _verifying,
-          child: const Text('Verify number'),
+          child: const AppText(AppString.verifyNumber),
         ),
       ],
     ];

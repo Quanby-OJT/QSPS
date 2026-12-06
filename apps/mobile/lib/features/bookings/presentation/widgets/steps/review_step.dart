@@ -7,6 +7,7 @@ import 'package:mobile/features/bookings/data/booking_models.dart';
 import 'package:mobile/features/bookings/presentation/providers/booking_wizard_controller.dart';
 import 'package:mobile/features/bookings/presentation/widgets/wizard_common.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// Step 6: every fee, the written policies, and the one confirm.
 class ReviewStep extends ConsumerWidget {
@@ -36,8 +37,8 @@ class ReviewStep extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Review your booking',
+        AppText(
+          AppString.reviewYourBooking,
           style: theme.textTheme.titleLarge?.copyWith(
             fontWeight: FontWeight.w700,
           ),
@@ -82,8 +83,9 @@ class ReviewStep extends ConsumerWidget {
           AppCard(
             padding: const EdgeInsets.all(AppSpacing.s16),
             child: Text(
-              'Answered for '
-              '${state.itemsWithForms.map((e) => e.item.serviceName).join(', ')}.',
+              context.l10n.answeredFor(
+                state.itemsWithForms.map((e) => e.item.serviceName).join(', '),
+              ),
               style: theme.textTheme.bodyMedium,
             ),
           ),
@@ -91,10 +93,8 @@ class ReviewStep extends ConsumerWidget {
         const SizedBox(height: AppSpacing.s16),
         _Policies(state: state),
         const SizedBox(height: AppSpacing.s16),
-        Text(
-          'Confirming reserves every slot above together, under one Reference '
-          'Number. You do not need to pay now, but an unpaid booking is held '
-          'for a limited time.',
+        AppText(
+          AppString.confirmingReservesEverySlotAboveTogether,
           style: theme.textTheme.bodyMedium?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -123,6 +123,7 @@ class ReviewStep extends ConsumerWidget {
           onNext: state.canConfirm ? () => controller.confirm() : null,
           isLoading: state.submitting,
           nextLabel: 'Confirm booking',
+          needsConnection: true,
         ),
       ],
     );
@@ -198,7 +199,7 @@ class _Policies extends ConsumerWidget {
           const SizedBox(height: AppSpacing.s8),
           OutlinedButton(
             onPressed: controller.retryPolicies,
-            child: const Text('Try again'),
+            child: const AppText(AppString.tryAgain),
           ),
         ],
       );
@@ -211,8 +212,8 @@ class _Policies extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Booking terms',
+        AppText(
+          AppString.bookingTerms,
           style: theme.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.w700,
           ),
@@ -290,13 +291,13 @@ class _PolicyCard extends StatelessWidget {
                 controlAffinity: ListTileControlAffinity.leading,
                 value: accepted,
                 onChanged: (value) => onAcceptedChanged(value ?? false),
-                title: Text('I have read and accept "${policy.title}".'),
+                title: Text(context.l10n.iHaveReadAndAccept(policy.title)),
               )
             else
               Padding(
                 padding: const EdgeInsets.only(top: AppSpacing.s8),
-                child: Text(
-                  'For your information.',
+                child: AppText(
+                  AppString.forYourInformation,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),

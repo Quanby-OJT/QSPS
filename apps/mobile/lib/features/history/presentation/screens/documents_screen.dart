@@ -12,6 +12,8 @@ import 'package:mobile/features/history/presentation/screens/document_screen.dar
 import 'package:mobile/features/history/presentation/widgets/history_widgets.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
 import 'package:mobile/shared/widgets/app_states.dart';
+import 'package:mobile/shared/widgets/app_motion.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// "My Documents": every document issued to the client, newest first.
 class DocumentsScreen extends ConsumerWidget {
@@ -37,7 +39,7 @@ class DocumentsScreen extends ConsumerWidget {
     );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('My Documents')),
+      appBar: AppBar(title: const AppText(AppString.myDocuments)),
       body: SafeArea(
         child: documents.when(
           loading: () => const AppSkeletonList(
@@ -134,19 +136,25 @@ class _DocumentCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 2),
-          Text(document.documentNumber, style: theme.textTheme.bodyLarge),
+          AppHero(
+            tag: AppHeroTags.document(document.id),
+            child: Text(
+              document.documentNumber,
+              style: theme.textTheme.bodyLarge,
+            ),
+          ),
           const SizedBox(height: AppSpacing.s8),
           Text(
             '${document.serviceName} · ${document.locationName}',
             style: muted,
           ),
           Text(
-            'Issued ${dateLabel(manilaDateKey(document.issuedAt))}',
+            context.l10n.issued(dateLabel(manilaDateKey(document.issuedAt))),
             style: muted,
           ),
           if (validUntil != null)
-            Text('Valid until ${dateLabel(validUntil)}', style: muted),
-          Text('Booking ${document.referenceNumber}', style: muted),
+            Text(context.l10n.validUntil(dateLabel(validUntil)), style: muted),
+          Text(context.l10n.booking2(document.referenceNumber), style: muted),
         ],
       ),
     );

@@ -180,6 +180,9 @@ export const ROLE_PERMISSIONS: Record<RoleName, readonly PermissionName[]> = {
 		...keysIn("bookings.all"),
 		...keysIn("reports"),
 		"payments.transactions:read",
+		// RON-293 (R212): System Admin approves assessments and exports the audit log.
+		"processing.assessments:approve",
+		"audit.logs:export",
 	],
 	"Module Admin": [
 		"users.accounts:read",
@@ -189,6 +192,8 @@ export const ROLE_PERMISSIONS: Record<RoleName, readonly PermissionName[]> = {
 		"settings.locations:manage",
 		"settings.services:manage",
 		"payments.deposits:verify",
+		// Integration (Ronnie's decision): the role that imports settlement files can also list them.
+		"payments.reconciliation:read",
 		...keysIn("bookings.all"),
 		"bookings.expedite:approve",
 		"bookings.vip:create",

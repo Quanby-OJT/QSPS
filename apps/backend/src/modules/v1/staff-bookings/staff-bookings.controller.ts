@@ -81,6 +81,21 @@ export class StaffBookingsController {
 		)
 	}
 
+	// RON-292: idempotent like the other overrides; an already-paid Booking is refused (409).
+	@RequirePermissions("bookings.all:override")
+	@UseInterceptors(IdempotencyInterceptor)
+	@Implement(v1.staffBookings.markPaid)
+	async markPaid(@Session() session?: UserSession) {
+		return implement(v1.staffBookings.markPaid).handler(async ({ input }) =>
+			this.staffBookingsService.markPaid(
+				input.bookingId,
+				input.reason,
+				actorId(session),
+				await this.scopeOf(session)
+			)
+		)
+	}
+
 	@RequirePermissions("bookings.all:override")
 	@UseInterceptors(IdempotencyInterceptor)
 	@Implement(v1.staffBookings.cancel)

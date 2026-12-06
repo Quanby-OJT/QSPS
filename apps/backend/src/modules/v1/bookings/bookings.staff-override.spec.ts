@@ -290,6 +290,45 @@ describe("BookingService staff reschedule and override (BKG-8)", () => {
 			}
 		)
 
+		// RON-291 (R113): turning client self-reschedule off never blocks staff.
+		itDb(
+			"still moves the item when booking.client_reschedule_enabled is off, while the client is refused",
+			async () => {
+				const policyOff = {
+					get: jest.fn((key: string) =>
+						Promise.resolve(
+							(
+								{
+									"booking.client_reschedule_enabled": false,
+									"booking.max_reschedules": 5,
+									"booking.reschedule_min_hours_before": 0,
+								} as Record<string, unknown>
+							)[key]
+						)
+					),
+				} as unknown as PolicyService
+				const offService = new BookingService(audit as unknown as AuditService, policyOff)
+				const oldSlot = await makeSlot({ bookedCount: 1 })
+				const newSlot = await makeSlot({ bookedCount: 0 })
+				const booking = await makeBooking("paid", [oldSlot.id])
+				const [item] = await itemsOf(booking.id)
+				const move = {
+					bookingId: booking.id,
+					bookingItemId: must(item).id,
+					scheduleSlotId: newSlot.id,
+				}
+
+				await expect(offService.rescheduleItem(move, fixture.clientId, NOW)).rejects.toMatchObject({
+					code: "CONFLICT",
+				})
+				expect((await itemsOf(booking.id))[0]).toMatchObject({ scheduleSlotId: oldSlot.id })
+
+				await offService.staffRescheduleItem({ ...move, reason: REASON }, fixture.staffId, NOW)
+
+				expect((await itemsOf(booking.id))[0]).toMatchObject({ scheduleSlotId: newSlot.id })
+			}
+		)
+
 		itDb("refuses a full, disabled or started slot, or another service's slot", async () => {
 			const oldSlot = await makeSlot({})
 			const full = await makeSlot({ capacity: 2, bookedCount: 2 })

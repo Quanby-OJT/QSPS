@@ -21,6 +21,12 @@ describe("CheckInSchema", () => {
 		})
 	})
 
+	it("accepts the legacy reference of an imported booking (MIG-3), upper-cased", () => {
+		expect(CheckInSchema.parse({ referenceNumber: " boq-2024-0001 " })).toEqual({
+			referenceNumber: "BOQ-2024-0001",
+		})
+	})
+
 	it("rejects anything that is not a Reference Number", () => {
 		expect(CheckInSchema.safeParse({ referenceNumber: "12345" }).success).toBe(false)
 		expect(CheckInSchema.safeParse({ referenceNumber: "" }).success).toBe(false)

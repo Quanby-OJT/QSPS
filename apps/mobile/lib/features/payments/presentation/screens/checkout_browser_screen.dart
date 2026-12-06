@@ -8,6 +8,7 @@ import 'package:mobile/shared/widgets/app_states.dart';
 import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// The provider's hosted checkout, inside the app.
 ///
@@ -198,7 +199,7 @@ class _CheckoutBrowserScreenState extends State<CheckoutBrowserScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Secure checkout'),
+          title: const AppText(AppString.secureCheckout),
           leading: IconButton(
             tooltip: 'Leave checkout',
             icon: const Icon(Icons.close),

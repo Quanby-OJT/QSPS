@@ -280,6 +280,60 @@ describe("ProcessingService", () => {
 			expect(bookingService.checkInItems).toHaveBeenCalledWith(tx, 31, 3, "staff-1")
 		})
 
+		// Integration: an imported (MIG-3) booking keeps its legacy reference. GET
+		// /processing/items/{id} answered 500 because the response failed the
+		// contract's reference check; the same ProcessingItem shape is checked here.
+		it("checks in a booking imported with a legacy reference, and its item passes the contract", async () => {
+			const legacyRow = {
+				...detailRow,
+				referenceNumber: "BOQ-2024-0001",
+				documentType: null,
+				autoIssue: false,
+			}
+			selects([{ id: 31 }], [{ locationId: 2 }], [legacyRow], [])
+			bookingService.checkInItems.mockResolvedValue({
+				ok: true,
+				bookingItemIds: [44],
+				checkedInIds: [44],
+			})
+
+			const result = await processingService.checkIn(
+				{ referenceNumber: "BOQ-2024-0001" },
+				"staff-1",
+				MANILA_SCOPE
+			)
+
+			expect(result.items[0]?.booking.referenceNumber).toBe("BOQ-2024-0001")
+			const { CheckInResponseSchema } = jest.requireActual<{
+				CheckInResponseSchema: { safeParse: (value: unknown) => { success: boolean } }
+			}>("../../../../../../packages/contracts/src/modules/v1/processing/processing.schema")
+			expect(CheckInResponseSchema.safeParse(result).success).toBe(true)
+			expect(
+				CheckInResponseSchema.safeParse({
+					items: [
+						{
+							...result.items[0],
+							booking: { ...result.items[0]?.booking, referenceNumber: "QSPS-261117-AB12CD" },
+						},
+					],
+				}).success
+			).toBe(true)
+		})
+
+		it.each(["BOQ-2024-0001", "QSPS-261117-ZZZZZZ"])(
+			"answers 404, not 500, for an unknown reference %s",
+			async referenceNumber => {
+				selects([])
+
+				await expect(
+					processingService.checkIn({ referenceNumber }, "staff-1", MANILA_SCOPE)
+				).rejects.toMatchObject({
+					code: "NOT_FOUND",
+					message: `No booking has the reference number ${referenceNumber}`,
+				})
+			}
+		)
+
 		it("refuses a Manila-only officer at Cebu and audits the denial (RON-252 AC3)", async () => {
 			selects([{ id: 31 }], [{ locationId: 3 }])
 

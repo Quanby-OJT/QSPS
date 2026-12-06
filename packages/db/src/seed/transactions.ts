@@ -26,7 +26,12 @@ import {
 } from "../schema.js"
 import { writeSeedAuditEntries, type SeedAuditEntry } from "./audit.js"
 import type { SeedContext, SeedModule, SeedTx } from "./context.js"
-import { buildSeedPayment, type SeedPaymentStatus } from "./payments.js"
+import {
+	buildSeedPayment,
+	DEMO_CHANNEL_PROVIDERS,
+	seedTransactionNumber,
+	type SeedPaymentStatus,
+} from "./payments.js"
 import { SeedRandom, stableReferenceSuffix } from "./random.js"
 import {
 	BASE_ADMIN_ID,
@@ -677,8 +682,12 @@ async function writeBooking(run: Run, plan: BookingPlan): Promise<number> {
 						amountCentavos: totalCentavos + fee,
 						convenienceFeeCentavos: fee,
 						channelCode: payment.channel ?? "gcash",
-						providerCode: "fake",
-						referenceKey: `seed-${referenceNumber}-${index + 1}`,
+						providerCode: DEMO_CHANNEL_PROVIDERS[payment.channel ?? "gcash"],
+						referenceKey: seedTransactionNumber(
+							payment.channel ?? "gcash",
+							yymmdd(manilaDayOf(payment.at)),
+							`${referenceNumber}-${index + 1}`
+						),
 						status: payment.status,
 						createdAt: payment.at,
 						needsReview: payment.needsReview,
@@ -731,7 +740,7 @@ async function writeBooking(run: Run, plan: BookingPlan): Promise<number> {
 		if (payment.kind === "gateway" && payment.status !== "initiated") {
 			await tx.insert(paymentEvents).values({
 				paymentId: written.id,
-				providerCode: "fake",
+				providerCode: row.providerCode,
 				providerEventId: `seed-${referenceNumber}-${index + 1}`,
 				payload: {
 					type: `payment.${paid ? "succeeded" : payment.status}`,
@@ -1816,7 +1825,7 @@ function authAndConfigurationAudit(run: Run): void {
 			createdAt: new Date(configuredAt.getTime() + (30 + index) * MINUTE),
 		})
 	}
-	for (const [index, code] of ["gcash", "maya", "card"].entries()) {
+	for (const [index, code] of (["gcash", "maya", "card"] as const).entries()) {
 		run.audit.push({
 			key: `payment_channel.update:${code}`,
 			domain: "payments",
@@ -1824,7 +1833,7 @@ function authAndConfigurationAudit(run: Run): void {
 			actorId: BASE_ADMIN_ID,
 			targetType: "payment_channel",
 			targetId: code,
-			newValue: { providerCode: "fake" },
+			newValue: { providerCode: DEMO_CHANNEL_PROVIDERS[code] },
 			createdAt: new Date(configuredAt.getTime() + (60 + index) * MINUTE),
 		})
 	}

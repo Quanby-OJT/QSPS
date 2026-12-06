@@ -8,6 +8,8 @@ import 'package:mobile/features/bookings/data/form_answers.dart';
 import 'package:mobile/features/bookings/presentation/providers/bookings_providers.dart';
 import 'package:mobile/features/bookings/presentation/widgets/questions/question_field_data.dart';
 import 'package:mobile/features/bookings/presentation/widgets/questions/question_scaffold.dart';
+import 'package:mobile/shared/widgets/app_text_field.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 String _textOf(Object? value) =>
     value is String || value is num ? value.toString() : '';
@@ -44,11 +46,9 @@ class _TextQuestionState extends State<TextQuestion> {
         maxLength: kMaxTextAnswerLength,
         maxLines: null,
         textCapitalization: TextCapitalization.sentences,
-        decoration: InputDecoration(
-          border: const OutlineInputBorder(),
-          errorText: data.error == null ? null : '',
-          errorStyle: AppTypography.hiddenErrorStyle,
-        ),
+        scrollPadding: AppTextField.defaultScrollPadding,
+        onTapOutside: (_) => FocusScope.of(context).unfocus(),
+        decoration: questionInputDecoration(hasError: data.error != null),
         onChanged: data.onChanged,
       ),
     );
@@ -91,11 +91,10 @@ class _NumberQuestionState extends State<NumberQuestion> {
         inputFormatters: [
           FilteringTextInputFormatter.allow(RegExp(r'[0-9.\-]')),
         ],
-        decoration: InputDecoration(
-          border: const OutlineInputBorder(),
-          errorText: data.error == null ? null : '',
-          errorStyle: AppTypography.hiddenErrorStyle,
-        ),
+        textInputAction: TextInputAction.done,
+        scrollPadding: AppTextField.defaultScrollPadding,
+        onTapOutside: (_) => FocusScope.of(context).unfocus(),
+        decoration: questionInputDecoration(hasError: data.error != null),
         // A number when it reads as one; the typed text otherwise, so the
         // check can say "Enter a number".
         onChanged: (text) => data.onChanged(
@@ -156,12 +155,11 @@ class _DateQuestionState extends State<DateQuestion> {
         controller: _controller,
         readOnly: true,
         onTap: _pick,
-        decoration: InputDecoration(
+        scrollPadding: AppTextField.defaultScrollPadding,
+        decoration: questionInputDecoration(
+          hasError: data.error != null,
           hintText: 'Choose a date',
-          border: const OutlineInputBorder(),
           suffixIcon: const Icon(Icons.calendar_today_outlined),
-          errorText: data.error == null ? null : '',
-          errorStyle: AppTypography.hiddenErrorStyle,
         ),
       ),
     );
@@ -184,8 +182,8 @@ class YesNoQuestion extends StatelessWidget {
         emptySelectionAllowed: true,
         showSelectedIcon: false,
         segments: const [
-          ButtonSegment(value: true, label: Text('Yes')),
-          ButtonSegment(value: false, label: Text('No')),
+          ButtonSegment(value: true, label: AppText(AppString.yes)),
+          ButtonSegment(value: false, label: AppText(AppString.no)),
         ],
         selected: value is bool ? {value} : <bool>{},
         onSelectionChanged: (selection) =>
@@ -352,8 +350,8 @@ class _FileQuestionState extends ConsumerState<FileQuestion> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'PDF, JPG or PNG, up to 5 MB.',
+          AppText(
+            AppString.pdfJpgOrPngUpTo,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -363,19 +361,19 @@ class _FileQuestionState extends ConsumerState<FileQuestion> {
             const Row(
               children: [
                 SizedBox(
-                  height: 18,
-                  width: 18,
+                  height: AppSizes.iconSmall,
+                  width: AppSizes.iconSmall,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 ),
                 SizedBox(width: AppSpacing.s8),
-                Text('Uploading'),
+                AppText(AppString.uploading),
               ],
             )
           else if (attached)
             Row(
               children: [
-                const Icon(Icons.attach_file, size: 18),
-                const SizedBox(width: 4),
+                const Icon(Icons.attach_file, size: AppSizes.iconSmall),
+                const SizedBox(width: AppSpacing.s4),
                 Expanded(
                   child: Text(
                     data.fileName ?? 'Your file',
@@ -384,7 +382,7 @@ class _FileQuestionState extends ConsumerState<FileQuestion> {
                 ),
                 TextButton(
                   onPressed: () => data.onChanged(null),
-                  child: const Text('Remove'),
+                  child: const AppText(AppString.remove),
                 ),
               ],
             )
@@ -392,16 +390,11 @@ class _FileQuestionState extends ConsumerState<FileQuestion> {
             OutlinedButton.icon(
               onPressed: _choose,
               icon: const Icon(Icons.upload_file),
-              label: const Text('Choose a file'),
+              label: const AppText(AppString.chooseAFile),
             ),
           if (_problem != null) ...[
-            const SizedBox(height: 4),
-            Text(
-              _problem!,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.error,
-              ),
-            ),
+            const SizedBox(height: AppSpacing.s4),
+            QuestionError(message: _problem!),
           ],
         ],
       ),

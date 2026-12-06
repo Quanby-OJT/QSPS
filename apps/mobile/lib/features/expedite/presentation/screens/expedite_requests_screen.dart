@@ -14,6 +14,9 @@ import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
 import 'package:mobile/shared/widgets/app_states.dart';
 import 'package:mobile/shared/widgets/status_chip.dart';
+import 'package:mobile/shared/layout/app_layout.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
+import 'package:mobile/features/bookings/presentation/widgets/book_launcher.dart';
 
 /// "Expedite requests": what expedite is, whether it is open, a way to ask,
 /// and the status of every request sent.
@@ -38,7 +41,7 @@ class ExpediteRequestsScreen extends ConsumerWidget {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Expedite requests')),
+      appBar: AppBar(title: const AppText(AppString.expediteRequests)),
       body: SafeArea(
         child: switch (requests) {
           AsyncData(:final value) when value.failed => ErrorState(
@@ -47,7 +50,7 @@ class ExpediteRequestsScreen extends ConsumerWidget {
           ),
           AsyncData(:final value) => AppRefreshList(
             onRefresh: refresh,
-            padding: const EdgeInsets.all(AppSpacing.s16),
+            padding: contentPadding(context, side: AppSpacing.s16),
             children: [
               _Intro(
                 enabled: enabled.value,
@@ -120,16 +123,15 @@ class _Intro extends StatelessWidget {
     } else if (setting.data != true) {
       action = const ExpediteClosedNotice();
     } else if (hasPending) {
-      action = Text(
-        'You already have a request waiting for a decision. You can send '
-        'another one once BOQ staff have decided.',
+      action = AppText(
+        AppString.youAlreadyHaveARequestWaiting,
         style: theme.textTheme.bodyMedium,
       );
     } else {
       action = AppButton(
         onPressed: onNewRequest,
         icon: Icons.bolt_outlined,
-        child: const Text('Request an expedite'),
+        child: const AppText(AppString.requestAnExpedite),
       );
     }
 
@@ -138,17 +140,15 @@ class _Intro extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'Need a date with no open slot?',
+          AppText(
+            AppString.needADateWithNoOpen,
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: AppSpacing.s8),
-          Text(
-            'Ask BOQ to fit you in, for example before urgent travel. Staff '
-            'review each request. If it is approved you get a booking in a '
-            'slot, which you then pay for like any other booking.',
+          AppText(
+            AppString.askBoqToFitYouIn,
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -208,8 +208,8 @@ class ExpediteClosedNotice extends StatelessWidget {
                       padding: EdgeInsets.zero,
                       minimumSize: const Size(0, AppSizes.minTapTarget),
                     ),
-                    onPressed: () => context.push(AppRoutes.book),
-                    child: const Text('Book an open slot'),
+                    onPressed: () => openBooking(context),
+                    child: const AppText(AppString.bookAnOpenSlot),
                   ),
                 ],
               ),
@@ -281,8 +281,10 @@ class ExpediteRequestCard extends StatelessWidget {
           Text(request.referenceNumber, style: muted),
           const SizedBox(height: AppSpacing.s8),
           Text(
-            'Asked for ${dateLabel(request.requestedDate)} at '
-            '${request.locationName}',
+            context.l10n.askedForAt(
+              dateLabel(request.requestedDate),
+              request.locationName,
+            ),
             style: theme.textTheme.bodyMedium,
           ),
           const SizedBox(height: AppSpacing.s4),
@@ -308,16 +310,15 @@ class ExpediteRequestCard extends StatelessWidget {
           ],
           if (request.phase == ExpeditePhase.pending) ...[
             const SizedBox(height: AppSpacing.s8),
-            Text(
-              'BOQ staff will review your request. You will be notified of '
-              'the decision.',
+            AppText(
+              AppString.boqStaffWillReviewYourRequest,
               style: theme.textTheme.bodyMedium,
             ),
           ],
           if (rejection != null && request.phase == ExpeditePhase.rejected) ...[
             const SizedBox(height: AppSpacing.s8),
             Text(
-              'Reason: $rejection',
+              context.l10n.reason(rejection),
               style: theme.textTheme.bodyMedium?.copyWith(
                 fontWeight: FontWeight.w600,
               ),
@@ -327,8 +328,9 @@ class ExpediteRequestCard extends StatelessWidget {
             if (slot != null) ...[
               const SizedBox(height: AppSpacing.s8),
               Text(
-                'Booked for '
-                '${slotDetail(request.locationName, slot.startsAt, slot.endsAt)}',
+                context.l10n.bookedFor(
+                  slotDetail(request.locationName, slot.startsAt, slot.endsAt),
+                ),
                 style: theme.textTheme.bodyMedium?.copyWith(
                   fontWeight: FontWeight.w600,
                 ),
@@ -337,8 +339,10 @@ class ExpediteRequestCard extends StatelessWidget {
             if (request.awaitsPayment && hold != null) ...[
               const SizedBox(height: AppSpacing.s4),
               Text(
-                'Pay ${formatPesos(request.feeCentavos)} by '
-                '${deadlineLabel(hold)} to keep this slot.',
+                context.l10n.payByToKeepThisSlot(
+                  formatPesos(request.feeCentavos),
+                  deadlineLabel(hold),
+                ),
                 style: theme.textTheme.bodyMedium,
               ),
             ],
@@ -354,7 +358,7 @@ class ExpediteRequestCard extends StatelessWidget {
           ],
           const SizedBox(height: AppSpacing.s8),
           Text(
-            'Sent ${dateLabel(manilaDateKey(request.createdAt))}',
+            context.l10n.sent(dateLabel(manilaDateKey(request.createdAt))),
             style: muted,
           ),
         ],

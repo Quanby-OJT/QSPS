@@ -75,4 +75,16 @@ export const staffBookingsContract = {
 		})
 		.input(StaffOverrideSchema)
 		.output(StaffBookingSchema),
+
+	markPaid: oc
+		.route({
+			method: "POST",
+			path: "/staff/bookings/{bookingId}/mark-paid",
+			summary: "Mark a booking paid by hand",
+			description:
+				"Override (RON-292, R210): a Booking still waiting for payment is paid with a manual Payment (provider and channel manual, never simulated) for its total, confirmed through the normal payment path, so the Booking becomes paid, the e-Receipt is issued and the client is notified. Refused with 409 when the Booking is already paid (no second payment) or in another state that cannot be paid. The reason is required. Audited with the actor, reason and old and new status. Needs bookings.all:override.",
+			tags: ["Staff bookings"],
+		})
+		.input(StaffOverrideSchema)
+		.output(StaffBookingSchema),
 }

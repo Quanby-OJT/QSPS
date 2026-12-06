@@ -5,6 +5,7 @@ import 'package:mobile/core/theme/app_colors.dart';
 import 'package:mobile/core/theme/app_styles.dart';
 import 'package:mobile/features/onboarding/presentation/providers/onboarding_provider.dart';
 import 'package:mobile/shared/widgets/brand_logo.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// One onboarding page: what the app does, in the order a client does it.
 @immutable
@@ -78,8 +79,8 @@ class OnboardingScreen extends ConsumerWidget {
           _buildPage(context, page, index),
       ],
       showSkipButton: true,
-      skip: Text(
-        'Skip',
+      skip: AppText(
+        AppString.skip,
         style: theme.textTheme.labelLarge?.copyWith(
           color: scheme.onSurfaceVariant,
           fontWeight: FontWeight.w600,
@@ -109,8 +110,8 @@ class OnboardingScreen extends ConsumerWidget {
           color: scheme.primary,
           borderRadius: AppRadii.pillRadius,
         ),
-        child: Text(
-          'Get started',
+        child: AppText(
+          AppString.getStarted,
           style: theme.textTheme.labelLarge?.copyWith(
             color: scheme.onPrimary,
             fontWeight: FontWeight.w700,
@@ -151,7 +152,7 @@ class OnboardingScreen extends ConsumerWidget {
         child: Column(
           children: [
             Text(
-              'Step ${index + 1} of ${pages.length}',
+              context.l10n.stepOf2(index + 1, pages.length),
               style: theme.textTheme.labelLarge?.copyWith(
                 color: theme.colorScheme.primary,
                 fontWeight: FontWeight.w700,
@@ -208,8 +209,8 @@ class _BrandHeader extends StatelessWidget {
       children: [
         const BrandLogo(size: 32),
         const SizedBox(width: AppSpacing.s8),
-        Text(
-          'Bureau of Quarantine',
+        AppText(
+          AppString.bureauOfQuarantine,
           style: theme.textTheme.titleSmall?.copyWith(
             fontWeight: FontWeight.w700,
             color: theme.colorScheme.onSurface,

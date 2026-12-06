@@ -5,6 +5,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:mobile/core/constants/posthog_constants.dart';
 import 'package:mobile/core/constants/sentry_constants.dart';
 import 'package:mobile/core/debug/design_system_screen.dart';
+import 'package:mobile/core/navigation/app_page.dart';
 import 'package:mobile/core/widgets/startup_screen.dart';
 import 'package:mobile/features/announcements/presentation/providers/announcement_flow_provider.dart';
 import 'package:mobile/features/announcements/presentation/screens/announcement_screen.dart';
@@ -48,6 +49,7 @@ import 'package:mobile/features/onboarding/presentation/screens/onboarding_scree
 import 'package:mobile/services/analytics/analytics_screens.dart';
 import 'package:posthog_flutter/posthog_flutter.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 part 'app_router.g.dart';
 
@@ -351,181 +353,210 @@ GoRouter appRouter(Ref ref) {
     routes: [
       GoRoute(
         path: AppRoutes.startup,
-        builder: (context, state) => const StartupScreen(),
+        pageBuilder: (context, state) => appPage(state, const StartupScreen()),
       ),
       GoRoute(
         path: AppRoutes.onboarding,
-        builder: (context, state) => const OnboardingScreen(),
+        pageBuilder: (context, state) =>
+            appPage(state, const OnboardingScreen()),
       ),
       GoRoute(
         path: AppRoutes.login,
-        builder: (context, state) => const LoginScreen(),
+        pageBuilder: (context, state) => appPage(state, const LoginScreen()),
       ),
       GoRoute(
         path: AppRoutes.register,
-        builder: (context, state) => const RegisterScreen(),
+        pageBuilder: (context, state) => appPage(state, const RegisterScreen()),
       ),
       GoRoute(
         path: AppRoutes.checkEmail,
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final email = state.extra;
-          return CheckEmailScreen(email: email is String ? email : null);
+          return appPage(
+            state,
+            CheckEmailScreen(email: email is String ? email : null),
+          );
         },
       ),
       GoRoute(
         path: AppRoutes.unlock,
-        builder: (context, state) => const UnlockScreen(),
+        pageBuilder: (context, state) => appPage(state, const UnlockScreen()),
       ),
       GoRoute(
         path: AppRoutes.deleteAccount,
-        builder: (context, state) => const DeleteAccountScreen(),
+        pageBuilder: (context, state) =>
+            appPage(state, const DeleteAccountScreen()),
       ),
       GoRoute(
         path: AppRoutes.help,
-        builder: (context, state) => const HelpScreen(),
+        pageBuilder: (context, state) => appPage(state, const HelpScreen()),
       ),
       GoRoute(
         path: AppRoutes.book,
-        builder: (context, state) => const BookingWizardScreen(),
+        pageBuilder: appPageBuilder(
+          (context, state) => const BookingWizardScreen(),
+        ),
       ),
       GoRoute(
         path: AppRoutes.reschedule,
-        builder: (context, state) {
+        pageBuilder: appPageBuilder((context, state) {
           final args = state.extra;
           if (args is! RescheduleArgs) {
             return const Scaffold(
-              body: Center(child: Text('Nothing to reschedule')),
+              body: Center(child: AppText(AppString.nothingToReschedule)),
             );
           }
           return RescheduleScreen(args: args);
-        },
+        }),
       ),
       GoRoute(
         path: AppRoutes.pay,
-        builder: (context, state) {
+        pageBuilder: appPageBuilder((context, state) {
           final args = state.extra;
           if (args is! PayArgs) {
-            return const Scaffold(body: Center(child: Text('Nothing to pay')));
+            return const Scaffold(
+              body: Center(child: AppText(AppString.nothingToPay)),
+            );
           }
           return PaymentScreen(args: args);
-        },
+        }),
       ),
       GoRoute(
         path: AppRoutes.checkout,
-        builder: (context, state) {
+        pageBuilder: appPageBuilder((context, state) {
           final args = state.extra;
           if (args is! CheckoutArgs) {
-            return const Scaffold(body: Center(child: Text('Nothing to pay')));
+            return const Scaffold(
+              body: Center(child: AppText(AppString.nothingToPay)),
+            );
           }
           return CheckoutBrowserScreen(args: args);
-        },
+        }),
       ),
       GoRoute(
         path: AppRoutes.receipt,
-        builder: (context, state) {
+        pageBuilder: appPageBuilder((context, state) {
           final args = state.extra;
           if (args is! ReceiptArgs) {
             return const Scaffold(
-              body: Center(child: Text('No e-Receipt to show')),
+              body: Center(child: AppText(AppString.noEReceiptToShow)),
             );
           }
           return ReceiptScreen(args: args);
-        },
+        }),
       ),
       ...expediteRoutes,
       GoRoute(
         path: AppRoutes.scan,
-        builder: (context, state) => const ScannerScreen(),
+        pageBuilder: appPageBuilder((context, state) => const ScannerScreen()),
       ),
       GoRoute(
         path: AppRoutes.verifyByNumber,
-        builder: (context, state) => const VerifyByNumberScreen(),
+        pageBuilder: appPageBuilder(
+          (context, state) => const VerifyByNumberScreen(),
+        ),
       ),
       GoRoute(
         path: AppRoutes.verification,
-        builder: (context, state) {
+        pageBuilder: appPageBuilder((context, state) {
           final args = state.extra;
           if (args is! VerificationArgs) {
             return const Scaffold(
-              body: Center(child: Text('Nothing to verify')),
+              body: Center(child: AppText(AppString.nothingToVerify)),
             );
           }
           return VerificationScreen(args: args);
-        },
+        }),
       ),
       GoRoute(
         path: AppRoutes.documents,
-        builder: (context, state) => const DocumentsScreen(),
+        pageBuilder: appPageBuilder(
+          (context, state) => const DocumentsScreen(),
+        ),
       ),
       GoRoute(
         path: AppRoutes.document,
-        builder: (context, state) {
+        pageBuilder: appPageBuilder((context, state) {
           final args = state.extra;
           if (args is! DocumentArgs) {
             return const Scaffold(
-              body: Center(child: Text('No document to show')),
+              body: Center(child: AppText(AppString.noDocumentToShow)),
             );
           }
           return DocumentScreen(args: args);
-        },
+        }),
       ),
       GoRoute(
         path: AppRoutes.transactions,
-        builder: (context, state) => const TransactionsScreen(),
+        pageBuilder: appPageBuilder(
+          (context, state) => const TransactionsScreen(),
+        ),
       ),
       GoRoute(
         path: AppRoutes.transactionDetail,
-        builder: (context, state) {
+        pageBuilder: appPageBuilder((context, state) {
           final bookingId = int.tryParse(
             state.pathParameters['bookingId'] ?? '',
           );
           if (bookingId == null) {
             return const Scaffold(
-              body: Center(child: Text('Booking not found')),
+              body: Center(child: AppText(AppString.bookingNotFound)),
             );
           }
           return TransactionDetailScreen(bookingId: bookingId);
-        },
+        }),
       ),
       GoRoute(
         path: AppRoutes.paymentReturn,
-        builder: (context, state) => PaymentReturnScreen(
-          paymentId: paymentIdFrom(state.uri.queryParameters['paymentId']),
+        pageBuilder: appPageBuilder(
+          (context, state) => PaymentReturnScreen(
+            paymentId: paymentIdFrom(state.uri.queryParameters['paymentId']),
+          ),
         ),
       ),
       GoRoute(
         path: AppRoutes.announcement,
-        builder: (context, state) => const AnnouncementScreen(),
+        pageBuilder: (context, state) =>
+            appPage(state, const AnnouncementScreen()),
       ),
       GoRoute(
         path: AppRoutes.updateRequired,
-        builder: (context, state) => const UpdateRequiredScreen(),
+        pageBuilder: (context, state) =>
+            appPage(state, const UpdateRequiredScreen()),
       ),
       GoRoute(
         path: AppRoutes.completeProfile,
-        builder: (context, state) => const CompleteProfileScreen(),
+        pageBuilder: appPageBuilder(
+          (context, state) => const CompleteProfileScreen(),
+        ),
       ),
       GoRoute(
         path: AppRoutes.privacyConsent,
-        builder: (context, state) => const PrivacyConsentScreen(),
+        pageBuilder: appPageBuilder(
+          (context, state) => const PrivacyConsentScreen(),
+        ),
       ),
       GoRoute(
         path: AppRoutes.twoFactor,
-        builder: (context, state) => const TwoFactorScreen(),
+        pageBuilder: appPageBuilder(
+          (context, state) => const TwoFactorScreen(),
+        ),
       ),
       GoRoute(
         path: AppRoutes.forgotPassword,
-        builder: (context, state) => const ForgotPasswordScreen(),
+        pageBuilder: (context, state) =>
+            appPage(state, const ForgotPasswordScreen()),
       ),
       GoRoute(
         path: AppRoutes.home,
-        builder: (context, state) => const HomeScreen(),
+        pageBuilder: (context, state) => appPage(state, const HomeScreen()),
       ),
       ...accountRoutes,
       if (kDebugMode)
         GoRoute(
           path: AppRoutes.designSystem,
-          builder: (context, state) => const DesignSystemScreen(),
+          pageBuilder: (context, state) =>
+              appPage(state, const DesignSystemScreen()),
         ),
     ],
     errorBuilder: (context, state) =>

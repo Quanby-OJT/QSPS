@@ -2,11 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/core/navigation/app_router.dart';
 import 'package:mobile/services/analytics/analytics_screens.dart';
-import 'package:persistent_bottom_nav_bar_v2/persistent_bottom_nav_bar_v2.dart';
 
 /// Screen names for PostHog `$screen` events.
 ///
-/// The four tabs live inside one route (`/`), so the route observer alone
+/// The tabs live inside one route (`/`), so the route observer alone
 /// would name every tab the same. Tab taps are recorded separately, and the
 /// root route is named after the tab it always opens on.
 void main() {
@@ -19,16 +18,6 @@ void main() {
   });
 
   tearDown(AnalyticsScreens.reset);
-
-  NavBarConfig config({required int selectedIndex, required List<int> taps}) =>
-      NavBarConfig(
-        selectedIndex: selectedIndex,
-        items: [
-          for (final title in ['Home', 'Profile', 'Settings'])
-            ItemConfig(icon: const Icon(Icons.circle), title: title),
-        ],
-        onItemSelected: taps.add,
-      );
 
   test('the root route is named after the first tab', () {
     expect(
@@ -53,31 +42,32 @@ void main() {
     );
   });
 
-  test('a tab tap records that tab and still switches tabs', () {
-    final taps = <int>[];
-    final wrapped = AnalyticsScreens.recordTabTaps(
-      config(selectedIndex: 0, taps: taps),
-    );
+  test('a tab tap records that tab', () {
+    AnalyticsScreens.recordTabTap(4);
 
-    wrapped.onItemSelected(2);
-
-    expect(screens, ['/settings']);
-    expect(taps, [2]);
+    expect(screens, ['/account']);
   });
 
-  test('tapping the tab already shown records nothing', () {
-    final taps = <int>[];
-    final wrapped = AnalyticsScreens.recordTabTaps(
-      config(selectedIndex: 1, taps: taps),
-    );
-
-    wrapped.onItemSelected(1);
+  test('Scan is left to the route observer', () {
+    // Scan opens the /scan route, which the observer already records.
+    AnalyticsScreens.recordTabTap(2);
 
     expect(screens, isEmpty);
-    expect(taps, [1]);
+  });
+
+  test('an index outside the bar records nothing', () {
+    AnalyticsScreens.recordTabTap(9);
+
+    expect(screens, isEmpty);
   });
 
   test('one screen name per tab', () {
-    expect(AnalyticsScreens.tabs, ['/home', '/profile', '/settings']);
+    expect(AnalyticsScreens.tabs, [
+      '/home',
+      '/bookings',
+      '/scan',
+      '/documents',
+      '/account',
+    ]);
   });
 }

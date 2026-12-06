@@ -9,10 +9,12 @@ import 'package:mobile/features/auth/data/auth_repository.dart';
 import 'package:mobile/features/auth/presentation/providers/auth_provider.dart';
 import 'package:mobile/features/auth/presentation/widgets/turnstile_captcha.dart';
 import 'package:mobile/core/constants/captcha_constants.dart';
+import 'package:mobile/shared/widgets/app_form.dart';
 import 'package:mobile/shared/widgets/app_text_field.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
 import 'package:mobile/shared/widgets/brand_logo.dart';
 import 'package:mobile/features/auth/presentation/widgets/auth_layout.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -21,11 +23,10 @@ class LoginScreen extends ConsumerStatefulWidget {
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends ConsumerState<LoginScreen> {
+class _LoginScreenState extends ConsumerState<LoginScreen> with SubmitGuard {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-  bool _obscurePassword = true;
 
   /// AUTH-3: the current CAPTCHA token, and a key that is bumped to load a
   /// fresh challenge after every attempt (a token works once).
@@ -50,8 +51,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     super.dispose();
   }
 
-  Future<void> _handleSignIn() async {
-    if (!_formKey.currentState!.validate()) return;
+  /// One request at a time, however often Sign In or Done is pressed.
+  Future<void> _handleSignIn() => guardSubmit(_signIn);
+
+  Future<void> _signIn() async {
+    if (ref.read(authStateProvider).isLoading) return;
+    if (!AppForm.validateAndReveal(_formKey)) return;
     if (!_captchaReady) return;
 
     await ref
@@ -81,6 +86,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
       AppToast.error(context, message, title: 'Sign in failed');
     } else if (authState.hasValue && authState.value != null) {
+      // Offer to save the email and password in the password manager.
+      AppForm.finishAutofill();
       AppToast.success(
         context,
         'You have signed in successfully.',
@@ -92,7 +99,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authStateProvider);
-    final isLoading = authState.isLoading;
+    final isLoading = authState.isLoading || isSubmitting;
     final theme = Theme.of(context);
 
     return Scaffold(
@@ -100,22 +107,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         child: Center(
           child: SingleChildScrollView(
             padding: AuthStyles.padding(context),
-            child: Form(
-              key: _formKey,
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            child: AppForm(
+              formKey: _formKey,
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const BrandLogo(size: 88),
                   const SizedBox(height: 32),
-                  Text(
-                    'Welcome Back',
+                  AppText(
+                    AppString.welcomeBack,
                     style: AuthStyles.title(theme),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 8),
-                  Text(
-                    'Sign in to continue',
+                  AppText(
+                    AppString.signInToContinue,
                     style: AuthStyles.subtitle(theme),
                     textAlign: TextAlign.center,
                   ),
@@ -127,52 +135,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     autofillHints: const [AutofillHints.email],
                     labelText: 'Email',
                     prefixIcon: const Icon(Icons.email_outlined),
-                    validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
-                        return 'Email is required';
-                      }
-                      if (!value.contains('@')) {
-                        return 'Enter a valid email';
-                      }
-                      return null;
-                    },
+                    validator: AuthValidation.email,
                   ),
                   const SizedBox(height: 12),
                   AppTextField(
                     controller: _passwordController,
-                    obscureText: _obscurePassword,
+                    isPassword: true,
                     textInputAction: TextInputAction.done,
                     autofillHints: const [AutofillHints.password],
                     labelText: 'Password',
                     prefixIcon: const Icon(Icons.lock_outlined),
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _obscurePassword
-                            ? Icons.visibility_off
-                            : Icons.visibility,
-                      ),
-                      onPressed: () {
-                        setState(() {
-                          _obscurePassword = !_obscurePassword;
-                        });
-                      },
-                    ),
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return 'Password is required';
-                      }
-                      if (value.length < AuthValidation.passwordMinLength) {
-                        return AuthValidation.password(value);
-                      }
-                      return null;
-                    },
+                    validator: AuthValidation.password,
                     onFieldSubmitted: (_) => _handleSignIn(),
                   ),
                   Align(
                     alignment: Alignment.centerRight,
                     child: AppTextButton(
                       onPressed: () => context.push(AppRoutes.forgotPassword),
-                      child: const Text('Forgot password?'),
+                      child: const AppText(AppString.forgotPassword),
                     ),
                   ),
                   if (CaptchaConstants.isEnabled) ...[
@@ -188,29 +168,29 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ? null
                         : _handleSignIn,
                     isLoading: isLoading,
-                    child: const Text('Sign In'),
+                    child: const AppText(AppString.signIn),
                   ),
                   const SizedBox(height: 24),
                   Wrap(
                     alignment: WrapAlignment.center,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Text(
-                        "Don't have an account?",
+                      AppText(
+                        AppString.donTHaveAnAccount,
                         style: theme.textTheme.bodyLarge?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
                       AppTextButton(
                         onPressed: () => context.push(AppRoutes.register),
-                        child: const Text('Sign Up'),
+                        child: const AppText(AppString.signUp),
                       ),
                     ],
                   ),
                   Center(
                     child: AppTextButton(
                       onPressed: () => context.push(AppRoutes.help),
-                      child: const Text('Need help?'),
+                      child: const AppText(AppString.needHelp),
                     ),
                   ),
                 ],

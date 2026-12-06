@@ -4,6 +4,22 @@ import type { ImportEntity } from "@repo/contracts"
 
 import type { db } from "@/common/database/database.client"
 
+/**
+ * The Reference Number rule of `isBookingReference` in @repo/contracts
+ * (bookings.schema.ts): a new QSPS reference, or a legacy one. Copied, like
+ * cashier.service.ts does, because Jest cannot load @repo/contracts' entry
+ * (ESM-only oRPC); import-legacy.spec.ts checks the copies stay identical.
+ * An imported reference outside this rule would make every API response that
+ * carries the booking fail validation (500), so the importer refuses it.
+ */
+export const IMPORT_NEW_REFERENCE_PATTERN = /^QSPS-\d{6}-[A-Z0-9]{6}$/
+export const IMPORT_LEGACY_REFERENCE_PATTERN =
+	/^(?!QSPS-)(?=[^A-Z]*[A-Z])[A-Z0-9](?:[A-Z0-9._/-]{0,38}[A-Z0-9])?$/i
+
+export function isImportableReference(value: string): boolean {
+	return IMPORT_NEW_REFERENCE_PATTERN.test(value) || IMPORT_LEGACY_REFERENCE_PATTERN.test(value)
+}
+
 /** A transaction (or savepoint) handle, as passed to db.transaction callbacks. */
 export type DbTx = Parameters<Parameters<(typeof db)["transaction"]>[0]>[0]
 
@@ -743,6 +759,13 @@ export function validateBookingItem(
 	if (!bookingLegacyId.ok) return bookingLegacyId
 	const referenceNumber = requiredText(raw, "reference_number", 40)
 	if (!referenceNumber.ok) return referenceNumber
+	if (!isImportableReference(referenceNumber.value)) {
+		return {
+			ok: false,
+			error:
+				"reference_number must be letters, digits and - . / _ (at least one letter, starting and ending with a letter or digit), or a QSPS-YYMMDD-XXXXXX reference",
+		}
+	}
 	const clientLegacyId = requiredText(raw, "client_legacy_id", MAX_LEGACY_ID)
 	if (!clientLegacyId.ok) return clientLegacyId
 	const clientId = legacy?.userIdByLegacyId.get(clientLegacyId.value)

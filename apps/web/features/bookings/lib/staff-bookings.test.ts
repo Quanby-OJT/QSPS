@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest"
 
 import {
+	canMarkPaid,
 	canOverrideCancel,
 	canReinstate,
 	canStaffReschedule,
 	reasonReady,
-	staffCancelReasonLabel,
 	staffBookingStatusLabel,
+	staffCancelReasonLabel,
 	staffSlotLabel,
 } from "./staff-bookings"
 
@@ -34,6 +35,14 @@ describe("staff booking helpers (BKG-8)", () => {
 			} as never)
 		).toBe(false)
 		expect(canOverrideCancel({ status: "pending_payment", items: [] } as never)).toBe(false)
+	})
+
+	// RON-292 (R210): "Mark as paid" only for a Booking still waiting for payment.
+	it("offers mark-paid only while the booking awaits payment", () => {
+		expect(canMarkPaid({ status: "pending_payment" })).toBe(true)
+		expect(canMarkPaid({ status: "paid" })).toBe(false)
+		expect(canMarkPaid({ status: "cancelled" })).toBe(false)
+		expect(canMarkPaid({ status: "completed" })).toBe(false)
 	})
 
 	it("words cancel reasons for staff", () => {

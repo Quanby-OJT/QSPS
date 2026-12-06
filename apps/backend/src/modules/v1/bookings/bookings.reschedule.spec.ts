@@ -1,9 +1,9 @@
+import type { BookingStatus } from "@repo/contracts"
 import { bookingItems, scheduleSlots } from "@repo/db/schema"
 
 import { db } from "@/common/database/database.client"
 import { NotificationService } from "@/common/notifications/notification.service"
 
-import type { BookingStatus } from "@repo/contracts"
 import { BookingService } from "./bookings.service"
 
 jest.mock("@orpc/contract", () => {
@@ -103,14 +103,15 @@ interface HarnessOptions {
 	booking?: typeof BOOKING_ROW | null
 	item?: typeof ITEM_ROW | null
 	slots?: (typeof OLD_SLOT)[]
-	policies?: Record<string, number>
+	policies?: Record<string, number | boolean>
 }
 
 function createHarness(options: HarnessOptions = {}) {
 	const booking = "booking" in options ? options.booking : BOOKING_ROW
 	const item = "item" in options ? options.item : ITEM_ROW
 	const slots = options.slots ?? [NEW_SLOT, OLD_SLOT]
-	const policies: Record<string, number> = {
+	const policies: Record<string, number | boolean> = {
+		"booking.client_reschedule_enabled": true,
 		"booking.max_reschedules": 2,
 		"booking.reschedule_min_hours_before": 24,
 		...options.policies,
@@ -225,6 +226,7 @@ function createHarness(options: HarnessOptions = {}) {
 	return {
 		service,
 		auditService,
+		policyService,
 		updates,
 		wasSlotsOrderedAndLocked: () => slotOrderByCalled && slotForUpdateCalled,
 	}
@@ -307,6 +309,42 @@ describe("BookingService.rescheduleItem (BKG-5)", () => {
 
 		expect(result.items[0]?.scheduleSlotId).toBe(NEW_SLOT.id)
 		expect(result.items[0]?.rescheduleCount).toBe(1)
+	})
+
+	// RON-291 (R113): the self-reschedule switch.
+	it("RON-291: by default (policy on) the client reschedules, and the response tells the client it may", async () => {
+		jest.spyOn(NotificationService, "enqueue").mockResolvedValue(undefined)
+		const { service, policyService } = createHarness()
+
+		const result = await service.rescheduleItem(
+			{ bookingId: 31, bookingItemId: 44, scheduleSlotId: NEW_SLOT.id },
+			CLIENT_ID,
+			NOW
+		)
+
+		expect(policyService.get).toHaveBeenCalledWith("booking.client_reschedule_enabled")
+		expect(result.items[0]?.scheduleSlotId).toBe(NEW_SLOT.id)
+		expect(result.clientRescheduleEnabled).toBe(true)
+	})
+
+	it("RON-291: refuses with 409 CONFLICT and changes nothing when booking.client_reschedule_enabled is off", async () => {
+		const { service, updates, auditService } = createHarness({
+			policies: { "booking.client_reschedule_enabled": false },
+		})
+
+		await expect(
+			service.rescheduleItem(
+				{ bookingId: 31, bookingItemId: 44, scheduleSlotId: NEW_SLOT.id },
+				CLIENT_ID,
+				NOW
+			)
+		).rejects.toMatchObject({
+			code: "CONFLICT",
+			message: "Rescheduling online is turned off. Contact BOQ to move your appointment.",
+		})
+		expect(db.transaction).not.toHaveBeenCalled()
+		expect(updates).toHaveLength(0)
+		expect(auditService.record).not.toHaveBeenCalled()
 	})
 
 	it("AC2: refuses with 409 CONFLICT when booking.max_reschedules has been reached", async () => {

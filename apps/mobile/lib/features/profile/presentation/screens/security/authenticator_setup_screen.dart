@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mobile/core/widgets/offline_banner.dart';
 import 'package:mobile/core/theme/app_colors.dart';
 import 'package:mobile/core/theme/app_styles.dart';
 import 'package:mobile/features/auth/data/two_factor_repository.dart';
@@ -16,6 +17,9 @@ import 'package:mobile/shared/widgets/app_text_field.dart';
 import 'package:mobile/shared/widgets/app_toast.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:mobile/shared/widgets/app_form.dart';
+import 'package:mobile/shared/layout/app_layout.dart';
+import 'package:mobile/shared/widgets/app_text.dart';
 
 /// Opens an `otpauth://` link in an authenticator app. Returns whether one
 /// opened it. Replaceable in tests.
@@ -68,6 +72,8 @@ class _AuthenticatorSetupScreenState
   }
 
   Future<void> _start() async {
+    // Read-only offline mode (R023): saving needs the server.
+    if (!ensureOnline(context)) return;
     if (_busy) return;
     final password = await askForPassword(
       context,
@@ -119,7 +125,9 @@ class _AuthenticatorSetupScreenState
   }
 
   Future<void> _confirm() async {
-    if (_busy || !_codeFormKey.currentState!.validate()) return;
+    // Read-only offline mode (R023): saving needs the server.
+    if (!ensureOnline(context)) return;
+    if (_busy || !AppForm.validateAndReveal(_codeFormKey)) return;
 
     setState(() => _busy = true);
     try {
@@ -171,7 +179,7 @@ class _AuthenticatorSetupScreenState
         if (!didPop && _codesSaved) _finish();
       },
       child: Scaffold(
-        appBar: AppBar(title: const Text('Authenticator app')),
+        appBar: AppBar(title: const AppText(AppString.authenticatorApp)),
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(
@@ -232,7 +240,7 @@ class _AuthenticatorSetupScreenState
     AppButton(
       onPressed: _busy ? null : _start,
       isLoading: _busy,
-      child: const Text('Get started'),
+      child: const AppText(AppString.getStarted),
     ),
   ];
 
@@ -253,7 +261,7 @@ class _AuthenticatorSetupScreenState
       AppButton(
         onPressed: _openAuthenticator,
         icon: Icons.open_in_new,
-        child: const Text('Open authenticator app'),
+        child: const AppText(AppString.openAuthenticatorApp),
       ),
       const SizedBox(height: AppSpacing.s16),
       AppCard(
@@ -262,19 +270,21 @@ class _AuthenticatorSetupScreenState
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'Setup key',
+            AppText(
+              AppString.setupKey,
               style: theme.textTheme.labelLarge?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
             const SizedBox(height: AppSpacing.s4),
-            SelectableText(
-              enrolment.setupKey,
-              key: const ValueKey('setup-key'),
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontFamily: 'monospace',
-                letterSpacing: 1,
+            MinTapHeight(
+              child: SelectableText(
+                enrolment.setupKey,
+                key: const ValueKey('setup-key'),
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontFamily: 'monospace',
+                  letterSpacing: 1,
+                ),
               ),
             ),
             const SizedBox(height: AppSpacing.s12),
@@ -282,7 +292,7 @@ class _AuthenticatorSetupScreenState
               onPressed: _copyKey,
               isSecondary: true,
               icon: Icons.copy_outlined,
-              child: const Text('Copy setup key'),
+              child: const AppText(AppString.copySetupKey),
             ),
             const SizedBox(height: AppSpacing.s16),
             Center(
@@ -316,8 +326,8 @@ class _AuthenticatorSetupScreenState
         ),
       ),
       const SizedBox(height: AppSpacing.s24),
-      Form(
-        key: _codeFormKey,
+      AppForm(
+        formKey: _codeFormKey,
         child: AppTextField(
           controller: _codeController,
           labelText: 'Code from the app',
@@ -338,7 +348,7 @@ class _AuthenticatorSetupScreenState
       AppButton(
         onPressed: _busy ? null : _confirm,
         isLoading: _busy,
-        child: const Text('Verify and turn on'),
+        child: const AppText(AppString.verifyAndTurnOn),
       ),
     ];
   }
@@ -360,12 +370,12 @@ class _AuthenticatorSetupScreenState
       onChanged: (value) => setState(() => _codesSaved = value ?? false),
       contentPadding: EdgeInsets.zero,
       controlAffinity: ListTileControlAffinity.leading,
-      title: const Text('I saved my recovery codes'),
+      title: const AppText(AppString.iSavedMyRecoveryCodes),
     ),
     const SizedBox(height: AppSpacing.s16),
     AppButton(
       onPressed: _codesSaved ? _finish : null,
-      child: const Text('Done'),
+      child: const AppText(AppString.done),
     ),
   ];
 }
