@@ -310,6 +310,21 @@ add it to `appErrorMessage`, rather than formatting errors in a screen.
   texted code (mobile-number OTP, two-factor one-time code); it shows only
   while demo mode is on.
 
+## Offline banner and read-only offline mode
+
+Full write-up: [OFFLINE.md](OFFLINE.md).
+
+- `OfflineFrame` (`lib/core/widgets/offline_banner.dart`) sits inside
+  `DemoModeFrame`, so the two banners stack: demo on top, offline below.
+  Colours: `AppColors.neutralContainer` / `onNeutralContainer`. Live region,
+  read out once.
+- An action that needs the server is disabled offline (`onPressed: offline ?
+  null : ...` with `ref.watch(isOfflineProvider)`) and gets
+  `const OfflineActionNote()` under it. A launcher (`openBooking`,
+  `openPayment`, `openReschedule`) calls `ensureOnline(context)`, which shows
+  a warning toast instead of opening the flow. `WizardActions(needsConnection:
+  true)` does both for a confirm button.
+
 ## Page transitions
 
 `lib/core/navigation/app_page.dart`
