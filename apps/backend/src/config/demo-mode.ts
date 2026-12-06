@@ -1,20 +1,20 @@
+import { isDemoModeValue as sharedIsDemoModeValue } from "@repo/contracts/demo-mode"
+
 /**
  * RON-290: the one switch that turns every simulator on (simulated payment
  * gateways, the demo settlement generator, the demo SMS inbox).
  *
- * The rule is shared with `packages/db/src/seed-guard.ts` and
- * `packages/auth/src/demo-mode.ts`, which read the same variable without
- * importing this file: DEMO_MODE is on only when its value is `true` or `1`,
- * in any letter case. Anything else, including unset, empty or ` true`, is
- * off. Off by default.
+ * The rule itself lives in `@repo/contracts` (`isDemoModeValue`) and is shared
+ * with `packages/db/src/seed-guard.ts` and `packages/auth/src/demo-mode.ts`:
+ * DEMO_MODE is on only when its value, with surrounding spaces removed, is
+ * `true` or `1` in any letter case. Anything else, including unset or empty,
+ * is off. Off by default.
  *
  * Kept free of `env.config.ts` so the rule can be tested without the app's
  * environment validation.
  */
 export function isDemoModeValue(raw: string | undefined | null): boolean {
-	if (raw === undefined || raw === null) return false
-	const value = raw.toLowerCase()
-	return value === "true" || value === "1"
+	return sharedIsDemoModeValue(raw)
 }
 
 /** What the web, kiosk and mobile banner says when DEMO_MODE is on and no text was set. */

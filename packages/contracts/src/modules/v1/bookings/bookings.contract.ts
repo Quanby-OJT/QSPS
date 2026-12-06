@@ -115,7 +115,6 @@ export const bookingsContract = {
 		})
 		.output(BookingSchema.nullable()),
 
-
 	cancel: oc
 		.route({
 			method: "POST",
@@ -146,7 +145,7 @@ export const bookingsContract = {
 			path: "/bookings/{bookingId}/items/{bookingItemId}/reschedule",
 			summary: "Reschedule one booked item to another open slot",
 			description:
-				"Moves a booked item within a pending_payment or paid Booking to another active, non-full Schedule Slot for the same Service and Location, enforcing booking.max_reschedules and booking.reschedule_min_hours_before (BKG-5). Requires bookings.own:reschedule.",
+				"Moves a booked item within a pending_payment or paid Booking to another active, non-full Schedule Slot for the same Service and Location, enforcing booking.max_reschedules and booking.reschedule_min_hours_before (BKG-5). Refused with 409 while the Policy booking.client_reschedule_enabled is off (RON-291); staff reschedule is not affected. Requires bookings.own:reschedule.",
 			tags: ["Bookings"],
 		})
 		.input(RescheduleBookingItemSchema)

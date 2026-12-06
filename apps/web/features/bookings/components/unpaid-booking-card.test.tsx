@@ -175,6 +175,17 @@ describe("UnpaidBookingDetails reschedule limit (BKG-5)", () => {
 		expect(screen.getByRole("button", { name: "Reschedule" })).toBeInTheDocument()
 	})
 
+	// RON-291 (R113): the admin switch for client self-reschedule.
+	it("offers Reschedule while booking.client_reschedule_enabled is on", () => {
+		renderDetails({ rescheduleLimit: 1, clientRescheduleEnabled: true })
+		expect(screen.getByRole("button", { name: "Reschedule" })).toBeInTheDocument()
+	})
+
+	it("hides Reschedule while booking.client_reschedule_enabled is off", () => {
+		renderDetails({ rescheduleLimit: 1, clientRescheduleEnabled: false })
+		expect(screen.queryByRole("button", { name: "Reschedule" })).not.toBeInTheDocument()
+	})
+
 	it("hides Reschedule once the item has used every reschedule", () => {
 		renderDetails({
 			rescheduleLimit: 1,

@@ -1,3 +1,5 @@
+import { isSimulatedProviderCode as sharedIsSimulatedProviderCode } from "@repo/contracts/demo-mode"
+
 /**
  * The one interface every payment gateway sits behind (PRD decision B2,
  * TOR §X.D: no lock-in).
@@ -136,13 +138,22 @@ export interface PaymentProvider {
 export const ONSITE_PROVIDER_CODE = "onsite"
 
 /**
+ * RON-292 (R210): the provider code of a payment staff marked paid by hand
+ * (a `bookings.all:override` override). Not a gateway: nothing is charged and
+ * no adapter is registered for it. Never simulated, and reported as its own
+ * channel (`manual`) apart from gateway and cashier payments.
+ */
+export const MANUAL_PROVIDER_CODE = "manual"
+
+/**
  * RON-290: provider codes that only ever belong to simulators: the original
  * fake gateway and the demo brands (`demo-gcash`, `demo-maya`, ...). Used to
  * flag stored payments whose provider is not registered right now, and by
- * the backfill in the demo_payments_schema migration (same rule).
+ * the backfill in the demo_payments_schema migration (same rule). The rule
+ * lives in `@repo/contracts` so the demo seed flags its payments the same way.
  */
 export function isSimulatedProviderCode(code: string): boolean {
-	return code === "fake" || code.startsWith("demo-")
+	return sharedIsSimulatedProviderCode(code)
 }
 
 /** Nest injection token for the registry's provider list. */

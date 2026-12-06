@@ -9,8 +9,8 @@ import type {
 	StaffSlot,
 } from "@repo/contracts"
 
-import { env } from "@/env"
 import { readError } from "@/features/bookings/api/bookings.hooks"
+import { env } from "@/env"
 
 const API_BASE = `${env.NEXT_PUBLIC_API_BASE_URL}/${env.NEXT_PUBLIC_API_VERSION}`
 
@@ -164,5 +164,25 @@ export function useOverrideCancelMutation() {
 				idempotencyKey
 			),
 		onSuccess: onChanged,
+	})
+}
+
+/** RON-292 (R210): mark a Booking still waiting for payment as paid by hand (manual payment). */
+export function useMarkPaidMutation() {
+	const onChanged = useOnChanged()
+	const queryClient = useQueryClient()
+	return useMutation({
+		mutationFn: ({ idempotencyKey, ...input }: WithKey<StaffOverrideInput>) =>
+			postBooking(
+				`/staff/bookings/${String(input.bookingId)}/mark-paid`,
+				{ reason: input.reason },
+				idempotencyKey
+			),
+		onSuccess: booking => {
+			onChanged(booking)
+			// A new payment and receipt exist: payment lists and reports are out of date.
+			void queryClient.invalidateQueries({ queryKey: ["payments"] })
+			void queryClient.invalidateQueries({ queryKey: ["reports"] })
+		},
 	})
 }

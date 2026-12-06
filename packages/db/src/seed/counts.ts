@@ -39,6 +39,7 @@ export const DEMO_COUNTED_TABLES = [
 	"audit_log",
 	"import_batches",
 	"import_rows",
+	"demo_sms_messages",
 ] as const
 
 export async function countDemoTables(tx: SeedTx): Promise<Record<string, number>> {

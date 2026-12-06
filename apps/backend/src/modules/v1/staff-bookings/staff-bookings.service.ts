@@ -12,6 +12,7 @@ import { inScope, NATIONWIDE_SCOPE, type ResolvedScope } from "@/common/scope/sc
 import { displayEmail } from "@/common/users/placeholder-email"
 
 import { BookingService } from "../bookings/bookings.service"
+import { PaymentService } from "../payments/payments.service"
 import { manilaDateTimeToUtc } from "../schedules/manila-time"
 
 const MS_PER_DAY = 86_400_000
@@ -36,13 +37,15 @@ function bookingNotFound() {
  * a denied audit without the key). This service checks Scope: a Booking is
  * inside it only when every one of its items is, otherwise 404 and a denied
  * `scope.check` audit (ADM-2). The changes themselves, the slot counts, the
- * audit entries and the notifications are BookingService's.
+ * audit entries and the notifications are BookingService's (and, for the
+ * RON-292 "mark paid" override, PaymentService's).
  */
 @Injectable()
 export class StaffBookingsService {
 	constructor(
 		private readonly bookingService: BookingService,
-		private readonly auditService: AuditService
+		private readonly auditService: AuditService,
+		private readonly paymentService: PaymentService
 	) {}
 
 	/** Find a Booking by Reference Number. */
@@ -142,6 +145,23 @@ export class StaffBookingsService {
 		const staffId = requireActor(actorId)
 		await this.detailInScope(bookingId, staffId, scope)
 		await this.bookingService.overrideCancel(bookingId, reason, staffId, now)
+		return withoutCategory(await this.detail(bookingId))
+	}
+
+	/**
+	 * Override (RON-292, R210): mark a Booking waiting for payment as paid by
+	 * hand. PaymentService creates and confirms the manual Payment and audits it.
+	 */
+	async markPaid(
+		bookingId: number,
+		reason: string,
+		actorId: string | null,
+		scope: ResolvedScope = NATIONWIDE_SCOPE,
+		now: Date = new Date()
+	): Promise<StaffBooking> {
+		const staffId = requireActor(actorId)
+		await this.detailInScope(bookingId, staffId, scope)
+		await this.paymentService.markPaidManually(bookingId, reason, staffId, now)
 		return withoutCategory(await this.detail(bookingId))
 	}
 

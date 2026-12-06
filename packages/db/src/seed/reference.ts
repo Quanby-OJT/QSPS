@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto"
 import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import path from "node:path"
-import { and, eq, inArray } from "drizzle-orm"
+import { and, eq, inArray, like } from "drizzle-orm"
 
 import {
 	announcements,
@@ -17,6 +17,7 @@ import {
 	services,
 } from "../schema.js"
 import type { SeedContext, SeedModule, SeedTx } from "./context.js"
+import { DEMO_CHANNEL_PROVIDERS } from "./payments.js"
 import { placeholderPng } from "./png.js"
 import { addDays, endOfNextMonth, isoDate, manilaTime, weekday, type ManilaDay } from "./time.js"
 
@@ -565,36 +566,64 @@ const GATEWAY_CHANNELS = [
 	{ code: "gcash", feeCentavos: 1500, feeBps: 0 },
 	{ code: "maya", feeCentavos: 0, feeBps: 150 },
 	{ code: "card", feeCentavos: 1000, feeBps: 250 },
+	{ code: "linkbiz", feeCentavos: 2000, feeBps: 0 },
 ] as const
 
 /**
- * PAY-5 channels, per switch: with DEMO_MODE or PAYMENT_FAKE_ENABLED the
- * gateway channels run on the fake provider; linkbiz only with DEMO_MODE.
- * Otherwise the channels are left exactly as they are (all disabled after
- * migrate). BancNet, GrabPay and 7-Eleven always stay disabled.
+ * PAY-5 channels, per switch (integration section 9 item 3):
+ *
+ * - DEMO_MODE on: gcash, maya, card and linkbiz are enabled and linked to
+ *   their demo gateways (`demo-gcash`, ... ; RON-285), with demo fees. Same
+ *   links the API's DemoChannelsSyncService makes at startup.
+ * - Legacy PAYMENT_FAKE_ENABLED only: gcash, maya and card on the fake
+ *   provider (not linkbiz), as before.
+ * - Neither: every channel still enabled on a `demo-*` gateway is disabled
+ *   (provider kept), like the API does with DEMO_MODE off; nothing else
+ *   changes (all disabled after migrate).
+ *
+ * BancNet, GrabPay and 7-Eleven always stay disabled.
  */
 async function seedPaymentChannels(context: SeedContext): Promise<string> {
 	const { tx, plan } = context
-	if (!plan.fakeGateway) return "unchanged (fake gateway off)"
-
-	for (const channel of GATEWAY_CHANNELS) {
-		await tx
-			.update(paymentChannels)
-			.set({
-				providerCode: "fake",
-				isEnabled: true,
-				convenienceFeeCentavos: channel.feeCentavos,
-				convenienceFeeBps: channel.feeBps,
-			})
-			.where(eq(paymentChannels.code, channel.code))
-	}
 	if (plan.demoMode) {
-		await tx
-			.update(paymentChannels)
-			.set({ providerCode: "fake", isEnabled: true, convenienceFeeCentavos: 2000 })
-			.where(eq(paymentChannels.code, "linkbiz"))
+		for (const channel of GATEWAY_CHANNELS) {
+			await tx
+				.update(paymentChannels)
+				.set({
+					providerCode: DEMO_CHANNEL_PROVIDERS[channel.code],
+					isEnabled: true,
+					convenienceFeeCentavos: channel.feeCentavos,
+					convenienceFeeBps: channel.feeBps,
+				})
+				.where(eq(paymentChannels.code, channel.code))
+		}
+		return "gcash, maya, card, linkbiz on demo gateways"
 	}
-	return plan.demoMode ? "gcash, maya, card, linkbiz on fake" : "gcash, maya, card on fake"
+
+	if (plan.fakeGateway) {
+		for (const channel of GATEWAY_CHANNELS) {
+			if (channel.code === "linkbiz") continue
+			await tx
+				.update(paymentChannels)
+				.set({
+					providerCode: "fake",
+					isEnabled: true,
+					convenienceFeeCentavos: channel.feeCentavos,
+					convenienceFeeBps: channel.feeBps,
+				})
+				.where(eq(paymentChannels.code, channel.code))
+		}
+		return "gcash, maya, card on fake (PAYMENT_FAKE_ENABLED)"
+	}
+
+	const disabled = await tx
+		.update(paymentChannels)
+		.set({ isEnabled: false })
+		.where(and(eq(paymentChannels.isEnabled, true), like(paymentChannels.providerCode, "demo-%")))
+		.returning({ code: paymentChannels.code })
+	return disabled.length > 0
+		? `demo gateways off: disabled ${disabled.map(row => row.code).join(", ")}`
+		: "unchanged (demo mode off)"
 }
 
 /**

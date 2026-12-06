@@ -19,6 +19,7 @@ jest.mock("@/config/api-versions.config", () => ({
 			reschedule: {},
 			reinstate: {},
 			cancel: {},
+			markPaid: {},
 		},
 	},
 }))
@@ -35,6 +36,8 @@ const ROUTES: [keyof StaffBookingsController, string][] = [
 	["reschedule", "bookings.all:reschedule"],
 	["reinstate", "bookings.all:override"],
 	["cancel", "bookings.all:override"],
+	// RON-292 (R210): a user without bookings.all:override is refused (403) by RbacGuard.
+	["markPaid", "bookings.all:override"],
 ]
 
 describe("StaffBookingsController permissions (BKG-8)", () => {

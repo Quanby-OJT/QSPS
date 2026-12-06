@@ -1,8 +1,14 @@
+import "dotenv/config"
+
 import { execSync } from "node:child_process"
 import path from "node:path"
-import { describe, expect, it } from "vitest"
+import { Pool } from "pg"
+import { afterAll, describe, expect, it } from "vitest"
+
+import { isDemoModeValue } from "@repo/contracts/demo-mode"
 
 import { DEMO_COUNTED_TABLES } from "./counts.js"
+import { SETTLEMENT_SUMMARY_KEY } from "./settlement.js"
 
 /**
  * RON-280 AC1 + AC5: runs the real `seed:demo` twice against a throwaway
@@ -16,6 +22,8 @@ import { DEMO_COUNTED_TABLES } from "./counts.js"
 const enabled = process.env.SEED_DB_TEST === "1"
 const packageRoot = path.resolve(import.meta.dirname, "..", "..")
 
+let lastOutput = ""
+
 function runSeedDemo(): Record<string, number> {
 	const output = execSync("pnpm run seed:demo", {
 		cwd: packageRoot,
@@ -23,6 +31,7 @@ function runSeedDemo(): Record<string, number> {
 		stdio: ["ignore", "pipe", "pipe"],
 		env: { ...process.env, NODE_ENV: "test" },
 	})
+	lastOutput = output
 	const counts: Record<string, number> = {}
 	const lines = output.split(/\r?\n/)
 	const start = lines.findIndex(line => line.trim() === "Row counts:")
@@ -34,6 +43,11 @@ function runSeedDemo(): Record<string, number> {
 }
 
 describe.skipIf(!enabled)("db:seed:demo against a throwaway database", () => {
+	const pool = new Pool({ connectionString: process.env.DATABASE_URL })
+	afterAll(async () => {
+		await pool.end()
+	})
+
 	it("gives the same row counts when run twice (no duplicates)", () => {
 		const first = runSeedDemo()
 		const second = runSeedDemo()
@@ -41,5 +55,79 @@ describe.skipIf(!enabled)("db:seed:demo against a throwaway database", () => {
 		expect(Object.keys(first).sort()).toEqual([...DEMO_COUNTED_TABLES].sort())
 		expect(second).toEqual(first)
 		expect(first.users).toBeGreaterThan(0)
+	}, 600_000)
+
+	// Integration item 4: with DEMO_MODE on there is a recent day to generate a settlement file for.
+	it.skipIf(!isDemoModeValue(process.env.DEMO_MODE))(
+		"names a recent day of demo payments ready to import (DEMO_MODE on)",
+		() => {
+			if (!lastOutput) runSeedDemo()
+			const line = lastOutput.split(/\r?\n/).find(row => row.includes(SETTLEMENT_SUMMARY_KEY))
+			expect(line).toMatch(/\d{4}-\d{2}-\d{2}: demo-/)
+		},
+		600_000
+	)
+
+	// Integration item 2: every seeded gateway payment is flagged simulated, cashier ones are not.
+	it("flags every fake/demo-* payment as simulated and no onsite one", async () => {
+		if (!lastOutput) runSeedDemo()
+		const unflagged = await pool.query<{ count: string }>(
+			`select count(*)::text as count from payments
+			 where (provider_code = 'fake' or provider_code like 'demo-%') and not is_simulated`
+		)
+		expect(Number(unflagged.rows[0]?.count)).toBe(0)
+		const onsiteFlagged = await pool.query<{ count: string }>(
+			`select count(*)::text as count from payments where provider_code = 'onsite' and is_simulated`
+		)
+		expect(Number(onsiteFlagged.rows[0]?.count)).toBe(0)
+	}, 600_000)
+
+	// Integration item 6: the Demo SMS inbox is not empty at demo start (DEMO_MODE on).
+	it.skipIf(!isDemoModeValue(process.env.DEMO_MODE))(
+		"leaves sample messages in the demo SMS inbox for the verified-mobile client",
+		async () => {
+			if (!lastOutput) runSeedDemo()
+			const inbox = await pool.query<{ count: string }>(
+				`select count(*)::text as count from demo_sms_messages where recipient = '+639170000104'`
+			)
+			expect(Number(inbox.rows[0]?.count)).toBeGreaterThanOrEqual(2)
+		},
+		600_000
+	)
+
+	// Integration item 7: demo mode does not switch staff MFA off (AUTH-2).
+	it("keeps MFA on for every staff account, the seeded admins included", async () => {
+		if (!lastOutput) runSeedDemo()
+		const withoutMfa = await pool.query<{ id: string }>(
+			`select id from users where account_type = 'staff' and not two_factor_enabled`
+		)
+		expect(withoutMfa.rows).toEqual([])
+	}, 600_000)
+
+	// Integration item 5 (RON-254 R209): the dashboard's "fewer than two approvers"
+	// warning must not show, and a pending fee change by one Super Admin can be
+	// approved by the other. Same approver rule as ChangeApprovalService.approverIds.
+	it("leaves two active approvers and a pending fee change the other one can approve", async () => {
+		if (!lastOutput) runSeedDemo()
+		const approvers = await pool.query<{ id: string }>(
+			`select distinct u.id from users u
+			 join user_roles ur on ur.user_id = u.id
+			 join roles r on r.id = ur.role_id
+			 left join role_permissions rp on rp.role_id = r.id
+			 left join permissions p on p.id = rp.permission_id
+			 where u.disabled_at is null and u.deleted_at is null
+			   and (r.name = 'Super Admin' or p.name = 'settings.changes:approve' or p.name = 'settings:*')`
+		)
+		const approverIds = approvers.rows.map(row => row.id)
+		expect(approverIds).toEqual(expect.arrayContaining(["seed-user-admin", "demo-staff-admin2"]))
+		expect(approverIds.length).toBeGreaterThanOrEqual(2)
+
+		const pending = await pool.query<{ requested_by: string }>(
+			`select requested_by from change_requests where type = 'service_fee' and status = 'pending'`
+		)
+		expect(pending.rows.length).toBeGreaterThan(0)
+		for (const row of pending.rows) {
+			expect(approverIds.filter(id => id !== row.requested_by).length).toBeGreaterThan(0)
+		}
 	}, 600_000)
 })
