@@ -1,6 +1,8 @@
 import { z } from "zod"
 
+import { LocationSchema } from "../locations/locations.schema.js"
 import { BusinessDateSchema } from "../schedules/schedules.schema.js"
+import { ServiceSchema } from "../services/services.schema.js"
 import { BookingItemFormInputSchema } from "./bookings.schema.js"
 
 /**
@@ -43,6 +45,32 @@ export const VipSlotsSchema = z.object({
 	used: z.number().int().min(0),
 	/** Empty when the Service or Location is outside the caller's Scope. */
 	slots: z.array(VipSlotSchema),
+	/**
+	 * True when the Service (or its Service Category) and the Location together
+	 * fall outside the caller's Scope, or the Service does not exist. `slots` is
+	 * then empty; false means the day simply has no slots (or has some).
+	 */
+	outsideScope: z.boolean(),
+})
+
+/**
+ * One Location the caller may book VIP into, with the Service Categories their
+ * Scope allows there: null means every category (a "all categories" Scope row,
+ * or nationwide).
+ */
+export const VipLocationOptionSchema = LocationSchema.extend({
+	serviceCategoryIds: z.array(z.number().int().positive()).nullable(),
+})
+
+/**
+ * The choices for a VIP booking inside the caller's Scope (ADM-2): active
+ * Locations and active Services. A Service is listed when some Scope row
+ * covers its category; pick it at a Location whose `serviceCategoryIds` is
+ * null or holds the Service's category.
+ */
+export const VipOptionsSchema = z.object({
+	locations: z.array(VipLocationOptionSchema),
+	services: z.array(ServiceSchema),
 })
 
 export const CreateVipBookingSchema = z.object({
@@ -72,4 +100,6 @@ export const CreateVipBookingSchema = z.object({
 export type VipSlotsRequest = z.infer<typeof VipSlotsRequestSchema>
 export type VipSlot = z.infer<typeof VipSlotSchema>
 export type VipSlots = z.infer<typeof VipSlotsSchema>
+export type VipLocationOption = z.infer<typeof VipLocationOptionSchema>
+export type VipOptions = z.infer<typeof VipOptionsSchema>
 export type CreateVipBookingInput = z.infer<typeof CreateVipBookingSchema>

@@ -2,8 +2,22 @@ import { Injectable } from "@nestjs/common"
 import { ORPCError } from "@orpc/server"
 import { and, asc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm"
 
-import type { Booking, CreateVipBookingInput, VipSlots } from "@repo/contracts"
-import { bookingItems, bookings, scheduleSlots, services, users } from "@repo/db/schema"
+import type {
+	Booking,
+	CreateVipBookingInput,
+	VipLocationOption,
+	VipOptions,
+	VipSlots,
+} from "@repo/contracts"
+import {
+	bookingItems,
+	bookings,
+	locations,
+	scheduleSlots,
+	serviceCategories,
+	services,
+	users,
+} from "@repo/db/schema"
 
 import { AuditService } from "@/common/audit/audit.service"
 import { db } from "@/common/database/database.client"
@@ -12,6 +26,7 @@ import { inScope, NATIONWIDE_SCOPE, type ResolvedScope } from "@/common/scope/sc
 
 import { BookingService } from "../bookings/bookings.service"
 import { manilaDateTimeToUtc } from "../schedules/manila-time"
+import { serviceResponse } from "../services/service-response"
 
 const AUDIT_DOMAIN_BOOKINGS = "bookings"
 const MS_PER_DAY = 86_400_000
@@ -28,6 +43,19 @@ function slotNotFound() {
 }
 
 /**
+ * The Service Categories a Scope allows at one Location: null for every
+ * category, an empty list when no Scope row reaches the Location.
+ */
+function categoriesAt(scope: ResolvedScope, locationId: number): number[] | null {
+	if (scope.nationwide) return null
+	const rows = scope.entries.filter(
+		entry => entry.locationId === null || entry.locationId === locationId
+	)
+	if (rows.some(entry => entry.serviceCategoryId === null)) return null
+	return [...new Set(rows.map(entry => entry.serviceCategoryId as number))].sort((a, b) => a - b)
+}
+
+/**
  * BKG-7: VIP Bookings. Staff with `bookings.vip:create` book an existing
  * client into one slot regardless of its capacity. This service checks Scope
  * (ADM-2: 404 and a denied audit outside it); the Booking itself, the daily
@@ -41,7 +69,46 @@ export class VipService {
 		private readonly policyService: PolicyService
 	) {}
 
-	/** A Service's slots at a Location on one date, full ones included. */
+	/**
+	 * RON-302: the active Locations and Services the caller may book VIP into
+	 * (ADM-2). A Location is listed when a Scope row reaches it, with the
+	 * categories allowed there; a Service when a Scope row covers its category.
+	 */
+	async options(
+		actorId: string | null,
+		scope: ResolvedScope = NATIONWIDE_SCOPE
+	): Promise<VipOptions> {
+		requireActor(actorId)
+		const locationRows = await db
+			.select()
+			.from(locations)
+			.where(eq(locations.isActive, true))
+			.orderBy(asc(locations.name))
+		const serviceRows = await db
+			.select({ service: services, category: serviceCategories })
+			.from(services)
+			.innerJoin(serviceCategories, eq(services.serviceCategoryId, serviceCategories.id))
+			.where(eq(services.isActive, true))
+			.orderBy(asc(serviceCategories.name), asc(services.name))
+
+		const locationOptions: VipLocationOption[] = []
+		for (const location of locationRows) {
+			if (!inScope(scope, { locationId: location.id })) continue
+			locationOptions.push({ ...location, serviceCategoryIds: categoriesAt(scope, location.id) })
+		}
+		return {
+			locations: locationOptions,
+			services: serviceRows
+				.filter(({ service }) => inScope(scope, { serviceCategoryId: service.serviceCategoryId }))
+				.map(({ service, category }) => serviceResponse(service, category)),
+		}
+	}
+
+	/**
+	 * A Service's slots at a Location on one date, full ones included.
+	 * `outsideScope` tells a choice outside the caller's Scope (no slots shown)
+	 * from a day that simply has none.
+	 */
 	async slots(
 		serviceId: number,
 		locationId: number,
@@ -58,7 +125,7 @@ export class VipService {
 			.where(eq(services.id, serviceId))
 			.limit(1)
 		if (!service || !inScope(scope, { serviceCategoryId: service.serviceCategoryId, locationId })) {
-			return { date, dailyLimit, used: 0, slots: [] }
+			return { date, dailyLimit, used: 0, slots: [], outsideScope: true }
 		}
 
 		const dayStart = manilaDateTimeToUtc(date, "00:00")
@@ -93,6 +160,7 @@ export class VipService {
 			date,
 			dailyLimit,
 			used: counted?.count ?? 0,
+			outsideScope: false,
 			slots: rows.map(slot => ({
 				id: slot.id,
 				startsAt: slot.startsAt,

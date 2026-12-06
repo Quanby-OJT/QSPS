@@ -47,6 +47,15 @@ export class VipController {
 		)
 	}
 
+	/** RON-302: only the Locations and Services inside the caller's Scope. */
+	@RequirePermissions("bookings.vip:create")
+	@Implement(v1.vip.options)
+	async options(@Session() session?: UserSession) {
+		return implement(v1.vip.options).handler(async () =>
+			this.vipService.options(actorId(session), await this.scopeOf(session))
+		)
+	}
+
 	@RequirePermissions("bookings.vip:create")
 	@Implement(v1.vip.slots)
 	async slots(@Session() session?: UserSession) {

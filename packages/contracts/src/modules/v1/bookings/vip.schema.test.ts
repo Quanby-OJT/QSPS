@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest"
 
-import { CreateVipBookingSchema, VipSlotsRequestSchema, VipSlotsSchema } from "./vip.schema.js"
+import {
+	CreateVipBookingSchema,
+	VipOptionsSchema,
+	VipSlotsRequestSchema,
+	VipSlotsSchema,
+} from "./vip.schema.js"
 
 const booking = {
 	clientId: "client-1",
@@ -42,6 +47,7 @@ describe("VIP schemas (BKG-7)", () => {
 			date: "2026-12-04",
 			dailyLimit: 10,
 			used: 1,
+			outsideScope: false,
 			slots: [
 				{
 					id: 7,
@@ -55,5 +61,34 @@ describe("VIP schemas (BKG-7)", () => {
 			],
 		})
 		expect(parsed.slots[0]?.startsAt).toBeInstanceOf(Date)
+	})
+
+	it("says whether the choice is outside the caller's Scope", () => {
+		const base = { date: "2026-12-04", dailyLimit: 10, used: 0, slots: [] }
+		expect(VipSlotsSchema.parse({ ...base, outsideScope: true }).outsideScope).toBe(true)
+		expect(VipSlotsSchema.safeParse(base).success).toBe(false)
+	})
+
+	it("lists Locations with the Service Categories allowed there, null for all", () => {
+		const location = {
+			id: 10,
+			code: "MNL",
+			name: "Manila",
+			address: "Port Area",
+			region: "NCR",
+			isActive: true,
+			cardOffsetXMm: 0,
+			cardOffsetYMm: 0,
+			createdAt: "2026-01-01T00:00:00.000Z",
+			updatedAt: "2026-01-01T00:00:00.000Z",
+		}
+		const parsed = VipOptionsSchema.parse({
+			locations: [
+				{ ...location, serviceCategoryIds: [8] },
+				{ ...location, id: 11, serviceCategoryIds: null },
+			],
+			services: [],
+		})
+		expect(parsed.locations.map(item => item.serviceCategoryIds)).toEqual([[8], null])
 	})
 })

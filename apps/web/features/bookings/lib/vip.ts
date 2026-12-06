@@ -1,4 +1,4 @@
-import type { VipSlot } from "@repo/contracts"
+import type { Service, VipLocationOption, VipSlot } from "@repo/contracts"
 
 /** Same as MIN_VIP_JUSTIFICATION_LENGTH in @repo/contracts. */
 export const MIN_JUSTIFICATION_LENGTH = 10
@@ -24,4 +24,18 @@ export function vipUsageLabel(usage: { used: number; dailyLimit: number }): stri
 /** Whether a VIP booking can be made on this day at this Location. */
 export function vipDayHasRoom(usage: { used: number; dailyLimit: number }): boolean {
 	return usage.used < usage.dailyLimit
+}
+
+/**
+ * RON-302: the Services the caller's Scope allows at this Location. Without a
+ * Location every in-scope Service is offered; the slot check still answers
+ * `outsideScope` for a pair the Scope does not cover.
+ */
+export function vipServicesAt<T extends Pick<Service, "serviceCategoryId">>(
+	services: readonly T[],
+	location: Pick<VipLocationOption, "serviceCategoryIds"> | null
+): T[] {
+	const allowed = location?.serviceCategoryIds ?? null
+	if (allowed === null) return [...services]
+	return services.filter(service => allowed.includes(service.serviceCategoryId))
 }

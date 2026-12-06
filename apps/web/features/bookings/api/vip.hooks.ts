@@ -7,6 +7,7 @@ import type {
 	BookingForm,
 	CreateVipBookingInput,
 	PolicyDocumentSummary,
+	VipOptions,
 	VipSlots,
 	WalkInClient,
 } from "@repo/contracts"
@@ -26,6 +27,7 @@ export const VIP_FORM_UPLOAD_PATH = "/vip/form-uploads"
 export const vipKeys = {
 	all: ["vip"] as const,
 	clients: (query: string) => ["vip", "clients", query] as const,
+	options: ["vip", "options"] as const,
 	slots: (serviceId: number, locationId: number, date: string) =>
 		["vip", "slots", serviceId, locationId, date] as const,
 	policies: (serviceId: number) => ["vip", "policies", serviceId] as const,
@@ -45,6 +47,19 @@ export function useVipClientLookupQuery(query: string | null) {
 		enabled: query !== null,
 		queryFn: () => getJson<WalkInClient[]>(`/vip/clients?query=${encodeURIComponent(query ?? "")}`),
 		staleTime: 0,
+	})
+}
+
+/**
+ * RON-302: the Locations and Services inside the caller's Scope, each
+ * Location with the Service Categories allowed there (null for all). Dates
+ * stay as the API sends them; the page only shows names and fees.
+ */
+export function useVipOptionsQuery() {
+	return useQuery({
+		queryKey: vipKeys.options,
+		queryFn: () => getJson<VipOptions>("/vip/options"),
+		staleTime: 60_000,
 	})
 }
 

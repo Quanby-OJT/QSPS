@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, type FormEvent } from "react"
+import Link from "next/link"
 import { Search01Icon, StarIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { useQueryClient } from "@tanstack/react-query"
@@ -28,6 +29,7 @@ import {
 	useCreateVipBookingMutation,
 	useVipClientLookupQuery,
 	useVipFormQuery,
+	useVipOptionsQuery,
 	useVipPoliciesQuery,
 	useVipSlotsQuery,
 	VIP_FORM_UPLOAD_PATH,
@@ -41,12 +43,12 @@ import { BookingPolicies } from "@/features/bookings/components/booking-policies
 import {
 	MIN_JUSTIFICATION_LENGTH,
 	vipDayHasRoom,
+	vipServicesAt,
 	vipSlotLabel,
 	vipUsageLabel,
 } from "@/features/bookings/lib/vip"
 import { clientEmailLabel, walkInLookupKind } from "@/features/bookings/lib/walk-in"
 import { QuestionnaireFields } from "@/features/forms/components/questionnaire-fields"
-import { useAvailableLocationsQuery } from "@/features/locations/api/locations.hooks"
 import { formatPolicyDate, missingAcceptances } from "@/features/policies/lib/policy-documents"
 import {
 	dateLabel,
@@ -54,7 +56,6 @@ import {
 	manilaTime,
 	slotTimeRange,
 } from "@/features/schedules/lib/calendar"
-import { useAvailableServicesQuery } from "@/features/services/api/services.hooks"
 import { feeInPesos } from "@/features/services/lib/fee"
 
 const selectClassName =
@@ -104,19 +105,21 @@ export function VipBookingView() {
 	const [idempotencyKey, setIdempotencyKey] = useState(newIdempotencyKey)
 
 	const lookupQuery = useVipClientLookupQuery(lookup)
-	const locations = useAvailableLocationsQuery()
-	const services = useAvailableServicesQuery()
+	// RON-302: only the Locations and Services inside the caller's Scope.
+	const options = useVipOptionsQuery()
 	const validDate = /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null
 	const slots = useVipSlotsQuery(serviceId, locationId, validDate)
 	const form = useVipFormQuery(serviceId)
 	const policies = useVipPoliciesQuery(serviceId)
 	const create = useCreateVipBookingMutation()
 
-	const service = services.data?.find(item => item.id === serviceId) ?? null
+	const location = options.data?.locations.find(item => item.id === locationId) ?? null
+	const servicesHere = vipServicesAt(options.data?.services ?? [], location)
+	const service = options.data?.services.find(item => item.id === serviceId) ?? null
 	const slot = slots.data?.slots.find(item => item.id === slotId) ?? null
 	const stillToAccept = missingAcceptances(policies.data ?? [], acceptedPolicyIds)
 	const dayHasRoom = slots.data ? vipDayHasRoom(slots.data) : false
-	const loadingChoices = !hydrated || locations.isPending || services.isPending
+	const loadingChoices = !hydrated || options.isPending
 	const forbidden = lookupQuery.error instanceof ApiError && lookupQuery.error.status === 403
 	const canCreate =
 		client !== null &&
@@ -370,6 +373,12 @@ export function VipBookingView() {
 						<p className="text-muted-foreground text-sm" role="status">
 							Loading…
 						</p>
+					) : options.isError ? (
+						<Problem message={options.error.message} onRetry={() => void options.refetch()} />
+					) : options.data.locations.length === 0 || options.data.services.length === 0 ? (
+						<p className="text-sm">
+							No location or service is inside your scope. Ask an administrator to check your scope.
+						</p>
 					) : (
 						<div className="grid gap-4 sm:grid-cols-3">
 							<div className="flex flex-col gap-1.5">
@@ -379,12 +388,23 @@ export function VipBookingView() {
 									className={selectClassName}
 									value={locationId ?? ""}
 									onChange={event => {
-										setLocationId(event.target.value ? Number(event.target.value) : null)
+										const nextId = event.target.value ? Number(event.target.value) : null
+										const next = options.data?.locations.find(item => item.id === nextId) ?? null
+										setLocationId(nextId)
+										// Drop a Service the Scope does not allow at the new Location.
+										if (
+											serviceId !== null &&
+											!vipServicesAt(options.data?.services ?? [], next).some(
+												item => item.id === serviceId
+											)
+										) {
+											setServiceId(null)
+										}
 										resetAppointment()
 									}}
 								>
 									<option value="">Choose a location</option>
-									{(locations.data ?? []).map(item => (
+									{options.data.locations.map(item => (
 										<option key={item.id} value={item.id}>
 											{item.name}
 										</option>
@@ -403,7 +423,7 @@ export function VipBookingView() {
 									}}
 								>
 									<option value="">Choose a service</option>
-									{(services.data ?? []).map(item => (
+									{servicesHere.map(item => (
 										<option key={item.id} value={item.id}>
 											{item.name} ({pesos(item.feeCentavos)})
 										</option>
@@ -441,10 +461,17 @@ export function VipBookingView() {
 								>
 									{vipUsageLabel(slots.data)}
 								</p>
-								{slots.data.slots.length === 0 ? (
+								{slots.data.outsideScope ? (
+									<p className="text-destructive text-sm" role="alert">
+										This service or location is outside your scope.
+									</p>
+								) : slots.data.slots.length === 0 ? (
 									<p className="text-sm">
-										There are no slots for this service here on this date, or it is outside your
-										scope. Create a slot in Schedules first, or choose another date.
+										No slots for this service here on this date. Create a slot in{" "}
+										<Link href="/schedules" className="underline underline-offset-2">
+											Schedules
+										</Link>{" "}
+										first, or choose another date.
 									</p>
 								) : (
 									<div className="grid gap-2 sm:grid-cols-2">

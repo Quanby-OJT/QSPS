@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { vipDayHasRoom, vipSlotLabel, vipUsageLabel } from "./vip"
+import { vipDayHasRoom, vipServicesAt, vipSlotLabel, vipUsageLabel } from "./vip"
 
 describe("VIP helpers (BKG-7)", () => {
 	it("says when a VIP booking goes over capacity", () => {
@@ -22,5 +22,17 @@ describe("VIP helpers (BKG-7)", () => {
 		)
 		expect(vipDayHasRoom({ used: 9, dailyLimit: 10 })).toBe(true)
 		expect(vipDayHasRoom({ used: 10, dailyLimit: 10 })).toBe(false)
+	})
+
+	it("offers only the Services the Scope allows at the Location (RON-302)", () => {
+		const services = [
+			{ id: 1, serviceCategoryId: 8 },
+			{ id: 2, serviceCategoryId: 9 },
+		]
+		expect(vipServicesAt(services, { serviceCategoryIds: [8] }).map(item => item.id)).toEqual([1])
+		expect(vipServicesAt(services, { serviceCategoryIds: null }).map(item => item.id)).toEqual([
+			1, 2,
+		])
+		expect(vipServicesAt(services, null).map(item => item.id)).toEqual([1, 2])
 	})
 })

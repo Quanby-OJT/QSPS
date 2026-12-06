@@ -12,7 +12,12 @@ import {
 	FormUploadInputSchema,
 	FormUploadSchema,
 } from "./bookings.schema.js"
-import { CreateVipBookingSchema, VipSlotsRequestSchema, VipSlotsSchema } from "./vip.schema.js"
+import {
+	CreateVipBookingSchema,
+	VipOptionsSchema,
+	VipSlotsRequestSchema,
+	VipSlotsSchema,
+} from "./vip.schema.js"
 import { WalkInClientLookupSchema, WalkInClientSchema } from "./walk-in.schema.js"
 
 /**
@@ -33,13 +38,24 @@ export const vipContract = {
 		.input(WalkInClientLookupSchema)
 		.output(z.array(WalkInClientSchema)),
 
+	options: oc
+		.route({
+			method: "GET",
+			path: "/vip/options",
+			summary: "Locations and Services for a VIP booking",
+			description:
+				"Active Locations and active Services inside the caller's Scope, each Location with the Service Categories the Scope allows there (null for all). Nationwide roles get everything. Needs bookings.vip:create.",
+			tags: ["VIP"],
+		})
+		.output(VipOptionsSchema),
+
 	slots: oc
 		.route({
 			method: "GET",
 			path: "/vip/slots",
 			summary: "Slots for a VIP booking",
 			description:
-				"A Service's slots at a Location on one Manila date, full ones included, with the VIP daily limit and how many VIP bookings that day already has. Empty outside the caller's Scope. Needs bookings.vip:create.",
+				"A Service's slots at a Location on one Manila date, full ones included, with the VIP daily limit and how many VIP bookings that day already has. Empty with outsideScope true when the Service or Location is outside the caller's Scope. Needs bookings.vip:create.",
 			tags: ["VIP"],
 		})
 		.input(VipSlotsRequestSchema)

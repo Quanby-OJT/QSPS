@@ -171,6 +171,7 @@ describe("VipService (BKG-7)", () => {
 				date: "2026-12-04",
 				dailyLimit: 10,
 				used: 1,
+				outsideScope: false,
 				slots: [
 					expect.objectContaining({ id: 7, remaining: 0, assignable: true }),
 					expect.objectContaining({ id: 8, remaining: 17, assignable: false }),
@@ -178,11 +179,122 @@ describe("VipService (BKG-7)", () => {
 			})
 		})
 
-		it("lists nothing outside the Scope", async () => {
+		it("lists nothing outside the Scope and says so", async () => {
 			selects([{ serviceCategoryId: 1 }])
 			await expect(
 				service.slots(1, 9, "2026-12-04", "officer-7", MANILA_SCOPE, NOW)
-			).resolves.toEqual({ date: "2026-12-04", dailyLimit: 10, used: 0, slots: [] })
+			).resolves.toEqual({
+				date: "2026-12-04",
+				dailyLimit: 10,
+				used: 0,
+				slots: [],
+				outsideScope: true,
+			})
+
+			// In the Scope's Location but another Service Category.
+			selects([{ serviceCategoryId: 5 }])
+			await expect(
+				service.slots(1, 2, "2026-12-04", "officer-7", MANILA_SCOPE, NOW)
+			).resolves.toMatchObject({ slots: [], outsideScope: true })
+		})
+
+		it("tells an empty day inside the Scope apart from one outside it", async () => {
+			selects([{ serviceCategoryId: 1 }], [], [{ count: 0 }])
+			await expect(
+				service.slots(1, 2, "2026-12-04", "officer-7", MANILA_SCOPE, NOW)
+			).resolves.toMatchObject({ slots: [], outsideScope: false })
+		})
+	})
+
+	describe("options (RON-302)", () => {
+		const location = (id: number, name: string) => ({
+			id,
+			code: name.slice(0, 3).toUpperCase(),
+			name,
+			address: `${name} port`,
+			region: "Region",
+			isActive: true,
+			cardOffsetXMm: 0,
+			cardOffsetYMm: 0,
+			createdAt: NOW,
+			updatedAt: NOW,
+		})
+		const serviceRow = (id: number, serviceCategoryId: number, name: string) => ({
+			service: {
+				id,
+				serviceCategoryId,
+				code: `S${id}`,
+				name,
+				feeCentavos: 50_000,
+				requiresApproval: false,
+				documentType: "certificate",
+				autoIssue: false,
+				isActive: true,
+				createdAt: NOW,
+				updatedAt: NOW,
+			},
+			category: {
+				id: serviceCategoryId,
+				code: `C${serviceCategoryId}`,
+				name: `Category ${serviceCategoryId}`,
+			},
+		})
+		const LOCATIONS = [location(3, "Bacolod"), location(10, "Manila")]
+		const SERVICES = [serviceRow(1, 8, "Vaccination"), serviceRow(2, 9, "Water Testing")]
+
+		it("gives a scoped Module Admin only their Location and Service Category", async () => {
+			selects(LOCATIONS, SERVICES)
+			const options = await service.options("moduleadmin-mnl", {
+				nationwide: false,
+				entries: [{ serviceCategoryId: 8, locationId: 10 }],
+			})
+
+			expect(options.locations).toEqual([
+				expect.objectContaining({ id: 10, name: "Manila", serviceCategoryIds: [8] }),
+			])
+			expect(options.services).toEqual([
+				expect.objectContaining({ id: 1, serviceCategoryId: 8, categoryName: "Category 8" }),
+			])
+		})
+
+		it("keeps each Location's categories to the Scope rows that reach it", async () => {
+			selects(LOCATIONS, SERVICES)
+			const options = await service.options("officer-7", {
+				nationwide: false,
+				entries: [
+					{ serviceCategoryId: 8, locationId: 10 },
+					{ serviceCategoryId: 9, locationId: 3 },
+					{ serviceCategoryId: null, locationId: 3 },
+				],
+			})
+
+			expect(options.locations.map(item => [item.id, item.serviceCategoryIds])).toEqual([
+				[3, null],
+				[10, [8]],
+			])
+			expect(options.services.map(item => item.id)).toEqual([1, 2])
+		})
+
+		it("gives a nationwide role every active Location and Service", async () => {
+			selects(LOCATIONS, SERVICES)
+			const options = await service.options("superadmin", { nationwide: true })
+
+			expect(options.locations.map(item => [item.id, item.serviceCategoryIds])).toEqual([
+				[3, null],
+				[10, null],
+			])
+			expect(options.services.map(item => item.id)).toEqual([1, 2])
+		})
+
+		it("gives nothing to a scoped user without Scope rows", async () => {
+			selects(LOCATIONS, SERVICES)
+			await expect(
+				service.options("officer-7", { nationwide: false, entries: [] })
+			).resolves.toEqual({ locations: [], services: [] })
+		})
+
+		it("needs a signed-in staff member", async () => {
+			await expect(service.options(null)).rejects.toMatchObject({ code: "UNAUTHORIZED" })
 		})
 	})
 })
