@@ -109,21 +109,14 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('is shown above every screen while demo mode is on', (
+    testWidgets('DemoModeFrame does not show a header while demo mode is on', (
       tester,
     ) async {
       await pump(tester, const DemoModeStatus(enabled: true));
 
-      expect(
-        find.text('DEMO MODE: simulated payments and messages'),
-        findsOneWidget,
-      );
+      expect(find.byType(DemoModeBanner), findsNothing);
+      expect(find.textContaining('DEMO MODE'), findsNothing);
       expect(find.text('SCREEN'), findsOneWidget);
-      // Above the screen, not over it.
-      expect(
-        tester.getBottomLeft(find.byType(DemoModeBanner)).dy,
-        lessThanOrEqualTo(tester.getTopLeft(find.byType(Scaffold)).dy),
-      );
     });
 
     testWidgets('is absent while demo mode is off', (tester) async {
@@ -138,7 +131,9 @@ void main() {
       ('light', FlexThemeConfig.light()),
       ('dark', FlexThemeConfig.dark()),
     ]) {
-      testWidgets('takes its colours from the theme ($name)', (tester) async {
+      testWidgets('widget colours still come from the theme ($name)', (
+        tester,
+      ) async {
         await tester.pumpWidget(
           MaterialApp(
             theme: theme,

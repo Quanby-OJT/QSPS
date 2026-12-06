@@ -5,10 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/core/network/network_status.dart';
 import 'package:mobile/core/theme/flex_theme_config.dart';
-import 'package:mobile/core/widgets/demo_mode_banner.dart';
 import 'package:mobile/core/widgets/offline_banner.dart';
 import 'package:mobile/features/bookings/presentation/widgets/wizard_common.dart';
-import 'package:mobile/features/home/data/demo_mode.dart';
 
 const bannerText = "You're offline. Showing what was saved on this phone.";
 const noteText =
@@ -32,7 +30,6 @@ class FakeConnectivity implements ConnectivitySource {
 Future<void> pumpFrame(
   WidgetTester tester, {
   required ConnectivitySource connectivity,
-  bool demo = false,
   ThemeData? theme,
   Widget home = const Scaffold(body: Center(child: Text('SCREEN'))),
 }) async {
@@ -40,15 +37,11 @@ Future<void> pumpFrame(
     ProviderScope(
       overrides: [
         connectivitySourceProvider.overrideWithValue(connectivity),
-        demoModeProvider.overrideWith(
-          (ref) async => DemoModeStatus(enabled: demo),
-        ),
       ],
       child: MaterialApp(
         theme: theme ?? FlexThemeConfig.light(),
-        // As in App: demo banner on top, offline banner below it.
-        builder: (context, child) =>
-            DemoModeFrame(child: OfflineFrame(child: child!)),
+        // As in App: offline banner above the screen while disconnected.
+        builder: (context, child) => OfflineFrame(child: child!),
         home: home,
       ),
     ),
@@ -84,29 +77,6 @@ void main() {
       expect(find.byType(OfflineBanner), findsNothing);
     });
 
-    testWidgets('stacks under the demo banner instead of covering it', (
-      tester,
-    ) async {
-      await pumpFrame(
-        tester,
-        connectivity: FakeConnectivity(false),
-        demo: true,
-      );
-
-      final demo = find.byType(DemoModeBanner);
-      final offline = find.byType(OfflineBanner);
-      expect(demo, findsOneWidget);
-      expect(offline, findsOneWidget);
-      expect(
-        tester.getBottomLeft(demo).dy,
-        lessThanOrEqualTo(tester.getTopLeft(offline).dy),
-      );
-      expect(
-        tester.getBottomLeft(offline).dy,
-        lessThanOrEqualTo(tester.getTopLeft(find.byType(Scaffold)).dy),
-      );
-    });
-
     testWidgets('going offline keeps the client where they were', (
       tester,
     ) async {
@@ -136,25 +106,6 @@ void main() {
 
       expect(find.text(bannerText), findsOneWidget);
       expect(find.text('DETAIL'), findsOneWidget);
-    });
-
-    testWidgets('both banners are read out when stacked', (tester) async {
-      final handle = tester.ensureSemantics();
-      await pumpFrame(
-        tester,
-        connectivity: FakeConnectivity(false),
-        demo: true,
-      );
-
-      expect(
-        tester.getSemantics(find.byType(DemoModeBanner)),
-        isSemantics(isLiveRegion: true),
-      );
-      expect(
-        tester.getSemantics(find.byType(OfflineBanner)),
-        isSemantics(label: bannerText, isLiveRegion: true),
-      );
-      handle.dispose();
     });
 
     testWidgets('is read out by screen readers', (tester) async {

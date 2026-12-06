@@ -4,11 +4,9 @@ import 'package:mobile/core/theme/app_colors.dart';
 import 'package:mobile/core/theme/app_styles.dart';
 import 'package:mobile/features/home/data/demo_mode.dart';
 
-/// Puts the demo-mode banner above every screen while the server runs in
-/// demo mode. Used once, in `MaterialApp.router`'s `builder`.
-///
-/// The banner takes the status-bar inset itself, so the screen below it is
-/// laid out as if the top of the display were the banner's bottom edge.
+/// Previously wrapped every screen with [DemoModeBanner] while demo mode was
+/// on. Kept as a pass-through so tests and callers stay valid; the global
+/// header is intentionally omitted for the presentation.
 class DemoModeFrame extends ConsumerWidget {
   const DemoModeFrame({super.key, required this.child});
 
@@ -16,21 +14,9 @@ class DemoModeFrame extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final status = ref.watch(demoModeProvider).value ?? DemoModeStatus.off;
-    if (!status.enabled) return child;
-
-    return Column(
-      children: [
-        DemoModeBanner(text: status.label),
-        Expanded(
-          child: MediaQuery.removePadding(
-            context: context,
-            removeTop: true,
-            child: child,
-          ),
-        ),
-      ],
-    );
+    // Still watch so the provider stays warm for DemoSmsHint and others.
+    ref.watch(demoModeProvider);
+    return child;
   }
 }
 

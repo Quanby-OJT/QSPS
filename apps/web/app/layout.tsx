@@ -13,7 +13,6 @@ import {
 } from "@/core/lib/app-config"
 import { AuthProvider } from "@/services/better-auth/context/auth-provider"
 import { QueryProvider } from "@/services/tanstack-query/provider"
-import { DemoBanner } from "@/features/demo/components/demo-banner"
 import { NetworkStatusIndicator } from "@/features/pwa/components/network-status-indicator"
 import { SerwistRegistrationProvider } from "@/features/pwa/components/serwist-provider"
 
@@ -74,8 +73,6 @@ export default function RootLayout({
 							>
 								<FirstLoadCover />
 								<BreakpointIndicator />
-								{/* RON-290: shown on every page, kiosk included, while the API runs in demo mode. */}
-								<DemoBanner />
 								{children}
 								<NetworkStatusIndicator />
 								<Toaster richColors closeButton />

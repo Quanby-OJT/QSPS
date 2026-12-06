@@ -1,26 +1,10 @@
-"use client"
-
-import { useDemoModeQuery } from "@/features/demo/api/demo-mode.hooks"
-
 /**
- * RON-290: the banner every web and kiosk screen shows while the API runs in
- * demo mode, so nobody mistakes simulated payments for real ones. Renders
- * nothing while demo mode is off or unknown.
+ * RON-290: previously a sticky header on every web/kiosk page while demo mode
+ * was on. Kept as a no-op so callers and imports stay stable; the header is
+ * intentionally hidden for the presentation.
  */
 export function DemoBanner() {
-	const demo = useDemoModeQuery()
-	if (!demo.data?.demoMode) return null
-
-	return (
-		<div
-			role="status"
-			aria-live="polite"
-			data-testid="demo-banner"
-			className="sticky top-0 z-50 w-full bg-amber-400 px-4 py-1.5 text-center text-sm font-semibold text-amber-950"
-		>
-			{demo.data.demoBannerText ?? "DEMO MODE"}
-		</div>
-	)
+	return null
 }
 
 /** RON-290: the small "Demo" marker beside a simulated channel, payment or receipt. */
