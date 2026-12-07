@@ -109,3 +109,16 @@ describe("LoginForm sign-in errors", () => {
 		expect(screen.queryByTestId("login-unverified-error")).not.toBeInTheDocument()
 	})
 })
+
+describe("LoginForm error summary", () => {
+	it("lists the invalid fields and does not call sign-in when submitted empty", async () => {
+		renderForm()
+		await userEvent.click(screen.getByRole("button", { name: /^sign in$/i }))
+
+		const summary = await screen.findByTestId("form-error-summary")
+		expect(summary).toHaveFocus()
+		expect(screen.getByRole("link", { name: /^email:/i })).toBeInTheDocument()
+		expect(screen.getByRole("link", { name: /^password:/i })).toBeInTheDocument()
+		expect(signInEmail).not.toHaveBeenCalled()
+	})
+})

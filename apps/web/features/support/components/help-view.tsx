@@ -11,8 +11,11 @@ import {
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react"
 
+import { GoldDoubleRule } from "@/core/components/gold-double-rule"
 import { PageHeader } from "@/core/components/page-header"
+import { Alert } from "@/core/components/ui/alert"
 import { Button } from "@/core/components/ui/button"
+import { Card } from "@/core/components/ui/card"
 import {
 	Empty,
 	EmptyDescription,
@@ -57,9 +60,9 @@ export function HelpView() {
 				title="Help"
 				description="How to reach the Bureau of Quarantine help desk about bookings, payments and documents."
 			/>
+			<GoldDoubleRule />
 
-			<section className="bg-card rounded-xl border p-4" aria-labelledby="help-desk-heading">
-				<div className="bg-gold mb-2 h-1 w-10 rounded-full" />
+			<Card role="region" className="p-4 text-base" aria-labelledby="help-desk-heading">
 				<h2 id="help-desk-heading" className="text-lg font-bold tracking-tight">
 					Help desk
 				</h2>
@@ -70,16 +73,16 @@ export function HelpView() {
 						role="status"
 						aria-label="Loading help desk contacts"
 					>
-						<Skeleton className="h-14 w-full rounded-lg" />
-						<Skeleton className="h-14 w-full rounded-lg" />
+						<Skeleton className="h-14 w-full" />
+						<Skeleton className="h-14 w-full" />
 					</div>
 				) : query.isError ? (
-					<div className="border-destructive/30 bg-destructive/5 mt-3 rounded-lg border p-4">
-						<p className="text-sm font-medium">Could not load the help desk contacts.</p>
+					<Alert variant="destructive" className="mt-3 p-4">
+						<p className="font-medium">Could not load the help desk contacts.</p>
 						<Button className="mt-3" variant="outline" onClick={() => void query.refetch()}>
 							Retry
 						</Button>
-					</div>
+					</Alert>
 				) : channels.length === 0 ? (
 					<Empty className="mt-3 border">
 						<EmptyHeader>
@@ -100,10 +103,9 @@ export function HelpView() {
 						))}
 					</ul>
 				)}
-			</section>
+			</Card>
 
-			<section className="bg-card rounded-xl border p-4" aria-labelledby="boq-website-heading">
-				<div className="bg-gold mb-2 h-1 w-10 rounded-full" />
+			<Card role="region" className="p-4 text-base" aria-labelledby="boq-website-heading">
 				<h2 id="boq-website-heading" className="text-lg font-bold tracking-tight">
 					Bureau of Quarantine
 				</h2>
@@ -114,13 +116,13 @@ export function HelpView() {
 					href={env.NEXT_PUBLIC_BOQ_WEBSITE_URL}
 					target="_blank"
 					rel="noopener noreferrer"
-					className="text-primary mt-3 inline-flex items-center gap-2 break-all text-sm font-semibold underline-offset-4 hover:underline"
+					className="text-primary mt-3 inline-flex min-h-11 items-center gap-2 font-semibold break-all underline-offset-4 hover:underline"
 				>
 					<HugeiconsIcon icon={Globe02Icon} strokeWidth={2} className="size-4 shrink-0" />
 					Official BOQ website
 					<span className="sr-only">(opens in a new tab)</span>
 				</a>
-			</section>
+			</Card>
 		</section>
 	)
 }
@@ -137,7 +139,7 @@ function ChannelRow({ channel }: { channel: ContactChannel }) {
 					<a
 						href={channel.href}
 						{...(channel.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-						className="text-primary inline-flex items-center gap-1 break-all text-sm font-semibold underline-offset-4 hover:underline"
+						className="text-primary inline-flex min-h-11 items-center gap-1 font-semibold break-all underline-offset-4 hover:underline"
 					>
 						{channel.value}
 						{channel.external ? (

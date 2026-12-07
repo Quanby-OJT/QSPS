@@ -1,13 +1,10 @@
 "use client"
 
-import { AlertCircleIcon, Cancel01Icon, CheckmarkCircle02Icon } from "@hugeicons/core-free-icons"
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react"
-
+import { StatusBadge } from "@/core/components/ui/status-badge"
 import { useHydrated } from "@/core/hooks/use-hydrated"
-import { cn } from "@/core/lib/utils"
 import { useIsQueryLoading } from "@/services/tanstack-query/use-query-loading"
 import {
-	verificationCard,
+	VerificationCard,
 	VerificationShell,
 } from "@/features/certificates/components/document-verification"
 import { useReceiptVerificationQuery } from "@/features/payments/api/payments.hooks"
@@ -21,32 +18,14 @@ function manilaDateTime(instant: Date): string {
 	}).format(instant)
 }
 
-const tones = {
-	valid: "bg-success/10 text-success border-success/30",
-	muted: "bg-muted text-muted-foreground border-border",
-	invalid: "bg-destructive/10 text-destructive border-destructive/30",
-} as const
+const TONES = { valid: "success", muted: "neutral", invalid: "destructive" } as const
 
-/** The coloured line at the top of a result: valid, refunded or not found. */
-function StatusBanner({
-	tone,
-	icon,
-	children,
-}: {
-	tone: keyof typeof tones
-	icon: IconSvgElement
-	children: React.ReactNode
-}) {
+/** The status line at the top of a result: a dot and a word, never colour alone. */
+function StatusBanner({ tone, children }: { tone: keyof typeof TONES; children: React.ReactNode }) {
 	return (
-		<div
-			className={cn(
-				"flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-bold",
-				tones[tone]
-			)}
-		>
-			<HugeiconsIcon icon={icon} strokeWidth={2} className="size-5 shrink-0" />
+		<StatusBadge tone={TONES[tone]} className="px-3 py-2 text-sm font-bold">
 			{children}
-		</div>
+		</StatusBadge>
 	)
 }
 
@@ -71,7 +50,7 @@ export function ReceiptVerification({ token }: { token: string }) {
 			title="e-Receipt verification"
 			description="What QSPS has on record for this receipt."
 		>
-			<div className={verificationCard} role="status">
+			<VerificationCard role="status">
 				{loading ? <p className="text-muted-foreground text-sm">Checking the receipt…</p> : null}
 
 				{!loading && receipt.isError ? (
@@ -82,9 +61,7 @@ export function ReceiptVerification({ token }: { token: string }) {
 
 				{data === null ? (
 					<>
-						<StatusBanner tone="invalid" icon={Cancel01Icon}>
-							No record found
-						</StatusBanner>
+						<StatusBanner tone="invalid">No record found</StatusBanner>
 						<p className="text-sm">No QSPS e-Receipt matches this code.</p>
 					</>
 				) : null}
@@ -92,13 +69,9 @@ export function ReceiptVerification({ token }: { token: string }) {
 				{data ? (
 					<>
 						{data.status === "valid" ? (
-							<StatusBanner tone="valid" icon={CheckmarkCircle02Icon}>
-								Valid receipt
-							</StatusBanner>
+							<StatusBanner tone="valid">Valid receipt</StatusBanner>
 						) : (
-							<StatusBanner tone="muted" icon={AlertCircleIcon}>
-								Refunded
-							</StatusBanner>
+							<StatusBanner tone="muted">Refunded</StatusBanner>
 						)}
 						<dl className="divide-border grid divide-y text-sm">
 							<div className="flex flex-col gap-0.5 py-3 first:pt-0">
@@ -128,7 +101,7 @@ export function ReceiptVerification({ token }: { token: string }) {
 						</p>
 					</>
 				) : null}
-			</div>
+			</VerificationCard>
 		</VerificationShell>
 	)
 }

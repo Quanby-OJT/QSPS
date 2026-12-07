@@ -4,8 +4,10 @@ import { useState } from "react"
 import Link from "next/link"
 import { useForm } from "@tanstack/react-form"
 
+import { Alert } from "@/core/components/ui/alert"
 import { Button, buttonVariants } from "@/core/components/ui/button"
 import { Card, CardContent } from "@/core/components/ui/card"
+import { Checkbox } from "@/core/components/ui/checkbox"
 import {
 	Field,
 	FieldDescription,
@@ -18,6 +20,10 @@ import { useRateLimitCountdown } from "@/core/hooks/use-rate-limit-countdown"
 import { parseRateLimitError } from "@/core/lib/rate-limit-utils"
 import { cn } from "@/core/lib/utils"
 import { useCaptcha } from "@/features/auth/captcha/captcha"
+import {
+	FormErrorSummary,
+	summarizeFieldErrors,
+} from "@/features/auth/components/form-error-summary"
 import { PasswordInput } from "@/features/auth/components/password-input"
 import { RateLimitBanner } from "@/features/auth/components/rate-limit-banner"
 import { PRIVACY_NOTICE_TEXT } from "@/features/auth/privacy-notice/lib/privacy-notice"
@@ -25,6 +31,13 @@ import { PRIVACY_NOTICE_TEXT } from "@/features/auth/privacy-notice/lib/privacy-
 import { useRegisterMutation } from "../api/register.hooks"
 import { RegisterSchema } from "../api/register.schema"
 import { CheckYourEmailView } from "./check-your-email-view"
+
+const SUMMARY_LABELS = {
+	name: "Name",
+	email: "Email",
+	password: "Password",
+	privacyAccepted: "Privacy notice",
+}
 
 export function RegisterForm({ className, ...props }: React.ComponentProps<"div">) {
 	const [verificationEmail, setVerificationEmail] = useState<string | null>(null)
@@ -62,9 +75,10 @@ export function RegisterForm({ className, ...props }: React.ComponentProps<"div"
 
 	return (
 		<div className={cn("flex flex-col gap-6", className)} {...props}>
-			<Card className="p-0 shadow-sm">
+			<Card className="p-0">
 				<CardContent className="p-0">
 					<form
+						noValidate
 						className="p-6 sm:p-8"
 						onSubmit={e => {
 							e.preventDefault()
@@ -84,11 +98,21 @@ export function RegisterForm({ className, ...props }: React.ComponentProps<"div"
 							)}
 
 							{isError && !rateLimit.isRateLimit && (
-								<div className="bg-destructive/10 text-destructive dark:bg-destructive/20 rounded-lg p-3 text-sm">
+								<Alert variant="destructive" className="p-3">
 									{error instanceof Error ? error.message : "An unexpected error occurred"}
-								</div>
+								</Alert>
 							)}
 
+							<form.Subscribe
+								selector={state => [state.submissionAttempts, state.fieldMeta] as const}
+							>
+								{([attempts, meta]) => (
+									<FormErrorSummary
+										attempts={attempts}
+										errors={summarizeFieldErrors(meta, SUMMARY_LABELS)}
+									/>
+								)}
+							</form.Subscribe>
 							<form.Field
 								name="name"
 								children={field => {
@@ -171,19 +195,18 @@ export function RegisterForm({ className, ...props }: React.ComponentProps<"div"
 									return (
 										<Field data-invalid={isInvalid}>
 											<div className="flex items-start gap-3">
-												<input
+												<Checkbox
 													id={field.name}
 													name={field.name}
-													type="checkbox"
-													className="accent-primary mt-1 size-4 shrink-0"
+													className="mt-1"
 													checked={field.state.value}
 													onBlur={field.handleBlur}
-													onChange={e => field.handleChange(e.target.checked)}
+													onCheckedChange={checked => field.handleChange(checked)}
 													aria-invalid={isInvalid}
 													aria-describedby="privacy-notice"
 													disabled={isPending}
 												/>
-												<FieldLabel htmlFor={field.name} className="font-normal leading-snug">
+												<FieldLabel htmlFor={field.name} className="leading-snug font-normal">
 													I have read and accept the privacy notice below.
 												</FieldLabel>
 											</div>

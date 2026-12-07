@@ -48,7 +48,7 @@ export function AuthModal({
 			<Sheet open={open} onOpenChange={onOpenChange}>
 				<SheetContent
 					side="bottom"
-					className="max-h-[92svh] overflow-y-auto rounded-t-3xl px-4 pt-3 pb-6"
+					className="max-h-[92svh] overflow-y-auto rounded-t-xl px-4 pt-3 pb-6"
 				>
 					<div
 						aria-hidden="true"
@@ -63,7 +63,7 @@ export function AuthModal({
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent className="data-open:slide-in-from-bottom-8 data-closed:slide-out-to-bottom-8 max-h-[90svh] overflow-y-auto rounded-3xl p-2 duration-300 sm:max-w-lg">
+			<DialogContent className="data-open:slide-in-from-bottom-8 data-closed:slide-out-to-bottom-8 max-h-[90svh] overflow-y-auto rounded-xl p-2 duration-300 sm:max-w-lg">
 				<DialogTitle className="sr-only">{title}</DialogTitle>
 				{children}
 			</DialogContent>

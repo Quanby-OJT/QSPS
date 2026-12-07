@@ -14,7 +14,7 @@ import { Input } from "@/core/components/ui/input"
 import { Label } from "@/core/components/ui/label"
 import { useManualVerificationQuery } from "@/features/certificates/api/verification.hooks"
 import {
-	verificationCard,
+	VerificationCard,
 	VerificationShell,
 } from "@/features/certificates/components/document-verification"
 import { VerificationResult } from "@/features/certificates/components/verification-result"
@@ -50,56 +50,58 @@ export function ManualVerification() {
 				</>
 			}
 		>
-			<form onSubmit={submit} className={verificationCard} noValidate>
-				<div className="flex flex-col gap-1.5">
-					<Label htmlFor="verify-number">Document number</Label>
-					<Input
-						id="verify-number"
-						placeholder="e.g. ICV-MNL-2026-000001"
-						value={documentNumber}
-						maxLength={100}
-						autoComplete="off"
-						onChange={event => setDocumentNumber(event.target.value)}
-					/>
-				</div>
-				<div className="flex flex-col gap-1.5">
-					<Label htmlFor="verify-code">Code under the QR code</Label>
-					<Input
-						id="verify-code"
-						className="font-mono"
-						placeholder="e.g. aB3x_9Qz"
-						value={code}
-						maxLength={VERIFICATION_CODE_LENGTH}
-						autoComplete="off"
-						autoCapitalize="off"
-						spellCheck={false}
-						onChange={event => setCode(event.target.value)}
-					/>
-					<p className="text-muted-foreground text-xs">Capital and small letters matter.</p>
-				</div>
-				{formError ? (
-					<p role="alert" className="text-destructive text-sm">
-						{formError}
-					</p>
-				) : null}
-				<Button type="submit" size="lg" className="w-full" disabled={result.isFetching}>
-					{result.isFetching ? "Checking…" : "Verify document"}
-				</Button>
+			<form onSubmit={submit} noValidate>
+				<VerificationCard>
+					<div className="flex flex-col gap-1.5">
+						<Label htmlFor="verify-number">Document number</Label>
+						<Input
+							id="verify-number"
+							placeholder="e.g. ICV-MNL-2026-000001"
+							value={documentNumber}
+							maxLength={100}
+							autoComplete="off"
+							onChange={event => setDocumentNumber(event.target.value)}
+						/>
+					</div>
+					<div className="flex flex-col gap-1.5">
+						<Label htmlFor="verify-code">Code under the QR code</Label>
+						<Input
+							id="verify-code"
+							className="font-mono"
+							placeholder="e.g. aB3x_9Qz"
+							value={code}
+							maxLength={VERIFICATION_CODE_LENGTH}
+							autoComplete="off"
+							autoCapitalize="off"
+							spellCheck={false}
+							onChange={event => setCode(event.target.value)}
+						/>
+						<p className="text-muted-foreground text-xs">Capital and small letters matter.</p>
+					</div>
+					{formError ? (
+						<p role="alert" className="text-destructive text-sm">
+							{formError}
+						</p>
+					) : null}
+					<Button type="submit" size="lg" className="w-full" disabled={result.isFetching}>
+						{result.isFetching ? "Checking…" : "Verify document"}
+					</Button>
+				</VerificationCard>
 			</form>
 
 			{submitted ? (
-				<div className={verificationCard} role="status">
+				<VerificationCard role="status">
 					<VerificationResult
 						isPending={result.isPending}
 						error={result.error}
 						data={result.data}
 					/>
-				</div>
+				</VerificationCard>
 			) : null}
 
 			<Link
 				href="/verify/legacy"
-				className="text-primary self-start text-sm font-semibold hover:underline"
+				className="text-primary inline-flex min-h-11 items-center self-start font-semibold hover:underline"
 			>
 				Issued before QSPS, with no code under the QR code? Check it here →
 			</Link>

@@ -16,7 +16,7 @@ interface CheckYourEmailViewProps {
 
 export function CheckYourEmailView({ email }: CheckYourEmailViewProps) {
 	return (
-		<div className="flex w-128 flex-col gap-6">
+		<div className="flex w-full flex-col gap-6">
 			<Card>
 				<CardContent className="p-6 md:p-8">
 					<FieldGroup className="items-center text-center">
@@ -35,7 +35,7 @@ export function CheckYourEmailView({ email }: CheckYourEmailViewProps) {
 
 						<Link
 							href="/login"
-							className={cn(buttonVariants({ variant: "link" }), "text-muted-foreground h-auto")}
+							className={cn(buttonVariants({ variant: "link" }), "text-muted-foreground min-h-11")}
 						>
 							Back to login
 						</Link>

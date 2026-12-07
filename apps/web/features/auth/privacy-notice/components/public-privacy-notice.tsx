@@ -1,4 +1,9 @@
+import { SecurityLockIcon } from "@hugeicons/core-free-icons"
+
 import { PRIVACY_NOTICE_VERSION } from "@repo/contracts"
+
+import { GoldDoubleRule } from "@/core/components/gold-double-rule"
+import { PageHeader } from "@/core/components/page-header"
 
 import { PRIVACY_NOTICE_TEXT } from "../lib/privacy-notice"
 
@@ -13,9 +18,14 @@ import { PRIVACY_NOTICE_TEXT } from "../lib/privacy-notice"
 export function PublicPrivacyNotice() {
 	return (
 		<article className="flex w-full flex-col gap-4">
-			<h1 className="text-2xl font-bold">Privacy Notice</h1>
-			<p className="text-sm leading-relaxed">{PRIVACY_NOTICE_TEXT}</p>
-			<p className="text-muted-foreground text-xs">Version {PRIVACY_NOTICE_VERSION}</p>
+			<PageHeader
+				icon={SecurityLockIcon}
+				title="Privacy Notice"
+				description="How the Bureau of Quarantine handles your personal data."
+			/>
+			<GoldDoubleRule />
+			<p className="leading-relaxed">{PRIVACY_NOTICE_TEXT}</p>
+			<p className="text-muted-foreground text-sm">Version {PRIVACY_NOTICE_VERSION}</p>
 		</article>
 	)
 }

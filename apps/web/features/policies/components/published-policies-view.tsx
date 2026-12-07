@@ -3,8 +3,11 @@
 import { File01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 
+import { GoldDoubleRule } from "@/core/components/gold-double-rule"
 import { PageHeader } from "@/core/components/page-header"
+import { Alert } from "@/core/components/ui/alert"
 import { Button } from "@/core/components/ui/button"
+import { Card } from "@/core/components/ui/card"
 import {
 	Empty,
 	EmptyDescription,
@@ -36,19 +39,20 @@ export function PublishedPoliciesView() {
 				title="Terms and policies"
 				description="The Bureau of Quarantine policies that apply when you book a service."
 			/>
+			<GoldDoubleRule />
 
 			{loading ? (
 				<div className="flex flex-col gap-3" role="status" aria-label="Loading policies">
-					<Skeleton className="h-40 w-full rounded-xl" />
-					<Skeleton className="h-40 w-full rounded-xl" />
+					<Skeleton className="h-40 w-full rounded-lg" />
+					<Skeleton className="h-40 w-full rounded-lg" />
 				</div>
 			) : query.isError ? (
-				<div className="border-destructive/30 bg-destructive/5 rounded-lg border p-4">
+				<Alert variant="destructive" className="p-4">
 					<p className="text-sm font-medium">Could not load the policies.</p>
 					<Button className="mt-3" variant="outline" onClick={() => void query.refetch()}>
 						Retry
 					</Button>
-				</div>
+				</Alert>
 			) : !query.data || query.data.length === 0 ? (
 				<Empty className="border">
 					<EmptyHeader>
@@ -63,12 +67,12 @@ export function PublishedPoliciesView() {
 				</Empty>
 			) : (
 				query.data.map(policy => (
-					<article
+					<Card
 						key={policy.id}
-						className="bg-card rounded-xl border p-4"
+						role="article"
+						className="p-4 text-base"
 						aria-labelledby={`policy-${policy.id}`}
 					>
-						<div className="bg-gold mb-2 h-1 w-10 rounded-full" />
 						<h2 id={`policy-${policy.id}`} className="text-lg font-bold tracking-tight">
 							{policy.title}
 						</h2>
@@ -78,7 +82,7 @@ export function PublishedPoliciesView() {
 							{policy.requiresAcceptance ? " · you accept it when you book" : null}
 						</p>
 						<PolicyText body={policy.body} className="mt-3" />
-					</article>
+					</Card>
 				))
 			)}
 		</section>

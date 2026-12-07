@@ -4,8 +4,10 @@ import { useState } from "react"
 import { useForm } from "@tanstack/react-form"
 import { QRCodeSVG } from "qrcode.react"
 
+import { Alert } from "@/core/components/ui/alert"
 import { Button } from "@/core/components/ui/button"
 import { Card, CardContent } from "@/core/components/ui/card"
+import { Checkbox } from "@/core/components/ui/checkbox"
 import {
 	Field,
 	FieldDescription,
@@ -14,6 +16,7 @@ import {
 	FieldLabel,
 } from "@/core/components/ui/field"
 import { Input } from "@/core/components/ui/input"
+import { Label } from "@/core/components/ui/label"
 import { replaceLocation } from "@/core/lib/navigate"
 import { cn } from "@/core/lib/utils"
 import { authClient } from "@/services/better-auth/auth-client"
@@ -46,12 +49,9 @@ function secretFrom(totpURI: string): string | null {
 function ErrorBanner({ error }: { error: Error | null }) {
 	if (!error) return null
 	return (
-		<div
-			role="alert"
-			className="bg-destructive/10 text-destructive dark:bg-destructive/20 rounded-lg p-3 text-sm"
-		>
+		<Alert variant="destructive" className="p-3">
 			{error.message || "An unexpected error occurred"}
-		</div>
+		</Alert>
 	)
 }
 
@@ -105,7 +105,6 @@ export function MfaSetupFlow({
 			<CardContent className="p-6 sm:p-8">
 				<FieldGroup>
 					<div className="flex flex-col gap-1.5">
-						<span aria-hidden="true" className="bg-gold mb-1 h-[3px] w-10" />
 						<h1 className="text-2xl font-extrabold tracking-tight">
 							Set up two-factor authentication
 						</h1>
@@ -274,15 +273,10 @@ export function MfaSetupFlow({
 								They will not be shown again.
 							</p>
 							<RecoveryCodes codes={step.backupCodes} />
-							<label className="flex items-start gap-2 text-sm">
-								<input
-									type="checkbox"
-									checked={saved}
-									onChange={e => setSaved(e.target.checked)}
-									className="accent-primary mt-0.5 size-4"
-								/>
-								I have saved my recovery codes somewhere safe.
-							</label>
+							<Label className="items-start gap-2 text-base leading-snug">
+								<Checkbox checked={saved} onCheckedChange={setSaved} className="mt-0.5" />I have
+								saved my recovery codes somewhere safe.
+							</Label>
 							<Button
 								type="button"
 								disabled={!saved}
@@ -297,13 +291,14 @@ export function MfaSetupFlow({
 					{required && step.name !== "codes" && (
 						<FieldDescription className="text-center">
 							Not now?{" "}
-							<button
+							<Button
 								type="button"
+								variant="link"
 								onClick={signOut}
-								className="text-primary font-semibold underline-offset-4 hover:cursor-pointer hover:underline"
+								className="h-auto px-0 font-semibold"
 							>
 								Sign out
-							</button>
+							</Button>
 						</FieldDescription>
 					)}
 				</FieldGroup>

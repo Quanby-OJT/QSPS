@@ -4,6 +4,7 @@ import { useState } from "react"
 import Link from "next/link"
 import { useForm } from "@tanstack/react-form"
 
+import { Alert } from "@/core/components/ui/alert"
 import { Button, buttonVariants } from "@/core/components/ui/button"
 import { Card, CardContent } from "@/core/components/ui/card"
 import {
@@ -18,12 +19,18 @@ import { useRateLimitCountdown } from "@/core/hooks/use-rate-limit-countdown"
 import { parseRateLimitError } from "@/core/lib/rate-limit-utils"
 import { cn } from "@/core/lib/utils"
 import { useCaptcha } from "@/features/auth/captcha/captcha"
+import {
+	FormErrorSummary,
+	summarizeFieldErrors,
+} from "@/features/auth/components/form-error-summary"
 import { PasswordInput } from "@/features/auth/components/password-input"
 import { RateLimitBanner } from "@/features/auth/components/rate-limit-banner"
 import { ResendVerificationForm } from "@/features/auth/verify-email/components/resend-verification-form"
 
 import { UnverifiedEmailError, useLoginMutation } from "../api/login.hooks"
 import { LoginSchema } from "../api/login.schema"
+
+const SUMMARY_LABELS = { email: "Email", password: "Password" }
 
 interface LoginFormProps extends React.ComponentProps<"div"> {
 	/**
@@ -68,9 +75,10 @@ export function LoginForm({ className, variant = "public", ...props }: LoginForm
 
 	return (
 		<div className={cn("flex flex-col gap-6", className)} {...props}>
-			<Card className="p-0 shadow-sm">
+			<Card className="p-0">
 				<CardContent className="p-0">
 					<form
+						noValidate
 						className="p-6 sm:p-8"
 						onSubmit={e => {
 							e.preventDefault()
@@ -90,10 +98,10 @@ export function LoginForm({ className, variant = "public", ...props }: LoginForm
 							</div>
 
 							{isError && isUnverified && (
-								<div
-									role="alert"
+								<Alert
+									variant="destructive"
 									data-testid="login-unverified-error"
-									className="bg-destructive/10 text-destructive dark:bg-destructive/20 flex flex-col items-start gap-1 rounded-lg p-3 text-sm"
+									className="justify-items-start gap-1 p-3"
 								>
 									<span>Please verify your email before signing in.</span>
 									<Button
@@ -104,7 +112,7 @@ export function LoginForm({ className, variant = "public", ...props }: LoginForm
 									>
 										Resend verification email
 									</Button>
-								</div>
+								</Alert>
 							)}
 
 							{isError && !isUnverified && rateLimit.isRateLimit && (
@@ -112,19 +120,25 @@ export function LoginForm({ className, variant = "public", ...props }: LoginForm
 							)}
 
 							{isError && !isUnverified && !rateLimit.isRateLimit && (
-								<div
-									role="alert"
-									data-testid="login-error"
-									className="bg-destructive/10 text-destructive dark:bg-destructive/20 rounded-lg p-3 text-sm"
-								>
+								<Alert variant="destructive" data-testid="login-error" className="p-3">
 									{error instanceof Error ? error.message : "An unexpected error occurred"}
-								</div>
+								</Alert>
 							)}
 
 							{showResend && isUnverified && (
 								<ResendVerificationForm prefillEmail={(error as UnverifiedEmailError).email} />
 							)}
 
+							<form.Subscribe
+								selector={state => [state.submissionAttempts, state.fieldMeta] as const}
+							>
+								{([attempts, meta]) => (
+									<FormErrorSummary
+										attempts={attempts}
+										errors={summarizeFieldErrors(meta, SUMMARY_LABELS)}
+									/>
+								)}
+							</form.Subscribe>
 							<form.Field
 								name="email"
 								children={field => {

@@ -1,8 +1,9 @@
 import Image from "next/image"
 import Link from "next/link"
 
+import { GoldDoubleRule } from "@/core/components/gold-double-rule"
 import { ThemeToggle } from "@/core/components/theme-toggle"
-import { linkButton } from "@/core/lib/link-button"
+import { buttonVariants } from "@/core/components/ui/button-variants"
 import { env } from "@/env"
 
 /**
@@ -14,11 +15,11 @@ import { env } from "@/env"
  */
 export function PublicHeader({ isLoggedIn = false }: { isLoggedIn?: boolean }) {
 	return (
-		<header className="bg-background border-b">
+		<header className="bg-background">
 			<div className="mx-auto flex min-h-16 max-w-6xl items-center justify-between gap-3 px-4 py-2 sm:min-h-[76px] sm:gap-4 sm:px-6 sm:py-3 lg:px-8">
 				<Link
 					href="/"
-					className="flex min-w-0 items-center gap-3"
+					className="flex min-h-11 min-w-0 items-center gap-3"
 					aria-label="Bureau of Quarantine home"
 				>
 					<Image
@@ -43,43 +44,57 @@ export function PublicHeader({ isLoggedIn = false }: { isLoggedIn?: boolean }) {
 					className="flex shrink-0 items-center gap-x-3 text-sm font-semibold sm:gap-x-6"
 				>
 					<ThemeToggle />
-					<Link href="/#services" className="hover:text-primary hidden md:inline">
+					<Link
+						href="/#services"
+						className="hover:text-primary hidden min-h-11 items-center underline-offset-4 hover:underline md:inline-flex"
+					>
 						Services
 					</Link>
-					<Link href="/verify" className="hover:text-primary hidden md:inline">
+					<Link
+						href="/verify"
+						className="hover:text-primary hidden min-h-11 items-center underline-offset-4 hover:underline md:inline-flex"
+					>
 						Verify a document
 					</Link>
-					<Link href="/help" className="hover:text-primary hidden md:inline">
+					<Link
+						href="/help"
+						className="hover:text-primary hidden min-h-11 items-center underline-offset-4 hover:underline md:inline-flex"
+					>
 						Help
 					</Link>
 					<a
 						href={env.NEXT_PUBLIC_BOQ_WEBSITE_URL}
 						target="_blank"
 						rel="noopener noreferrer"
-						className="hover:text-primary hidden lg:inline"
+						className="hover:text-primary hidden min-h-11 items-center underline-offset-4 hover:underline lg:inline-flex"
 					>
 						BOQ website
 						<span className="sr-only"> (opens in a new tab)</span>
 					</a>
 					{isLoggedIn ? (
-						<Link href="/dashboard" className={linkButton({ className: "max-sm:h-9 max-sm:px-3" })}>
+						<Link href="/dashboard" className={buttonVariants({ size: "lg" })}>
 							Dashboard
 						</Link>
 					) : (
 						<>
-							<Link href="/login" className="text-primary whitespace-nowrap hover:underline">
+							<Link
+								href="/login"
+								className={buttonVariants({
+									variant: "ghost",
+									size: "lg",
+									className: "text-primary",
+								})}
+							>
 								Sign in
 							</Link>
-							<Link
-								href="/register"
-								className={linkButton({ className: "whitespace-nowrap max-sm:h-9 max-sm:px-3" })}
-							>
+							<Link href="/register" className={buttonVariants({ size: "lg" })}>
 								Book now
 							</Link>
 						</>
 					)}
 				</nav>
 			</div>
+			<GoldDoubleRule />
 		</header>
 	)
 }

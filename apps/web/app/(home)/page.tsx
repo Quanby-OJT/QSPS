@@ -3,7 +3,9 @@ import Link from "next/link"
 
 import { PublicHeader } from "@/core/components/public-header"
 import { SiteFooter } from "@/core/components/site-footer"
-import { linkButton } from "@/core/lib/link-button"
+import { buttonVariants } from "@/core/components/ui/button-variants"
+import { Card } from "@/core/components/ui/card"
+import { StatusBadge } from "@/core/components/ui/status-badge"
 import { getSession, SessionUnavailableError } from "@/services/better-auth/auth-server"
 import { Reveal } from "@/features/home/reveal"
 
@@ -74,7 +76,7 @@ function SampleCertificate() {
 	return (
 		<div
 			aria-hidden="true"
-			className="text-navy w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-[0_30px_80px_rgba(0,0,0,0.35)]"
+			className="bg-card text-card-foreground border-border w-full max-w-md overflow-hidden rounded-lg border"
 		>
 			<div className="bg-action text-action-foreground flex items-center gap-3 px-6 py-4">
 				<Image
@@ -94,26 +96,24 @@ function SampleCertificate() {
 			<div className="flex gap-5 p-6">
 				<dl className="flex min-w-0 flex-1 flex-col gap-3 text-sm">
 					<div>
-						<dt className="text-navy/70 text-xs">Document No.</dt>
+						<dt className="text-muted-foreground text-xs">Document No.</dt>
 						<dd className="font-mono font-bold">ICV-MNL-2026-000001</dd>
 					</div>
 					<div>
-						<dt className="text-navy/70 text-xs">Holder</dt>
+						<dt className="text-muted-foreground text-xs">Holder</dt>
 						<dd className="font-semibold">Juan Dela Cruz</dd>
 					</div>
 					<div>
-						<dt className="text-navy/70 text-xs">Issuing station</dt>
+						<dt className="text-muted-foreground text-xs">Issuing station</dt>
 						<dd className="font-semibold">Manila</dd>
 					</div>
-					<dd className="bg-success text-success-foreground self-start rounded-full px-2.5 py-1 text-xs font-bold">
-						Valid
+					<dd>
+						<StatusBadge tone="success">Valid</StatusBadge>
 					</dd>
 				</dl>
 				<div className="relative size-28 shrink-0">
-					{/* A slow scan line over the QR code: "scan to verify". */}
-					<span className="motion-safe:animate-scan bg-primary/70 absolute inset-x-0 top-0 h-[3px] rounded-full opacity-0 shadow-[0_0_12px_2px_color-mix(in_oklab,var(--primary)_45%,transparent)]" />
 					<svg viewBox="0 0 21 21" className="size-28" shapeRendering="crispEdges">
-						<rect width="21" height="21" fill="white" />
+						<rect width="21" height="21" className="fill-card" />
 						<g fill="currentColor">
 							<path
 								fillRule="evenodd"
@@ -124,7 +124,7 @@ function SampleCertificate() {
 					</svg>
 				</div>
 			</div>
-			<div className="text-navy/70 border-t px-6 py-3 text-xs">
+			<div className="text-muted-foreground border-t px-6 py-3 text-xs">
 				Scan to confirm it with BOQ records
 			</div>
 		</div>
@@ -154,12 +154,9 @@ export default async function Home() {
 						fill
 						priority
 						sizes="100vw"
-						className="-z-20 object-cover opacity-70"
+						className="-z-20 object-cover"
 					/>
-					<div
-						aria-hidden="true"
-						className="from-navy via-navy/80 to-navy/30 absolute inset-0 -z-10 bg-gradient-to-r"
-					/>
+					<div aria-hidden="true" className="bg-navy/90 absolute inset-0 -z-10" />
 					<div className="mx-auto flex max-w-6xl flex-wrap items-center gap-14 px-4 py-20 sm:px-6 lg:px-8 lg:py-24">
 						<div className="flex min-w-0 flex-[1_1_480px] flex-col gap-6">
 							<p className="text-gold motion-safe:animate-rise flex items-center gap-2.5 text-sm font-semibold tracking-wider uppercase">
@@ -169,24 +166,35 @@ export default async function Home() {
 							<h1 className="motion-safe:animate-rise text-4xl leading-[1.05] font-extrabold tracking-tight [animation-delay:100ms] sm:text-5xl lg:text-6xl">
 								Quarantine services, booked and paid online.
 							</h1>
-							<p className="motion-safe:animate-rise max-w-xl text-lg leading-relaxed text-white/75 [animation-delay:200ms]">
+							<p className="motion-safe:animate-rise text-navy-foreground/80 max-w-xl text-lg leading-relaxed [animation-delay:200ms]">
 								Book a vaccination, medical exam or permit at any BOQ station, pay online, and
 								receive documents anyone can verify with a QR code.
 							</p>
 							<div className="motion-safe:animate-rise mt-2 flex flex-wrap gap-3 [animation-delay:300ms]">
 								<Link
 									href={isLoggedIn ? "/book" : "/register"}
-									className={linkButton({ variant: "gold", size: "lg" })}
+									className={buttonVariants({
+										variant: "gold",
+										size: "lg",
+										className: "sm:h-12 sm:text-base",
+									})}
 								>
 									Book an appointment
 								</Link>
-								<Link href="/verify" className={linkButton({ variant: "onDark", size: "lg" })}>
+								<Link
+									href="/verify"
+									className={buttonVariants({
+										variant: "onDark",
+										size: "lg",
+										className: "sm:h-12 sm:text-base",
+									})}
+								>
 									Verify a document
 								</Link>
 							</div>
 						</div>
 						<div className="motion-safe:animate-rise flex min-w-0 flex-[1_1_400px] justify-center [animation-delay:400ms]">
-							<div className="motion-safe:animate-float w-full max-w-md">
+							<div className="w-full max-w-md">
 								<SampleCertificate />
 							</div>
 						</div>
@@ -195,7 +203,7 @@ export default async function Home() {
 				</section>
 
 				<section aria-label="At a glance" className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-					<ul className="grid rounded-b-2xl border border-t-0 sm:grid-cols-3">
+					<ul className="bg-card grid rounded-b-lg border border-t-0 sm:grid-cols-3">
 						{FACTS.map(fact => (
 							<li
 								key={fact.label}
@@ -219,16 +227,16 @@ export default async function Home() {
 						{STEPS.map((step, index) => (
 							<li key={step.title}>
 								<Reveal delay={index * 100} className="h-full">
-									<div className="bg-card flex h-full flex-col gap-3.5 rounded-2xl border p-7 transition-[translate,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-lg">
+									<Card className="h-full gap-3.5 p-7 text-base">
 										<div className="flex items-center justify-between">
-											<span className="bg-primary/10 text-primary flex size-12 items-center justify-center rounded-xl">
+											<span className="bg-primary/10 text-primary flex size-12 items-center justify-center rounded-lg">
 												<StrokeIcon d={step.icon} className="size-6" />
 											</span>
 											<span className="text-muted-foreground text-sm font-bold">0{index + 1}</span>
 										</div>
 										<h3 className="text-xl font-bold">{step.title}</h3>
 										<p className="text-muted-foreground leading-relaxed">{step.text}</p>
-									</div>
+									</Card>
 								</Reveal>
 							</li>
 						))}
@@ -249,7 +257,7 @@ export default async function Home() {
 						{SERVICES.map((service, index) => (
 							<li key={service.title}>
 								<Reveal delay={index * 100} className="h-full">
-									<div className="bg-muted flex h-full flex-col gap-4 rounded-2xl p-7 transition-[translate,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-lg">
+									<Card className="h-full gap-4 p-7 text-base">
 										<h3 className="text-lg font-bold">{service.title}</h3>
 										<ul className="flex flex-col gap-2.5">
 											{service.items.map(item => (
@@ -262,7 +270,7 @@ export default async function Home() {
 												</li>
 											))}
 										</ul>
-									</div>
+									</Card>
 								</Reveal>
 							</li>
 						))}
@@ -270,28 +278,29 @@ export default async function Home() {
 				</section>
 
 				<section className="mx-auto mb-24 max-w-6xl px-4 sm:px-6 lg:px-8">
-					<div className="bg-navy text-navy-foreground relative isolate flex flex-wrap items-center gap-8 overflow-hidden rounded-3xl p-10 sm:p-12">
+					<div className="bg-navy text-navy-foreground relative isolate flex flex-wrap items-center gap-8 overflow-hidden rounded-xl p-10 sm:p-12">
 						<Image
 							src="/brand/band-travel.jpg"
 							alt=""
 							fill
 							sizes="(min-width: 1152px) 1152px, 100vw"
-							className="-z-20 object-cover opacity-70"
+							className="-z-20 object-cover"
 						/>
-						<div
-							aria-hidden="true"
-							className="from-navy via-navy/75 to-navy/25 absolute inset-0 -z-10 bg-gradient-to-r"
-						/>
+						<div aria-hidden="true" className="bg-navy/90 absolute inset-0 -z-10" />
 						<div className="flex min-w-0 flex-[1_1_380px] flex-col gap-3">
 							<h2 className="text-2xl font-extrabold sm:text-3xl">Is this certificate genuine?</h2>
-							<p className="leading-relaxed text-white/75">
+							<p className="text-navy-foreground/80 leading-relaxed">
 								Scan its QR code, or enter the document number and the 8-character code printed
 								under the QR. No account needed.
 							</p>
 						</div>
 						<Link
 							href="/verify"
-							className={linkButton({ variant: "gold", size: "lg", className: "px-7" })}
+							className={buttonVariants({
+								variant: "gold",
+								size: "lg",
+								className: "px-7 sm:h-12 sm:text-base",
+							})}
 						>
 							Verify a document
 						</Link>

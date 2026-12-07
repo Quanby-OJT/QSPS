@@ -2,12 +2,16 @@
 
 import Link from "next/link"
 
+import { GoldDoubleRule } from "@/core/components/gold-double-rule"
+import { Card } from "@/core/components/ui/card"
+import { cn } from "@/core/lib/utils"
 import { useDocumentVerificationQuery } from "@/features/certificates/api/verification.hooks"
 import { VerificationResult } from "@/features/certificates/components/verification-result"
 
 /** Card around a form or a result on the public verification pages (UI-1). */
-export const verificationCard =
-	"bg-card text-card-foreground flex flex-col gap-4 rounded-xl border p-6 shadow-sm sm:p-8"
+export function VerificationCard({ className, ...props }: React.ComponentProps<typeof Card>) {
+	return <Card className={cn("gap-4 p-6 text-base sm:p-8", className)} {...props} />
+}
 
 /**
  * Heading and column for the public verification pages (CRT-2, PAY-2). The
@@ -26,12 +30,14 @@ export function VerificationShell({
 	return (
 		<div className="mx-auto flex w-full max-w-lg flex-col gap-6">
 			<div>
-				<div className="bg-gold mb-3 h-1 w-12 rounded-full" />
 				<p className="text-primary text-xs font-bold tracking-widest uppercase">
 					Bureau of Quarantine · QSPS
 				</p>
 				<h1 className="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">{title}</h1>
-				{description ? <p className="text-muted-foreground mt-2 text-sm">{description}</p> : null}
+				{description ? <p className="text-muted-foreground mt-2">{description}</p> : null}
+				<div className="mt-4">
+					<GoldDoubleRule />
+				</div>
 			</div>
 			{children}
 		</div>
@@ -44,12 +50,12 @@ export function DocumentVerification({ token }: { token: string }) {
 
 	return (
 		<VerificationShell description="What QSPS has on record for this document.">
-			<div className={verificationCard} role="status">
+			<VerificationCard role="status">
 				<VerificationResult isPending={result.isPending} error={result.error} data={result.data} />
-			</div>
+			</VerificationCard>
 			<Link
 				href="/verify"
-				className="text-primary self-start text-sm font-semibold hover:underline"
+				className="text-primary inline-flex min-h-11 items-center self-start font-semibold hover:underline"
 			>
 				Check another document by its number →
 			</Link>

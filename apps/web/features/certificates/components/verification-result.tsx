@@ -1,10 +1,9 @@
 "use client"
 
-import { Cancel01Icon, CheckmarkCircle02Icon } from "@hugeicons/core-free-icons"
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react"
-
 import type { DocumentVerification } from "@repo/contracts"
 
+import { Alert } from "@/core/components/ui/alert"
+import { StatusBadge } from "@/core/components/ui/status-badge"
 import { cn } from "@/core/lib/utils"
 import { isRateLimited } from "@/features/certificates/api/verification.hooks"
 
@@ -55,34 +54,23 @@ const STATUS = {
 	},
 } as const
 
-const tones = {
-	valid: "bg-success/10 text-success border-success/30",
-	invalid: "bg-destructive/10 text-destructive border-destructive/30",
-} as const
-
-/** The coloured bar at the top of a result (UI-1): green when valid, red otherwise. */
+/** The status line at the top of a result: a dot and a word, never colour alone. */
 function StatusBanner({
 	tone,
-	icon,
 	className,
 	children,
 }: {
-	tone: keyof typeof tones
-	icon: IconSvgElement
+	tone: "valid" | "invalid"
 	className?: string
 	children: React.ReactNode
 }) {
 	return (
-		<div
-			className={cn(
-				"flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-bold",
-				tones[tone],
-				className
-			)}
+		<StatusBadge
+			tone={tone === "valid" ? "success" : "destructive"}
+			className={cn("px-3 py-2 text-sm font-bold", className)}
 		>
-			<HugeiconsIcon icon={icon} strokeWidth={2} className="size-5 shrink-0" />
 			{children}
-		</div>
+		</StatusBadge>
 	)
 }
 
@@ -127,9 +115,7 @@ export function VerificationResult({
 	if (!data) {
 		return (
 			<>
-				<StatusBanner tone="invalid" icon={Cancel01Icon}>
-					No record found
-				</StatusBanner>
+				<StatusBanner tone="invalid">No record found</StatusBanner>
 				<p className="text-sm">No BOQ document matches these details.</p>
 			</>
 		)
@@ -140,10 +126,7 @@ export function VerificationResult({
 	return (
 		<>
 			{status.heading ? (
-				<div
-					role="alert"
-					className="border-destructive bg-destructive/10 text-destructive flex flex-col gap-1 rounded-lg border-2 p-4"
-				>
+				<Alert variant="destructive" className="border-destructive gap-1 border-2 p-4">
 					<p className="text-lg font-bold">{status.heading}</p>
 					<p className="text-sm">{status.explanation}</p>
 					{data.statusChangedAt ? (
@@ -151,12 +134,11 @@ export function VerificationResult({
 					) : (
 						<p className="text-sm font-medium">Withdrawn before this record moved to QSPS.</p>
 					)}
-				</div>
+				</Alert>
 			) : null}
 
 			<StatusBanner
 				tone={isValid ? "valid" : "invalid"}
-				icon={isValid ? CheckmarkCircle02Icon : Cancel01Icon}
 				className={isValid ? undefined : "uppercase"}
 			>
 				{status.badge}

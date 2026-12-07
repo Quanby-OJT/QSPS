@@ -2,8 +2,11 @@
 
 import { useState } from "react"
 
+import { Alert } from "@/core/components/ui/alert"
 import { Button } from "@/core/components/ui/button"
 import { Card, CardContent } from "@/core/components/ui/card"
+import { Checkbox } from "@/core/components/ui/checkbox"
+import { Label } from "@/core/components/ui/label"
 
 import { useAcceptPrivacyNoticeMutation } from "../api/privacy-notice.hooks"
 import { PRIVACY_NOTICE_TEXT } from "../lib/privacy-notice"
@@ -28,12 +31,9 @@ export function PrivacyNoticeForm() {
 				</div>
 
 				{isError ? (
-					<div
-						className="bg-destructive/10 text-destructive dark:bg-destructive/20 rounded-lg p-3 text-sm"
-						role="alert"
-					>
+					<Alert variant="destructive" className="p-3">
 						{error instanceof Error ? error.message : "An unexpected error occurred"}
-					</div>
+					</Alert>
 				) : null}
 
 				<p id="privacy-notice-text" className="bg-muted rounded-lg p-3 text-sm leading-relaxed">
@@ -41,18 +41,17 @@ export function PrivacyNoticeForm() {
 				</p>
 
 				<div className="flex items-start gap-3">
-					<input
+					<Checkbox
 						id="privacy-notice-accepted"
-						type="checkbox"
-						className="accent-primary mt-1 size-4 shrink-0"
+						className="mt-1"
 						checked={accepted}
-						onChange={event => setAccepted(event.target.checked)}
+						onCheckedChange={setAccepted}
 						aria-describedby="privacy-notice-text"
 						disabled={isPending}
 					/>
-					<label htmlFor="privacy-notice-accepted" className="text-sm leading-snug">
+					<Label htmlFor="privacy-notice-accepted" className="text-base leading-snug">
 						I have read and accept the Privacy Notice.
-					</label>
+					</Label>
 				</div>
 
 				<Button

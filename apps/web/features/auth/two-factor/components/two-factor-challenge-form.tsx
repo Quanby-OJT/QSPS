@@ -4,6 +4,7 @@ import { useState } from "react"
 import Link from "next/link"
 import { useForm } from "@tanstack/react-form"
 
+import { Alert } from "@/core/components/ui/alert"
 import { Button, buttonVariants } from "@/core/components/ui/button"
 import { Card, CardContent } from "@/core/components/ui/card"
 import {
@@ -14,6 +15,8 @@ import {
 	FieldLabel,
 } from "@/core/components/ui/field"
 import { Input } from "@/core/components/ui/input"
+import { Label } from "@/core/components/ui/label"
+import { RadioGroup, RadioGroupItem } from "@/core/components/ui/radio-group"
 import { useRateLimitCountdown } from "@/core/hooks/use-rate-limit-countdown"
 import { parseRateLimitError } from "@/core/lib/rate-limit-utils"
 import { cn } from "@/core/lib/utils"
@@ -82,7 +85,7 @@ export function TwoFactorChallengeForm({ className, ...props }: React.ComponentP
 
 	return (
 		<div className={cn("flex flex-col gap-6", className)} {...props}>
-			<Card className="p-0 shadow-sm">
+			<Card className="p-0">
 				<CardContent className="p-0">
 					<form
 						className="p-6 sm:p-8"
@@ -93,46 +96,34 @@ export function TwoFactorChallengeForm({ className, ...props }: React.ComponentP
 					>
 						<FieldGroup>
 							<div className="flex flex-col gap-1.5">
-								<span aria-hidden="true" className="bg-gold mb-1 h-[3px] w-10" />
 								<h1 className="text-2xl font-extrabold tracking-tight">Confirm it&apos;s you</h1>
 								<p className="text-muted-foreground">
 									Your account uses two-step sign-in. Enter a code to finish signing in.
 								</p>
 							</div>
 
-							<div
-								role="radiogroup"
+							<RadioGroup
 								aria-label="Verification method"
-								className="bg-muted grid grid-cols-3 gap-1 rounded-lg p-1"
+								value={method}
+								onValueChange={value => choose(value as TwoFactorMethod)}
+								disabled={isBusy}
 							>
-								{METHODS.map(entry => {
-									const selected = entry.value === method
-									return (
-										<button
-											key={entry.value}
-											type="button"
-											role="radio"
-											aria-checked={selected}
-											disabled={isBusy}
-											onClick={() => choose(entry.value)}
-											className={cn(
-												"min-h-10 rounded-md px-2 text-xs font-semibold leading-tight transition-colors hover:cursor-pointer sm:text-sm",
-												selected
-													? "bg-background text-foreground shadow-sm"
-													: "text-muted-foreground hover:text-foreground"
-											)}
-										>
-											{entry.label}
-										</button>
-									)
-								})}
-							</div>
+								{METHODS.map(entry => (
+									<Label
+										key={entry.value}
+										className="border-border has-data-checked:border-action min-h-11 gap-3 rounded-md border px-3 py-2 text-base"
+									>
+										<RadioGroupItem value={entry.value} />
+										{entry.label}
+									</Label>
+								))}
+							</RadioGroup>
 
 							{isExpired && (
-								<div
-									role="alert"
+								<Alert
+									variant="destructive"
 									data-testid="two-factor-expired"
-									className="bg-destructive/10 text-destructive dark:bg-destructive/20 flex flex-col items-start gap-1 rounded-lg p-3 text-sm"
+									className="justify-items-start gap-1 p-3"
 								>
 									<span>{error.message}</span>
 									<Link
@@ -145,7 +136,7 @@ export function TwoFactorChallengeForm({ className, ...props }: React.ComponentP
 									>
 										Sign in again
 									</Link>
-								</div>
+								</Alert>
 							)}
 
 							{!isExpired && rateLimit.isRateLimit && (
@@ -153,13 +144,9 @@ export function TwoFactorChallengeForm({ className, ...props }: React.ComponentP
 							)}
 
 							{error && !isExpired && !rateLimit.isRateLimit && (
-								<div
-									role="alert"
-									data-testid="two-factor-error"
-									className="bg-destructive/10 text-destructive dark:bg-destructive/20 rounded-lg p-3 text-sm"
-								>
+								<Alert variant="destructive" data-testid="two-factor-error" className="p-3">
 									{error.message || "An unexpected error occurred"}
-								</div>
+								</Alert>
 							)}
 
 							{method === "otp" && (

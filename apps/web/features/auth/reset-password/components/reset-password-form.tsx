@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { useForm } from "@tanstack/react-form"
 
+import { Alert } from "@/core/components/ui/alert"
 import { Button, buttonVariants } from "@/core/components/ui/button"
 import { Card, CardContent } from "@/core/components/ui/card"
 import {
@@ -16,11 +17,17 @@ import { useRateLimitCountdown } from "@/core/hooks/use-rate-limit-countdown"
 import { parseRateLimitError } from "@/core/lib/rate-limit-utils"
 import { cn } from "@/core/lib/utils"
 import { useCaptcha } from "@/features/auth/captcha/captcha"
+import {
+	FormErrorSummary,
+	summarizeFieldErrors,
+} from "@/features/auth/components/form-error-summary"
 import { PasswordInput } from "@/features/auth/components/password-input"
 import { RateLimitBanner } from "@/features/auth/components/rate-limit-banner"
 
 import { useResetPasswordMutation } from "../api/reset-password.hooks"
 import { ResetPasswordSchema } from "../api/reset-password.schema"
+
+const SUMMARY_LABELS = { newPassword: "New password", confirmPassword: "Confirm password" }
 
 interface ResetPasswordFormProps extends React.ComponentProps<"div"> {
 	token: string | null
@@ -79,6 +86,7 @@ export function ResetPasswordForm({ token, className, ...props }: ResetPasswordF
 			<Card>
 				<CardContent className="p-6 md:p-8">
 					<form
+						noValidate
 						onSubmit={e => {
 							e.preventDefault()
 							form.handleSubmit()
@@ -103,7 +111,7 @@ export function ResetPasswordForm({ token, className, ...props }: ResetPasswordF
 							)}
 
 							{isError && !rateLimit.isRateLimit && (
-								<div className="bg-destructive/10 text-destructive dark:bg-destructive/20 rounded-lg p-3 text-sm">
+								<Alert variant="destructive" className="p-3">
 									{errorMessage}
 									{showRecoveryLink && (
 										<>
@@ -113,9 +121,19 @@ export function ResetPasswordForm({ token, className, ...props }: ResetPasswordF
 											</Link>
 										</>
 									)}
-								</div>
+								</Alert>
 							)}
 
+							<form.Subscribe
+								selector={state => [state.submissionAttempts, state.fieldMeta] as const}
+							>
+								{([attempts, meta]) => (
+									<FormErrorSummary
+										attempts={attempts}
+										errors={summarizeFieldErrors(meta, SUMMARY_LABELS)}
+									/>
+								)}
+							</form.Subscribe>
 							<form.Field
 								name="newPassword"
 								children={field => {

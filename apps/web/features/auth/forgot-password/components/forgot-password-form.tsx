@@ -4,6 +4,7 @@ import { useState } from "react"
 import Link from "next/link"
 import { useForm } from "@tanstack/react-form"
 
+import { Alert } from "@/core/components/ui/alert"
 import { Button, buttonVariants } from "@/core/components/ui/button"
 import { Card, CardContent } from "@/core/components/ui/card"
 import {
@@ -18,10 +19,16 @@ import { useRateLimitCountdown } from "@/core/hooks/use-rate-limit-countdown"
 import { parseRateLimitError } from "@/core/lib/rate-limit-utils"
 import { cn } from "@/core/lib/utils"
 import { useCaptcha } from "@/features/auth/captcha/captcha"
+import {
+	FormErrorSummary,
+	summarizeFieldErrors,
+} from "@/features/auth/components/form-error-summary"
 import { RateLimitBanner } from "@/features/auth/components/rate-limit-banner"
 
 import { useForgotPasswordMutation } from "../api/forgot-password.hooks"
 import { ForgotPasswordSchema } from "../api/forgot-password.schema"
+
+const SUMMARY_LABELS = { email: "Email" }
 
 interface ForgotPasswordFormProps extends React.ComponentProps<"div"> {
 	/** MIG-2: `claim` is the same request, worded for clients imported from the legacy system. */
@@ -85,6 +92,7 @@ export function ForgotPasswordForm({
 						</FieldGroup>
 					) : (
 						<form
+							noValidate
 							onSubmit={e => {
 								e.preventDefault()
 								form.handleSubmit()
@@ -107,11 +115,21 @@ export function ForgotPasswordForm({
 								)}
 
 								{isError && !rateLimit.isRateLimit && (
-									<div className="bg-destructive/10 text-destructive dark:bg-destructive/20 rounded-lg p-3 text-sm">
+									<Alert variant="destructive" className="p-3">
 										{error instanceof Error ? error.message : "An unexpected error occurred"}
-									</div>
+									</Alert>
 								)}
 
+								<form.Subscribe
+									selector={state => [state.submissionAttempts, state.fieldMeta] as const}
+								>
+									{([attempts, meta]) => (
+										<FormErrorSummary
+											attempts={attempts}
+											errors={summarizeFieldErrors(meta, SUMMARY_LABELS)}
+										/>
+									)}
+								</form.Subscribe>
 								<form.Field
 									name="email"
 									children={field => {

@@ -4,6 +4,7 @@ import { useState } from "react"
 import { useForm } from "@tanstack/react-form"
 import { z } from "zod"
 
+import { Alert } from "@/core/components/ui/alert"
 import { Button } from "@/core/components/ui/button"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/core/components/ui/field"
 import { Input } from "@/core/components/ui/input"
@@ -69,9 +70,9 @@ export function ResendVerificationForm({ prefillEmail }: ResendVerificationFormP
 				)}
 
 				{isError && !rateLimit.isRateLimit && (
-					<div className="bg-destructive/10 text-destructive dark:bg-destructive/20 rounded-lg p-3 text-sm">
+					<Alert variant="destructive" className="p-3">
 						{error instanceof Error ? error.message : "An unexpected error occurred"}
-					</div>
+					</Alert>
 				)}
 
 				<form.Field

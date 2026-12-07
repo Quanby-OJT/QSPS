@@ -86,12 +86,15 @@ export function SiteFooter({
 						ALL RIGHTS RESERVED
 					</p>
 				</div>
-				<nav aria-label="Footer" className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm">
+				<nav
+					aria-label="Footer"
+					className="flex flex-wrap justify-center gap-x-6 text-base sm:text-sm"
+				>
 					{LINKS.map(link => (
 						<Link
 							key={link.href}
 							href={link.href}
-							className="text-muted-foreground hover:text-foreground underline-offset-4 hover:underline"
+							className="text-muted-foreground hover:text-foreground inline-flex min-h-11 min-w-11 items-center justify-center underline-offset-4 hover:underline"
 						>
 							{link.label}
 						</Link>
@@ -100,7 +103,7 @@ export function SiteFooter({
 						href={env.NEXT_PUBLIC_BOQ_WEBSITE_URL}
 						target="_blank"
 						rel="noopener noreferrer"
-						className="text-muted-foreground hover:text-foreground underline-offset-4 hover:underline"
+						className="text-muted-foreground hover:text-foreground inline-flex min-h-11 min-w-11 items-center justify-center underline-offset-4 hover:underline"
 					>
 						Official BOQ website
 						<span className="sr-only"> (opens in a new tab)</span>

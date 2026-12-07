@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
 import { Button } from "@/core/components/ui/button"
+import { buttonVariants } from "@/core/components/ui/button-variants"
 import { Field, FieldDescription, FieldError } from "@/core/components/ui/field"
 import { Input } from "@/core/components/ui/input"
 import { StatusBadge } from "@/core/components/ui/status-badge"
@@ -12,13 +13,37 @@ import { Textarea } from "@/core/components/ui/textarea"
 import { clientStatusTone, itemStatusTone } from "@/features/bookings/lib/booking-display"
 
 describe("Button", () => {
-	it.each(["default", "secondary", "outline", "ghost", "destructive", "gold", "link"] as const)(
-		"renders the %s variant",
-		variant => {
-			render(<Button variant={variant}>Go</Button>)
-			expect(screen.getByRole("button", { name: "Go" })).toBeInTheDocument()
-		}
-	)
+	it.each([
+		"default",
+		"secondary",
+		"outline",
+		"ghost",
+		"destructive",
+		"gold",
+		"onDark",
+		"link",
+	] as const)("renders the %s variant", variant => {
+		render(<Button variant={variant}>Go</Button>)
+		expect(screen.getByRole("button", { name: "Go" })).toBeInTheDocument()
+	})
+
+	it("onDark is an outline button with navy-foreground text", () => {
+		render(<Button variant="onDark">Go</Button>)
+		const cls = screen.getByRole("button").className
+		expect(cls).toContain("text-navy-foreground")
+		expect(cls).toContain("border-navy-foreground/60!")
+	})
+
+	it("buttonVariants styles a link from a server component", () => {
+		render(
+			<a href="/x" className={buttonVariants({ variant: "gold", size: "lg" })}>
+				Go
+			</a>
+		)
+		const cls = screen.getByRole("link", { name: "Go" }).className
+		expect(cls).toContain("bg-gold")
+		expect(cls).toContain("h-12")
+	})
 
 	it("is 44 px tall under sm and compact from sm up", () => {
 		render(<Button>Go</Button>)
