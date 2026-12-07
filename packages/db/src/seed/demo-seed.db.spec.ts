@@ -98,13 +98,15 @@ describe.skipIf(!enabled)("db:seed:demo against a throwaway database", () => {
 		600_000
 	)
 
-	// Integration item 7: demo mode does not switch staff MFA off (AUTH-2).
-	it("keeps MFA on for every staff account, the seeded admins included", async () => {
+	// AUTH-2: staff start without two-factor, so their first sign-in goes to
+	// enrolment (/security/setup-mfa) and later sign-ins ask for a code.
+	it("leaves every staff account to set up two-factor on first sign-in", async () => {
 		if (!lastOutput) runSeedDemo()
-		const withoutMfa = await pool.query<{ id: string }>(
-			`select id from users where account_type = 'staff' and not two_factor_enabled`
+		const withMfa = await pool.query<{ id: string }>(
+			`select id from users u where account_type = 'staff' and two_factor_enabled
+			 and not exists (select 1 from two_factors t where t.user_id = u.id)`
 		)
-		expect(withoutMfa.rows).toEqual([])
+		expect(withMfa.rows).toEqual([])
 	}, 600_000)
 
 	// Integration item 5 (RON-254 R209): the dashboard's "fewer than two approvers"

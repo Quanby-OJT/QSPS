@@ -25,10 +25,10 @@ import { BASE_ADMIN_ID } from "./reference.js"
  * - Every password is SEED_DEFAULT_PASSWORD, else the documented default
  *   "password123" (DEFAULT_SEED_PASSWORD), set only when the account has none
  *   yet unless --force-password is given.
- * - Staff have MFA turned on (AUTH-2 is mandatory for staff): they sign in
- *   with the password plus the one-time code emailed to them (in development
- *   the backend prints emails to its console). No authenticator secret is
- *   seeded or committed.
+ * - Staff start without two-factor (AUTH-2): first sign-in is password only,
+ *   then the web app sends them to /security/setup-mfa before any other
+ *   screen, and the API refuses their calls until they enrol. Later sign-ins
+ *   ask for a code. No authenticator secret is seeded or committed.
  * - All names, emails and mobiles are made up.
  * - Users are inserted once and not overwritten, so a demo that changed one
  *   (deleted, disabled, edited) keeps that change on a re-run.
@@ -315,7 +315,11 @@ function staffRow(plan: StaffPlan, now: Date): typeof users.$inferInsert {
 		email: plan.email,
 		emailVerified: true,
 		accountType: "staff",
-		twoFactorEnabled: true,
+		// AUTH-2: staff start without two-factor. Their first sign-in is
+		// password only, and the web app then sends them to set it up
+		// (/security/setup-mfa) before any other screen; the API refuses their
+		// calls until they do. Later sign-ins ask for a code.
+		twoFactorEnabled: false,
 		passwordChangedAt: now,
 		disabledAt: plan.disabled ? now : null,
 		createdAt: now,
@@ -386,10 +390,6 @@ export const usersModule: SeedModule = {
 				`Demo accounts clash with existing accounts: ${clashes.map(row => row.email).join(", ")}. Use pnpm db:reset:demo on a disposable database.`
 			)
 		}
-
-		// Staff sign in with password + emailed code (AUTH-2). The base admin
-		// gets the same, so every staff account works the same way in the demo.
-		await tx.update(users).set({ twoFactorEnabled: true }).where(eq(users.id, BASE_ADMIN_ID))
 
 		// Credentials: everyone except the unclaimed legacy client.
 		const withPassword = allRows.filter(row => !row.legacyId).map(row => row.id)
