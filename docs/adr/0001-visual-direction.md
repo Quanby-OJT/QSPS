@@ -12,20 +12,20 @@ Status is `proposed`: Sir Sean approves before the UI-3 PR merges.
 
 **Colour roles.** One new token (`--canvas`). No other new values. Components use semantic tokens only and never hardcode a colour, as the UI-2 comment already requires.
 
-| Role                                            | Token                                                                                                                                    |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| App page background                             | `--canvas` (new): light `oklch(0.978 0.005 258.3)` (about `#F6F8FB`), dark `oklch(0.16 0.04 256)`, darker than `--card` and the sidebar. |
-| Public and auth pages, dialogs                  | `--background`                                                                                                                           |
-| Card, popover                                   | `--card`, `--popover`, separated from the canvas by `--border`, not by shadow                                                            |
-| Text, secondary text                            | `--foreground`, `--muted-foreground`                                                                                                     |
-| Table header, subtle fills                      | `--secondary`                                                                                                                            |
-| Buttons, badges, checkboxes, switches, progress | `--action` with `--action-foreground`. In dark mode this stays the deep BOQ blue with white text.                                        |
-| Links, text accents                             | `--primary`. In dark mode it stays the lighter blue so links read on dark.                                                               |
-| Sidebar                                         | `--sidebar` (navy) with `--sidebar-foreground`. The active item uses `--sidebar-accent` plus a 3 px `--gold` bar.                        |
-| Focus                                           | `--ring`. `--sidebar-ring` is already gold.                                                                                              |
-| Status                                          | `--success`, `--warning`, `--destructive`, always with a text label or icon, never colour alone                                          |
+| Role                                            | Token                                                                                                                                 |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| App page background                             | `--canvas` (new): light `oklch(0.955 0.01 258)` (about `#ECF0F7`), dark `oklch(0.16 0.04 256)`, darker than `--card` and the sidebar. |
+| Public and auth pages, dialogs                  | `--background`                                                                                                                        |
+| Card, popover                                   | `--card`, `--popover`, separated from the canvas by `--border`, not by shadow                                                         |
+| Text, secondary text                            | `--foreground`, `--muted-foreground`                                                                                                  |
+| Table header, subtle fills                      | `--secondary`                                                                                                                         |
+| Buttons, badges, checkboxes, switches, progress | `--action` with `--action-foreground`. In dark mode this stays the deep BOQ blue with white text.                                     |
+| Links, text accents                             | `--primary`. In dark mode it stays the lighter blue so links read on dark.                                                            |
+| Sidebar                                         | `--sidebar` (navy) with `--sidebar-foreground`. The active item uses `--sidebar-accent` plus a 3 px `--gold` bar.                     |
+| Focus                                           | `--ring`. `--sidebar-ring` is already gold.                                                                                           |
+| Status                                          | `--success`, `--warning`, `--destructive`, always with a text label or icon, never colour alone                                       |
 
-`--canvas` contrast, checked with a WCAG luminance script: text 14.6:1 (light) and 17.8:1 (dark), muted text 6.5:1 and 9.9:1, links 6.5:1 and 5.9:1. All pass AA 4.5:1. Card against canvas is only 1.06:1 (light) and 1.24:1 (dark), and the sidebar against canvas is 1.08:1 in dark, so both edges depend on `--border` and `--sidebar-border`.
+`--canvas` contrast, checked with a WCAG luminance script: text 13.6:1 (light) and 17.8:1 (dark), muted text 6.1:1 and 9.9:1, links 6.1:1 and 5.9:1. All pass AA 4.5:1. Card against canvas is only 1.14:1 (light) and 1.24:1 (dark), and the sidebar against canvas is 1.08:1 in dark, so both edges depend on `--border` and `--sidebar-border`.
 
 **Gold is an accent, never text on a light surface.** `--gold` is allowed as a fill (rules, bars, the active-nav marker, the `gold` button with `--gold-foreground` text) and as text or icon only on a `--navy` or `--sidebar` surface. It fails 4.5:1 on white, so `text-gold` on `--background`, `--canvas` or `--card` is not allowed.
 

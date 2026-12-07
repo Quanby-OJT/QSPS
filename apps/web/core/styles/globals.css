@@ -95,7 +95,7 @@
 	--foreground: oklch(0.26 0.06 251.3);
 	--card: oklch(1 0 0);
 	/* UI-3: app page background, one step off --card. App shell only; public pages, auth pages and dialogs stay on --background. */
-	--canvas: oklch(0.978 0.005 258.3);
+	--canvas: oklch(0.955 0.01 258);
 	--card-foreground: oklch(0.26 0.06 251.3);
 	--popover: oklch(1 0 0);
 	--popover-foreground: oklch(0.26 0.06 251.3);
