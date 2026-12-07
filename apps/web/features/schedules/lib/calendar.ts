@@ -1,5 +1,7 @@
 import { BUSINESS_TIMEZONE } from "@repo/contracts"
 
+import { manilaDateKey } from "@/core/lib/format"
+
 /**
  * Calendar helpers for the schedule screens.
  *
@@ -7,13 +9,6 @@ import { BUSINESS_TIMEZONE } from "@repo/contracts"
  * timezone the browser is in. Months are written "YYYY-MM" and dates
  * "YYYY-MM-DD", both as read on a Manila calendar.
  */
-
-const dateKeyFormatter = new Intl.DateTimeFormat("en-CA", {
-	timeZone: BUSINESS_TIMEZONE,
-	year: "numeric",
-	month: "2-digit",
-	day: "2-digit",
-})
 
 const timeFormatter = new Intl.DateTimeFormat("en-PH", {
 	timeZone: BUSINESS_TIMEZONE,
@@ -43,10 +38,7 @@ function monthParts(month: string): { year: number; monthNumber: number } {
 	return { year, monthNumber }
 }
 
-/** The Manila calendar date an instant falls on, "YYYY-MM-DD". */
-export function manilaDateKey(instant: Date): string {
-	return dateKeyFormatter.format(instant)
-}
+export { manilaDateKey }
 
 /** The Manila time of day of an instant, for example "8:00 AM". */
 export function manilaTime(instant: Date): string {

@@ -20,12 +20,12 @@ export function OfflineBanner({ canUseOffline }: { canUseOffline: boolean }) {
 	return (
 		<div
 			role="alert"
-			className="border-amber-500/40 bg-amber-500/10 text-foreground flex items-start gap-3 rounded-xl border p-4"
+			className="border-warning/40 bg-warning/10 text-foreground flex items-start gap-3 rounded-xl border p-4"
 		>
 			<HugeiconsIcon
 				icon={WifiOffIcon}
 				strokeWidth={2}
-				className="mt-0.5 size-5 shrink-0 text-amber-600 dark:text-amber-400"
+				className="text-warning mt-0.5 size-5 shrink-0"
 			/>
 			<div className="flex flex-col gap-1">
 				<p className="text-sm font-semibold">You are offline</p>

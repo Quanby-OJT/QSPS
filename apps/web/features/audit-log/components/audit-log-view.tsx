@@ -42,6 +42,7 @@ import {
 } from "@/core/components/ui/table"
 import { useHydrated } from "@/core/hooks/use-hydrated"
 import { ApiError } from "@/core/lib/api-error"
+import { formatNumber } from "@/core/lib/format"
 import { useIsQueryLoading } from "@/services/tanstack-query/use-query-loading"
 import {
 	useArchivedAuditLogQuery,
@@ -123,10 +124,10 @@ export function AuditLogView({ canExport }: AuditLogViewProps) {
 			const result = await exportLog.mutateAsync({ ...filter, format })
 			if (result.truncated) {
 				toast.warning(
-					`Exported the newest ${result.rowCount.toLocaleString()} entries. Narrow the filters to export the rest.`
+					`Exported the newest ${formatNumber(result.rowCount)} entries. Narrow the filters to export the rest.`
 				)
 			} else {
-				toast.success(`Exported ${result.rowCount.toLocaleString()} entries`)
+				toast.success(`Exported ${formatNumber(result.rowCount)} entries`)
 			}
 		} catch (error) {
 			toast.error(error instanceof Error ? error.message : "Could not export the audit log")

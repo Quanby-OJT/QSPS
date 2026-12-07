@@ -26,6 +26,7 @@ export const APP_DESCRIPTION = "Quarantine Services and Payment System for the B
  * Fixed brand theme color for the manifest and generated icon backgrounds
  * (BOQ navy, UI-1).
  */
+// Hex on purpose: manifest and <meta> theme colours cannot use CSS variables.
 export const APP_THEME_COLOR = "#0a2540"
 
 /**

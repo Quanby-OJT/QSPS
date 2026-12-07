@@ -27,6 +27,7 @@ import {
 } from "@/core/components/ui/table"
 import { useHydrated } from "@/core/hooks/use-hydrated"
 import { ApiError } from "@/core/lib/api-error"
+import { manilaDateKey } from "@/core/lib/format"
 import {
 	downloadCollectionReport,
 	openDepositSlip,
@@ -71,7 +72,7 @@ function businessDate(value: string): string {
 
 /** Today's date in Manila, YYYY-MM-DD. */
 function manilaToday(): string {
-	return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date())
+	return manilaDateKey()
 }
 
 const STATUS_LABELS: Record<CollectionReportStatus, string> = {

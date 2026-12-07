@@ -15,8 +15,8 @@ import {
 import { useRateLimitCountdown } from "@/core/hooks/use-rate-limit-countdown"
 import { parseRateLimitError } from "@/core/lib/rate-limit-utils"
 import { cn } from "@/core/lib/utils"
-import { PasswordInput } from "@/features/auth/components/password-input"
 import { useCaptcha } from "@/features/auth/captcha/captcha"
+import { PasswordInput } from "@/features/auth/components/password-input"
 import { RateLimitBanner } from "@/features/auth/components/rate-limit-banner"
 
 import { useResetPasswordMutation } from "../api/reset-password.hooks"
@@ -93,7 +93,7 @@ export function ResetPasswordForm({ token, className, ...props }: ResetPasswordF
 							</div>
 
 							{isSuccess && (
-								<div className="rounded-lg bg-emerald-500/10 p-3 text-sm text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400">
+								<div className="bg-success/10 text-success dark:bg-success/20 rounded-lg p-3 text-sm">
 									Password reset. Redirecting to login…
 								</div>
 							)}

@@ -1,19 +1,15 @@
 import {
-	BUSINESS_TIMEZONE,
 	CreatePolicyDocumentSchema,
 	type CreatePolicyDocumentInput,
 	type PolicyDocument,
 	type PolicyDocumentSummary,
 } from "@repo/contracts"
 
+import { manilaDateKey } from "@/core/lib/format"
+
 /** Today's date in Manila, YYYY-MM-DD. */
 export function manilaToday(now: Date = new Date()): string {
-	return new Intl.DateTimeFormat("en-CA", {
-		timeZone: BUSINESS_TIMEZONE,
-		year: "numeric",
-		month: "2-digit",
-		day: "2-digit",
-	}).format(now)
+	return manilaDateKey(now)
 }
 
 const longDate = new Intl.DateTimeFormat("en-PH", { dateStyle: "long", timeZone: "UTC" })

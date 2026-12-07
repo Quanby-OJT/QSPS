@@ -106,8 +106,10 @@ export function NetworkStatusIndicator() {
 		<div
 			role="status"
 			aria-live="polite"
-			className={`fixed top-4 right-4 z-50 flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-medium text-white shadow-lg transition-colors ${
-				isOnline ? "bg-emerald-600" : "bg-destructive"
+			className={`fixed top-4 right-4 z-50 flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-medium shadow-lg transition-colors ${
+				isOnline
+					? "bg-success text-success-foreground"
+					: "bg-destructive text-destructive-foreground"
 			}`}
 		>
 			<HugeiconsIcon

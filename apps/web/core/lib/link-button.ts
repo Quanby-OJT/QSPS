@@ -9,7 +9,7 @@ const BASE =
 	"inline-flex items-center justify-center gap-2 rounded-lg font-semibold whitespace-nowrap transition-[color,background-color,scale] outline-none active:scale-[0.97] focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50"
 
 const VARIANTS = {
-	primary: "bg-primary text-primary-foreground hover:bg-primary/90",
+	primary: "bg-action text-action-foreground hover:bg-action/90",
 	gold: "bg-gold text-gold-foreground hover:bg-gold/90 font-bold",
 	/** White outline, for links on the navy hero and bands. */
 	onDark: "border border-white/30 bg-transparent text-white hover:bg-white/10",
