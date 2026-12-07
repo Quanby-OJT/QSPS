@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:mobile/core/constants/posthog_constants.dart';
 import 'package:mobile/core/constants/sentry_constants.dart';
 import 'package:mobile/core/widgets/startup_screen.dart';
+import 'package:mobile/dev/redesign/gallery.dart';
 import 'package:mobile/features/announcements/presentation/providers/announcement_flow_provider.dart';
 import 'package:mobile/features/announcements/presentation/screens/announcement_screen.dart';
 import 'package:mobile/features/app_version/presentation/providers/version_gate_provider.dart';
@@ -84,6 +86,9 @@ class AppRoutes {
 
   /// Shown only until the launch's first session check answers.
   static const startup = '/startup';
+
+  /// Debug builds only: the Harbor Ledger redesign prototypes (sample data, no API).
+  static const devRedesign = '/dev/redesign';
 }
 
 /// What a signed-in user must do before the app opens (MOB-1).
@@ -327,6 +332,7 @@ GoRouter appRouter(Ref ref) {
         PosthogObserver(nameExtractor: AnalyticsScreens.nameFor),
     ],
     redirect: (context, state) {
+      if (kDebugMode && state.matchedLocation == AppRoutes.devRedesign) return null;
       final authState = ref.read(authStateProvider);
       return appRedirect(
         location: state.matchedLocation,
@@ -342,6 +348,11 @@ GoRouter appRouter(Ref ref) {
       );
     },
     routes: [
+      if (kDebugMode)
+        GoRoute(
+          path: AppRoutes.devRedesign,
+          builder: (context, state) => const RedesignGallery(),
+        ),
       GoRoute(
         path: AppRoutes.startup,
         builder: (context, state) => const StartupScreen(),
