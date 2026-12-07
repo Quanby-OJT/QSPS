@@ -67,7 +67,7 @@ function ReferenceCopyButton({ referenceNumber }: { referenceNumber: string }) {
 				<HugeiconsIcon
 					icon={CheckmarkCircle02Icon}
 					strokeWidth={2}
-					className="size-3.5 text-emerald-600"
+					className="text-success size-3.5"
 					aria-hidden="true"
 				/>
 			) : (

@@ -37,7 +37,7 @@ export function OfflineView() {
 			<h1 className="text-2xl font-bold">You&apos;re offline</h1>
 			<p className="text-muted-foreground">Check your connection and try again.</p>
 			<div className="flex items-center justify-center gap-2">
-				<span className={`size-2 rounded-full ${isOnline ? "bg-emerald-500" : "bg-amber-500"}`} />
+				<span className={`size-2 rounded-full ${isOnline ? "bg-success" : "bg-warning"}`} />
 				<span className="text-sm">{isOnline ? "Online" : "Offline"}</span>
 			</div>
 			<Button onClick={handleRetry}>Retry</Button>

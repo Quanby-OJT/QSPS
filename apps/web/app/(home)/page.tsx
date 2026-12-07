@@ -74,9 +74,9 @@ function SampleCertificate() {
 	return (
 		<div
 			aria-hidden="true"
-			className="w-full max-w-md overflow-hidden rounded-2xl bg-white text-[#0a2540] shadow-[0_30px_80px_rgba(0,0,0,0.35)]"
+			className="text-navy w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-[0_30px_80px_rgba(0,0,0,0.35)]"
 		>
-			<div className="bg-primary flex items-center gap-3 px-6 py-4 text-white">
+			<div className="bg-action text-action-foreground flex items-center gap-3 px-6 py-4">
 				<Image
 					src="/brand/boq.png"
 					alt=""
@@ -85,7 +85,7 @@ function SampleCertificate() {
 					className="h-9 w-auto object-contain"
 				/>
 				<div className="flex flex-col">
-					<span className="text-xs tracking-wider text-white/80 uppercase">
+					<span className="text-action-foreground/80 text-xs tracking-wider uppercase">
 						International Certificate of Vaccination
 					</span>
 					<span className="text-sm font-bold">Yellow fever</span>
@@ -94,27 +94,27 @@ function SampleCertificate() {
 			<div className="flex gap-5 p-6">
 				<dl className="flex min-w-0 flex-1 flex-col gap-3 text-sm">
 					<div>
-						<dt className="text-xs text-[#5b6b82]">Document No.</dt>
+						<dt className="text-navy/70 text-xs">Document No.</dt>
 						<dd className="font-mono font-bold">ICV-MNL-2026-000001</dd>
 					</div>
 					<div>
-						<dt className="text-xs text-[#5b6b82]">Holder</dt>
+						<dt className="text-navy/70 text-xs">Holder</dt>
 						<dd className="font-semibold">Juan Dela Cruz</dd>
 					</div>
 					<div>
-						<dt className="text-xs text-[#5b6b82]">Issuing station</dt>
+						<dt className="text-navy/70 text-xs">Issuing station</dt>
 						<dd className="font-semibold">Manila</dd>
 					</div>
-					<dd className="self-start rounded-full bg-[#e3f4ea] px-2.5 py-1 text-xs font-bold text-[#146c3a]">
+					<dd className="bg-success text-success-foreground self-start rounded-full px-2.5 py-1 text-xs font-bold">
 						Valid
 					</dd>
 				</dl>
 				<div className="relative size-28 shrink-0">
 					{/* A slow scan line over the QR code: "scan to verify". */}
-					<span className="motion-safe:animate-scan absolute inset-x-0 top-0 h-[3px] rounded-full bg-[#1557b0]/70 opacity-0 shadow-[0_0_12px_2px_rgba(21,87,176,0.45)]" />
+					<span className="motion-safe:animate-scan bg-primary/70 absolute inset-x-0 top-0 h-[3px] rounded-full opacity-0 shadow-[0_0_12px_2px_color-mix(in_oklab,var(--primary)_45%,transparent)]" />
 					<svg viewBox="0 0 21 21" className="size-28" shapeRendering="crispEdges">
-						<rect width="21" height="21" fill="#fff" />
-						<g fill="#0a2540">
+						<rect width="21" height="21" fill="white" />
+						<g fill="currentColor">
 							<path
 								fillRule="evenodd"
 								d="M0 0h7v7H0zM1 1v5h5V1zM2 2h3v3H2zM14 0h7v7h-7zM15 1v5h5V1zM16 2h3v3h-3zM0 14h7v7H0zM1 15v5h5v-5zM2 16h3v3H2z"
@@ -124,7 +124,7 @@ function SampleCertificate() {
 					</svg>
 				</div>
 			</div>
-			<div className="border-t px-6 py-3 text-xs text-[#5b6b82]">
+			<div className="text-navy/70 border-t px-6 py-3 text-xs">
 				Scan to confirm it with BOQ records
 			</div>
 		</div>

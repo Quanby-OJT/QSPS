@@ -25,6 +25,7 @@
 	--color-input: var(--input);
 	--color-border: var(--border);
 	--color-destructive: var(--destructive);
+	--color-destructive-foreground: var(--destructive-foreground);
 	--color-accent-foreground: var(--accent-foreground);
 	--color-accent: var(--accent);
 	--color-muted-foreground: var(--muted-foreground);
@@ -44,6 +45,10 @@
 	--color-gold-foreground: var(--gold-foreground);
 	--color-success: var(--success);
 	--color-success-foreground: var(--success-foreground);
+	--color-warning: var(--warning);
+	--color-warning-foreground: var(--warning-foreground);
+	--color-action: var(--action);
+	--color-action-foreground: var(--action-foreground);
 	--radius-sm: calc(var(--radius) - 4px);
 	--radius-md: calc(var(--radius) - 2px);
 	--radius-lg: var(--radius);
@@ -53,6 +58,36 @@
 	--radius-4xl: calc(var(--radius) + 16px);
 }
 
+/*
+ * UI-2 design scales. Documented here; UI-4 applies the type scale on page headers.
+ *
+ * Fonts: Public Sans (--font-sans) for all text; Geist Mono (--font-mono) for codes and
+ * reference numbers. Geist Sans is loaded in app/layout.tsx but is not mapped to font-sans.
+ *
+ * Type scale (Tailwind classes; use these sizes and nothing in between):
+ *   page title     text-2xl font-bold tracking-tight        one h1 per page (PageHeader)
+ *   section title  text-lg font-semibold                    h2
+ *   card title     text-base font-medium leading-snug       CardTitle, dialog titles
+ *   h3             text-sm font-semibold                    sub-headings inside a card or dialog
+ *   body           text-sm font-normal leading-normal       14 px on purpose: dense staff screens.
+ *                  Public pages use text-base (16 px).
+ *   caption        text-xs text-muted-foreground            hints, table meta, timestamps
+ * Weights: normal for body, medium for labels and card titles, semibold for h2 and h3,
+ * bold for the page title only. Line heights: leading-snug for titles, leading-normal for
+ * body and captions, never tighter than leading-tight.
+ * Allowed exceptions: Button size sm (text-[0.8rem]) and xs (text-xs).
+ *
+ * Spacing scale (Tailwind 4-pt steps; use these only):
+ *   gap-2 inline items, gap-4 form fields and card content,
+ *   gap-6 between sections, p-4 cards on phones, p-6 cards from sm up.
+ *   Touch targets: at least 44 x 44 px under sm (min-h-11 min-w-11, or padding that adds up to it).
+ *
+ * Status colours: success, warning, destructive. Each has a -foreground for text on a solid fill.
+ * Never use emerald-*, amber-*, red-* or hex values in components.
+ * --action is the solid fill for buttons, badges, checkboxes, switches, sliders, progress and
+ * selected days: the same as primary in light mode, a deeper BOQ blue with white text in dark mode
+ * (primary stays light so text-primary links read on dark).
+ */
 :root {
 	/* QSPS / Bureau of Quarantine theme (UI-1). Navy #0A2540, BOQ blue #1557B0, gold #F5C542. */
 	--background: oklch(1 0 0);
@@ -70,6 +105,7 @@
 	--accent: oklch(0.47 0.156 257.9);
 	--accent-foreground: oklch(1 0 0);
 	--destructive: oklch(0.5 0.182 29.5);
+	--destructive-foreground: oklch(1 0 0);
 	--border: oklch(0.93 0.012 259.8);
 	--input: oklch(0.857 0.021 254.9);
 	--ring: oklch(0.47 0.156 257.9);
@@ -79,6 +115,10 @@
 	--gold-foreground: oklch(0.26 0.06 251.3);
 	--success: oklch(0.47 0.11 152);
 	--success-foreground: oklch(1 0 0);
+	--warning: oklch(0.5 0.13 70);
+	--warning-foreground: oklch(1 0 0);
+	--action: var(--primary);
+	--action-foreground: var(--primary-foreground);
 	--chart-1: oklch(0.47 0.156 257.9);
 	--chart-2: oklch(0.648 0.163 258.6);
 	--chart-3: oklch(0.844 0.151 87.9);
@@ -111,6 +151,7 @@
 	--accent: oklch(0.648 0.163 258.6);
 	--accent-foreground: oklch(0.26 0.06 251.3);
 	--destructive: oklch(0.709 0.17 26.5);
+	--destructive-foreground: oklch(0.26 0.06 251.3);
 	--border: oklch(1 0 0 / 12%);
 	--input: oklch(1 0 0 / 18%);
 	--ring: oklch(0.648 0.163 258.6);
@@ -120,6 +161,10 @@
 	--gold-foreground: oklch(0.26 0.06 251.3);
 	--success: oklch(0.72 0.14 152);
 	--success-foreground: oklch(0.2 0.04 152);
+	--warning: oklch(0.78 0.15 68);
+	--warning-foreground: oklch(0.26 0.06 251.3);
+	--action: oklch(0.5 0.16 258);
+	--action-foreground: oklch(1 0 0);
 	--chart-1: oklch(0.648 0.163 258.6);
 	--chart-2: oklch(0.762 0.085 256.9);
 	--chart-3: oklch(0.844 0.151 87.9);

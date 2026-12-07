@@ -13,6 +13,7 @@ import {
 
 import { Badge } from "@/core/components/ui/badge"
 import { Button, buttonVariants } from "@/core/components/ui/button"
+import { formatDateTime } from "@/core/lib/format"
 import { QuestionnaireFields } from "@/features/forms/components/questionnaire-fields"
 import {
 	stepResultPdfUrl,
@@ -28,14 +29,7 @@ function newKey(): string {
 
 /** "Nov 24, 2026, 10:05 AM" in Manila time. */
 function recordedAtLabel(value: Date | string): string {
-	return new Intl.DateTimeFormat("en-US", {
-		timeZone: "Asia/Manila",
-		month: "short",
-		day: "numeric",
-		year: "numeric",
-		hour: "numeric",
-		minute: "2-digit",
-	}).format(new Date(value))
+	return formatDateTime(value)
 }
 
 /**
@@ -80,10 +74,12 @@ export function StepsPanel({
 					/>
 				))}
 			</ol>
-			{canRelease && item.service.documentType === "pe-medical-certificate" &&
-				requiredCount === 3 && pending.length === 0 ? (
-					<PeReleaseControls itemId={item.bookingItemId} />
-				) : null}
+			{canRelease &&
+			item.service.documentType === "pe-medical-certificate" &&
+			requiredCount === 3 &&
+			pending.length === 0 ? (
+				<PeReleaseControls itemId={item.bookingItemId} />
+			) : null}
 		</div>
 	)
 }

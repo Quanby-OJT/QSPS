@@ -58,7 +58,7 @@ export function VerifyEmailView({ token }: VerifyEmailViewProps) {
 	if (isSuccess) {
 		return (
 			<VerifyCard>
-				<HugeiconsIcon icon={CheckmarkCircle02Icon} className="size-10 text-emerald-500" />
+				<HugeiconsIcon icon={CheckmarkCircle02Icon} className="text-success size-10" />
 				<Heading>Email verified</Heading>
 				<Subtext>Your email address has been confirmed.</Subtext>
 				<Link href="/login" className={cn(buttonVariants(), "w-full")}>
