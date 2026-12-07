@@ -30,8 +30,36 @@ const LINKS = [
  * (ADM-9) and the official BOQ website (TOR §IX), on the public site and in
  * both portals.
  */
-export function SiteFooter({ className }: { className?: string }) {
+export function SiteFooter({
+	className,
+	compact = false,
+}: {
+	className?: string
+	/** UI-3 (A2): one line, for inside the signed-in workspace. Public pages keep the full footer. */
+	compact?: boolean
+}) {
 	const year = new Date().getFullYear()
+
+	if (compact) {
+		return (
+			<footer className={cn("bg-card border-t", className)}>
+				<div className="text-muted-foreground flex flex-wrap items-center justify-center gap-x-5 gap-y-1 px-4 py-3 text-xs sm:justify-between sm:px-6 lg:px-8">
+					<p className="hidden sm:block">© {year} Bureau of Quarantine. All rights reserved.</p>
+					<nav aria-label="Footer" className="flex flex-wrap justify-center gap-x-4 gap-y-1">
+						{LINKS.map(link => (
+							<Link
+								key={link.href}
+								href={link.href}
+								className="hover:text-foreground underline-offset-4 hover:underline"
+							>
+								{link.label}
+							</Link>
+						))}
+					</nav>
+				</div>
+			</footer>
+		)
+	}
 
 	return (
 		<footer className={cn("bg-background border-t", className)}>

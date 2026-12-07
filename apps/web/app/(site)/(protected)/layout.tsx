@@ -6,6 +6,7 @@ import { getSession } from "@/services/better-auth/auth-server"
 import { CacheIdentity } from "@/services/tanstack-query/cache-identity"
 import { privacyNoticeRedirect } from "@/features/auth/privacy-notice/lib/privacy-notice"
 import { AppSidebar } from "@/features/dashboard/components/app-sidebar"
+import { ShellContainer } from "@/features/dashboard/components/shell-container"
 import { SiteHeader } from "@/features/dashboard/components/site-header"
 import { getAccess } from "@/features/dashboard/server/get-access"
 
@@ -86,11 +87,9 @@ export default async function SiteLayout({
 			<CacheIdentity />
 			<AppSidebar user={user} access={access} />
 			<SidebarInset>
-				<SiteHeader />
-				<div className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 lg:px-8">
-					<main className="min-w-0">{children}</main>
-				</div>
-				<SiteFooter />
+				<SiteHeader isClient={isClient} />
+				<ShellContainer>{children}</ShellContainer>
+				<SiteFooter compact />
 			</SidebarInset>
 		</SidebarProvider>
 	)

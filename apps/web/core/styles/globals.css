@@ -38,6 +38,7 @@
 	--color-popover: var(--popover);
 	--color-card-foreground: var(--card-foreground);
 	--color-card: var(--card);
+	--color-canvas: var(--canvas);
 	/* BOQ brand (UI-1): navy for weight, gold from the BOQ wings as a thin accent. */
 	--color-navy: var(--navy);
 	--color-navy-foreground: var(--navy-foreground);
@@ -93,6 +94,8 @@
 	--background: oklch(1 0 0);
 	--foreground: oklch(0.26 0.06 251.3);
 	--card: oklch(1 0 0);
+	/* UI-3: app page background, one step off --card. App shell only; public pages, auth pages and dialogs stay on --background. */
+	--canvas: oklch(0.978 0.005 258.3);
 	--card-foreground: oklch(0.26 0.06 251.3);
 	--popover: oklch(1 0 0);
 	--popover-foreground: oklch(0.26 0.06 251.3);
@@ -124,7 +127,7 @@
 	--chart-3: oklch(0.844 0.151 87.9);
 	--chart-4: oklch(0.26 0.06 251.3);
 	--chart-5: oklch(0.762 0.085 256.9);
-	--radius: 0.75rem;
+	--radius: 0.5rem;
 	--sidebar: oklch(0.26 0.06 251.3);
 	--sidebar-foreground: oklch(0.935 0.015 257.2);
 	--sidebar-primary: oklch(0.47 0.156 257.9);
@@ -139,6 +142,7 @@
 	--background: oklch(0.216 0.047 256);
 	--foreground: oklch(0.969 0.009 258.3);
 	--card: oklch(0.259 0.057 256.5);
+	--canvas: oklch(0.16 0.04 256);
 	--card-foreground: oklch(0.969 0.009 258.3);
 	--popover: oklch(0.259 0.057 256.5);
 	--popover-foreground: oklch(0.969 0.009 258.3);

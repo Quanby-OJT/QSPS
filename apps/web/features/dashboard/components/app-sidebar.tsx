@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback } from "react"
+import { useCallback, useState } from "react"
 import Image from "next/image"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
@@ -45,9 +45,27 @@ import {
 	SidebarRail,
 	useSidebar,
 } from "@/core/components/ui/sidebar"
+import { useHydrated } from "@/core/hooks/use-hydrated"
 import { cn } from "@/core/lib/utils"
 import { useSignOutMutation } from "@/features/auth/api/session.hooks"
-import { getAccessibleNavItems, getActiveNavHref } from "@/features/dashboard/lib/nav-items"
+import {
+	getAccessibleNavItems,
+	getActiveNavHref,
+	isAdminGroupDefaultOpen,
+	knownDashboardHrefs,
+} from "@/features/dashboard/lib/nav-items"
+
+/** UI-3 (D8): the person's last open/closed choice for Administration, kept per browser. */
+const ADMIN_OPEN_KEY = "qsps.sidebar.admin-open"
+
+function readSavedAdminOpen(): boolean | null {
+	try {
+		const saved = window.localStorage.getItem(ADMIN_OPEN_KEY)
+		return saved === null ? null : saved === "1"
+	} catch {
+		return null
+	}
+}
 
 interface SidebarUser {
 	name: string | null
@@ -94,11 +112,29 @@ export function AppSidebar({ user, access }: AppSidebarProps) {
 	const adminItems = items.filter(item => item.section === "Administration")
 	// Only the most specific link is active, so Approvals and Processing are
 	// not both highlighted on /processing/approvals (PRC-3).
+	// A page the role has no link to (e.g. /processing/walk-in) highlights nothing (D12).
 	const activeHref = getActiveNavHref(
 		pathname,
-		items.map(item => item.href)
+		items.map(item => item.href),
+		knownDashboardHrefs
 	)
 	const isAdminActive = adminItems.some(item => item.href === activeHref)
+	// The saved choice is read only after hydration, so the server HTML and the
+	// first client render both use the default rule.
+	const hydrated = useHydrated()
+	const [adminChoice, setAdminChoice] = useState<boolean | null>(null)
+	const adminOpen =
+		adminChoice ??
+		(hydrated ? readSavedAdminOpen() : null) ??
+		isAdminGroupDefaultOpen(items, activeHref)
+	const onAdminOpenChange = (open: boolean) => {
+		setAdminChoice(open)
+		try {
+			window.localStorage.setItem(ADMIN_OPEN_KEY, open ? "1" : "0")
+		} catch {
+			// Private mode: the choice lasts until reload.
+		}
+	}
 	const displayName = user.name?.trim() || "Account"
 	const closeMobileSidebarOnSelect = useCallback(() => {
 		if (isMobile) {
@@ -171,7 +207,7 @@ export function AppSidebar({ user, access }: AppSidebarProps) {
 					</SidebarGroupContent>
 				</SidebarGroup>
 				{adminItems.length > 0 ? (
-					<Collapsible key={isAdminActive ? "active-admin" : "admin"} defaultOpen={isAdminActive}>
+					<Collapsible open={adminOpen} onOpenChange={onAdminOpenChange}>
 						<SidebarGroup>
 							<SidebarGroupLabel
 								render={
