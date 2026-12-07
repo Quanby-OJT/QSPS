@@ -48,6 +48,8 @@ interface DemoService {
 	/** Services the migrations created: only fee and status are set. */
 	existing: boolean
 	capacity: number
+	/** Cleared items wait for the Module Admin's approval (PRC-3) before they are issued. */
+	requiresApproval?: boolean
 }
 
 /** Fees are made-up demo values, not BOQ's schedule of fees. */
@@ -91,6 +93,8 @@ export const DEMO_SERVICES: readonly DemoService[] = [
 		isActive: true,
 		existing: true,
 		capacity: 6,
+		// Demo flow 3.6a: the PE head approves before the certificate is issued.
+		requiresApproval: true,
 	},
 	{
 		code: "SANITARY-PERMIT",
@@ -175,7 +179,13 @@ async function seedServices(tx: SeedTx): Promise<Map<string, number>> {
 		if (service.existing) {
 			await tx
 				.update(services)
-				.set({ feeCentavos: service.feeCentavos, isActive: service.isActive })
+				.set({
+					feeCentavos: service.feeCentavos,
+					isActive: service.isActive,
+					...(service.requiresApproval === undefined
+						? {}
+						: { requiresApproval: service.requiresApproval }),
+				})
 				.where(eq(services.code, service.code))
 			continue
 		}
@@ -319,7 +329,8 @@ async function seedForms(tx: SeedTx, serviceIds: Map<string, number>, now: Date)
 
 /**
  * Today (whatever the weekday) and every weekday until the end of next
- * month, at the four demo stations. The month after that is left empty.
+ * month, at every active station, so any station a client picks has
+ * times to book. The month after that is left empty.
  */
 async function seedFutureSlots(
 	tx: SeedTx,
@@ -336,9 +347,7 @@ async function seedFutureSlots(
 		for (const service of DEMO_SERVICES) {
 			const serviceId = serviceIds.get(service.code)
 			if (!service.isActive || serviceId === undefined) continue
-			for (const locationCode of DEMO_LOCATION_CODES) {
-				const locationId = locationIds.get(locationCode)
-				if (locationId === undefined) continue
+			for (const [locationCode, locationId] of locationIds) {
 				const hours: number[] = [...SLOT_HOURS]
 				if (isToday && locationCode === "MNL") hours.push(...TODAY_EXTRA_HOURS)
 				for (const hour of hours) {
@@ -747,6 +756,16 @@ async function seedKiosks(tx: SeedTx, locationIds: Map<string, number>, now: Dat
 	}
 }
 
+/** Every active station (the disabled test station is left out). */
+async function activeLocationIds(tx: SeedTx): Promise<Map<string, number>> {
+	return idsByCode(
+		tx
+			.select({ id: locations.id, code: locations.code })
+			.from(locations)
+			.where(eq(locations.isActive, true))
+	)
+}
+
 export async function demoLocationIds(tx: SeedTx): Promise<Map<string, number>> {
 	return idsByCode(
 		tx
@@ -772,7 +791,7 @@ export const referenceModule: SeedModule = {
 		summary["reference: new future slots"] = await seedFutureSlots(
 			tx,
 			serviceIds,
-			locationIds,
+			await activeLocationIds(tx),
 			today
 		)
 		await seedPolicies(tx, now)

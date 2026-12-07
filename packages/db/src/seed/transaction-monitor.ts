@@ -544,6 +544,59 @@ export function todayPlans(run: Pick<Run, "today" | "now">): BookingPlan[] {
 	]
 }
 
+/**
+ * Demo flow 3.7 (CRT-6): a Manila Food Safety seminar this morning at 08:00
+ * with a roster worth showing on /seminars. Keyed by the day, like the TODAY
+ * plans, so a re-seed on demo day gives that day a full session.
+ *
+ * Ten attendees: three certified (issued), two marked present and ready to
+ * certify (cleared), one absent (no_show), three paid and not yet marked
+ * (booked), and one who has not paid (pending_payment).
+ */
+export function seminarRosterPlans(run: Pick<Run, "today" | "now">): BookingPlan[] {
+	const day = isoDate(run.today)
+	const startsAt = manilaTime(run.today, 8)
+	const booked = (daysBefore: number) =>
+		new Date(manilaTime(run.today, 10).getTime() - daysBefore * DAY)
+	const roster: Array<{ status: ItemPlan["status"]; paid: boolean }> = [
+		{ status: "issued", paid: true },
+		{ status: "issued", paid: true },
+		{ status: "issued", paid: true },
+		{ status: "cleared", paid: true },
+		{ status: "cleared", paid: true },
+		{ status: "no_show", paid: true },
+		{ status: "booked", paid: true },
+		{ status: "booked", paid: true },
+		{ status: "booked", paid: true },
+		{ status: "booked", paid: false },
+	]
+	const channels: GatewayChannel[] = ["gcash", "maya", "card", "linkbiz"]
+	return roster.map(({ status, paid }, index) => {
+		const clientId = CLIENT.history(index + 1)
+		const createdAt = booked(2 + (index % 5))
+		return {
+			key: `seminar:day:${day}:${index}`,
+			createdAt,
+			clientId,
+			createdBy: clientId,
+			kind: "regular",
+			locationCode: "MNL",
+			items: [{ serviceCode: "FOOD-SAFETY-SEMINAR", startsAt, status }],
+			status: paid ? "paid" : "pending_payment",
+			payOnsite: !paid,
+			payments: paid
+				? [
+						gateway(
+							channels[index % channels.length] ?? "gcash",
+							"succeeded",
+							new Date(createdAt.getTime() + 6 * MINUTE)
+						),
+					]
+				: [],
+		}
+	})
+}
+
 async function existingReferences(run: Run, references: string[]): Promise<Set<string>> {
 	if (references.length === 0) return new Set()
 	const rows = await run.tx
@@ -596,6 +649,7 @@ export const transactionMonitorModule: SeedModule = {
 			.limit(1)
 		const coverage = coverageMarker ? [] : await writeMissing(run, coveragePlans(run))
 		const today = await writeMissing(run, todayPlans(run))
+		const seminar = await writeMissing(run, seminarRosterPlans(run))
 
 		await applySlotIncrements(run)
 		await applyDocumentSequences(run)
@@ -607,6 +661,7 @@ export const transactionMonitorModule: SeedModule = {
 			? "already present"
 			: `${coverage.length} written`
 		summary["transaction monitor: today"] = `${today.length} written`
+		summary["seminar roster: today 08:00 Manila"] = `${seminar.length} written`
 		summary["transaction monitor: audit entries"] = audit
 	},
 }

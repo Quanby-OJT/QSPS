@@ -84,6 +84,14 @@ export const DEMO_STAFF: readonly StaffPlan[] = [
 		scopes: [{ locationCode: "MNL", categoryCode: "immunization" }],
 	},
 	{
+		// The PE head: approves Physical Examination items and issues the PE certificate.
+		id: "demo-staff-moduleadmin-pe-mnl",
+		email: "moduleadmin.pe@qsps.local",
+		name: "Demo Module Admin (Manila, Physical Examination)",
+		role: "Module Admin",
+		scopes: [{ locationCode: "MNL", categoryCode: "physical-exam" }],
+	},
+	{
 		id: "demo-staff-processing-mnl",
 		email: "processing.mnl@qsps.local",
 		name: "Demo Processing Officer (Manila)",

@@ -11,6 +11,7 @@ import { countDemoTables } from "./counts.js"
 import { prepareDemoSeed } from "./demo-env.js"
 import { demoSmsModule } from "./demo-sms.js"
 import { expediteDemoModule } from "./expedite-demo.js"
+import { peFormsModule } from "./pe-forms.js"
 import { referenceModule } from "./reference.js"
 import { settlementModule } from "./settlement.js"
 import { manilaDayOf } from "./time.js"
@@ -37,6 +38,8 @@ const DEMO_SEED_MODULES: SeedModule[] = [
 	transactionsModule,
 	// RON-297: after the history, so it sees the slots' bookings.
 	expediteDemoModule,
+	// Demo flow 3.6b: questionnaire answers on the PE items the history booked.
+	peFormsModule,
 	// RON-294: known transactions and the monitor's missing coverage.
 	transactionMonitorModule,
 	settlementModule,
