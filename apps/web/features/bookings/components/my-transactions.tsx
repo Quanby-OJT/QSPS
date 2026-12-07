@@ -24,6 +24,7 @@ import {
 	CardHeader,
 } from "@/core/components/ui/card"
 import { Skeleton } from "@/core/components/ui/skeleton"
+import { StatusBadge } from "@/core/components/ui/status-badge"
 import { useHydrated } from "@/core/hooks/use-hydrated"
 import { useIsQueryLoading } from "@/services/tanstack-query/use-query-loading"
 import { useMyBookingsQuery } from "@/features/bookings/api/bookings.hooks"
@@ -31,10 +32,7 @@ import {
 	BookingFeeLines,
 	feeLinesFromItems,
 } from "@/features/bookings/components/booking-fee-lines"
-import {
-	clientStatusBadgeVariant,
-	manilaDateTimeLabel,
-} from "@/features/bookings/lib/booking-display"
+import { clientStatusTone, manilaDateTimeLabel } from "@/features/bookings/lib/booking-display"
 import { dateLabel, manilaDateKey } from "@/features/schedules/lib/calendar"
 import { feeInPesos } from "@/features/services/lib/fee"
 
@@ -95,9 +93,9 @@ export function TransactionCard({
 				<div className="space-y-1">
 					<div className="flex flex-wrap items-center gap-2">
 						<ReferenceCopyButton referenceNumber={booking.referenceNumber} />
-						<Badge variant={clientStatusBadgeVariant(booking.clientStatus)}>
+						<StatusBadge tone={clientStatusTone(booking.clientStatus)}>
 							{booking.clientStatus}
-						</Badge>
+						</StatusBadge>
 						{booking.source === "legacy" ? (
 							<Badge variant="outline">From the old system</Badge>
 						) : null}

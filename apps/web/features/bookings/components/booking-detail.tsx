@@ -24,6 +24,7 @@ import {
 	CardTitle,
 } from "@/core/components/ui/card"
 import { Skeleton } from "@/core/components/ui/skeleton"
+import { StatusBadge } from "@/core/components/ui/status-badge"
 import { useHydrated } from "@/core/hooks/use-hydrated"
 import { ApiError } from "@/core/lib/api-error"
 import { useIsQueryLoading } from "@/services/tanstack-query/use-query-loading"
@@ -37,11 +38,11 @@ import { PeResultsDownload } from "@/features/bookings/components/pe-results-dow
 import { RescheduleItemDialog } from "@/features/bookings/components/reschedule-item-dialog"
 import {
 	cancelReasonLabel,
-	clientStatusBadgeVariant,
+	clientStatusTone,
 	documentStatusLabel,
 	documentTypeLabel,
-	itemStatusBadgeVariant,
 	itemStatusLabel,
+	itemStatusTone,
 	manilaDateTimeLabel,
 	paymentStatusLabel,
 } from "@/features/bookings/lib/booking-display"
@@ -113,9 +114,9 @@ export function BookingDetailContent({
 							<h1 className="font-mono text-2xl font-bold tracking-tight">
 								{booking.referenceNumber}
 							</h1>
-							<Badge variant={clientStatusBadgeVariant(booking.clientStatus)}>
+							<StatusBadge tone={clientStatusTone(booking.clientStatus)}>
 								{booking.clientStatus}
-							</Badge>
+							</StatusBadge>
 							{legacy ? <Badge variant="outline">From the old system</Badge> : null}
 							{booking.status === "refund_requested" ? (
 								<Badge variant="outline">Refund in progress</Badge>
@@ -256,17 +257,17 @@ export function BookingDetailContent({
 							<div className="space-y-1">
 								<div className="flex flex-wrap items-center gap-2">
 									<span className="font-semibold">{item.serviceName}</span>
-									<Badge
-										variant={
+									<StatusBadge
+										tone={
 											booking.clientStatus === "Cancelled"
 												? "destructive"
-												: itemStatusBadgeVariant(item.status)
+												: itemStatusTone(item.status)
 										}
 									>
 										{booking.clientStatus === "Cancelled"
 											? "Cancelled"
 											: itemStatusLabel(item.status)}
-									</Badge>
+									</StatusBadge>
 									{onReschedule &&
 									item.status === "booked" &&
 									(booking.rescheduleLimit === undefined ||

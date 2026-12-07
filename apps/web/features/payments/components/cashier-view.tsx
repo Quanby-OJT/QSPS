@@ -18,6 +18,7 @@ import { Badge } from "@/core/components/ui/badge"
 import { Button } from "@/core/components/ui/button"
 import { Input } from "@/core/components/ui/input"
 import { Label } from "@/core/components/ui/label"
+import { StatusBadge } from "@/core/components/ui/status-badge"
 import { useHydrated } from "@/core/hooks/use-hydrated"
 import { ApiError } from "@/core/lib/api-error"
 import {
@@ -216,7 +217,7 @@ export function CashierView() {
 									</span>
 								</span>
 								<span className="flex items-center gap-3">
-									<StatusBadge status={booking.status} />
+									<BookingStatusBadge status={booking.status} />
 									<span className="font-semibold">{pesos(booking.totalCentavos)}</span>
 								</span>
 							</button>
@@ -560,14 +561,14 @@ function OfflineCollectForm({
 	)
 }
 
-function StatusBadge({ status }: { status: CashierBooking["status"] }) {
-	const variant =
+function BookingStatusBadge({ status }: { status: CashierBooking["status"] }) {
+	const tone =
 		status === "pending_payment"
-			? "default"
+			? "warning"
 			: status === "paid" || status === "completed"
-				? "secondary"
+				? "success"
 				: "destructive"
-	return <Badge variant={variant}>{bookingStatusLabel(status)}</Badge>
+	return <StatusBadge tone={tone}>{bookingStatusLabel(status)}</StatusBadge>
 }
 
 function ReceiptButtons({ paymentId }: { paymentId: number }) {
@@ -611,7 +612,7 @@ function BookingPanel({
 						{booking.clientName} · {booking.clientEmail ?? "No email"}
 					</span>
 				</div>
-				<StatusBadge status={result ? "paid" : booking.status} />
+				<BookingStatusBadge status={result ? "paid" : booking.status} />
 			</div>
 
 			<table className="w-full text-sm">
