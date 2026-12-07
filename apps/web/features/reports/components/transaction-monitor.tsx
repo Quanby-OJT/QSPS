@@ -12,6 +12,7 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@/core/components/ui/card"
+import { StatusBadge, type StatusTone } from "@/core/components/ui/status-badge"
 import { useHydrated } from "@/core/hooks/use-hydrated"
 import { useLocationsQuery } from "@/features/locations/api/locations.hooks"
 import { bookingStatusLabel } from "@/features/payments/lib/cashier"
@@ -157,12 +158,12 @@ function bookingLabel(status: string) {
 	return label ?? titleCase(status)
 }
 
-function statusVariant(status: string) {
+function statusTone(status: string): StatusTone {
 	if (["cancelled", "rejected", "forfeited", "failed", "expired", "revoked"].includes(status))
-		return "destructive" as const
+		return "destructive"
 	if (["paid", "completed", "refunded", "succeeded", "valid", "issued"].includes(status))
-		return "default" as const
-	return "secondary" as const
+		return "success"
+	return "neutral"
 }
 
 function queryString(values: Record<string, string | number | undefined>) {
@@ -213,8 +214,8 @@ function displayJson(value: unknown) {
 	return typeof value === "string" ? value : JSON.stringify(value, null, 2)
 }
 
-function StatusBadge({ status, label }: { status: string; label?: string }) {
-	return <Badge variant={statusVariant(status)}>{label ?? titleCase(status)}</Badge>
+function RowStatusBadge({ status, label }: { status: string; label?: string }) {
+	return <StatusBadge tone={statusTone(status)}>{label ?? titleCase(status)}</StatusBadge>
 }
 
 export function TransactionMonitor() {
@@ -497,7 +498,7 @@ export function TransactionMonitor() {
 												</div>
 											</td>
 											<td className="px-3 py-2">
-												<StatusBadge status={row.status} label={bookingLabel(row.status)} />
+												<RowStatusBadge status={row.status} label={bookingLabel(row.status)} />
 											</td>
 											<td className="px-3 py-2">
 												{row.latestPaymentStatus ? (
@@ -652,7 +653,7 @@ function DetailView({ detail }: { detail: TransactionDetail }) {
 				<div>
 					<dt className="text-muted-foreground text-xs">Status</dt>
 					<dd className="mt-1">
-						<StatusBadge status={booking.status} label={bookingLabel(booking.status)} />
+						<RowStatusBadge status={booking.status} label={bookingLabel(booking.status)} />
 					</dd>
 				</div>
 				<div>
@@ -693,7 +694,7 @@ function DetailView({ detail }: { detail: TransactionDetail }) {
 									</div>
 								</div>
 								<div className="flex items-center gap-3">
-									<StatusBadge status={item.status} />
+									<RowStatusBadge status={item.status} />
 									<span className="tabular-nums">{formatMoney(item.feeCentavos)}</span>
 								</div>
 							</li>
@@ -728,7 +729,7 @@ function DetailView({ detail }: { detail: TransactionDetail }) {
 								</div>
 								<div className="flex items-center gap-3">
 									{payment.needsReview ? <Badge variant="destructive">Needs review</Badge> : null}
-									<StatusBadge status={payment.status} />
+									<RowStatusBadge status={payment.status} />
 									<span className="tabular-nums">{formatMoney(payment.amountCentavos)}</span>
 								</div>
 							</li>
@@ -757,7 +758,7 @@ function DetailView({ detail }: { detail: TransactionDetail }) {
 										{document.validUntil ? `${DOT}Valid until ${document.validUntil}` : ""}
 									</div>
 								</div>
-								<StatusBadge status={document.status} />
+								<RowStatusBadge status={document.status} />
 							</li>
 						))}
 					</ul>
@@ -774,7 +775,7 @@ function DetailView({ detail }: { detail: TransactionDetail }) {
 								<span className="bg-primary absolute top-1.5 -left-[21px] size-2.5 rounded-full" />
 								<div className="flex flex-wrap items-center gap-2">
 									<span className="font-medium">{titleCase(event.action)}</span>
-									<StatusBadge
+									<RowStatusBadge
 										status={event.outcome === "success" ? "completed" : "failed"}
 										label={titleCase(event.outcome)}
 									/>

@@ -7,20 +7,19 @@ import type {
 	PaymentStatus,
 } from "@repo/contracts"
 
+import type { StatusTone } from "@/core/components/ui/status-badge"
 import { dateLabel, manilaDateKey, manilaTime } from "@/features/schedules/lib/calendar"
 
 export function manilaDateTimeLabel(value: Date): string {
 	return `${dateLabel(manilaDateKey(value))} · ${manilaTime(value)}`
 }
 
-export function clientStatusBadgeVariant(
-	status: ClientBookingStatus
-): "default" | "secondary" | "destructive" | "outline" {
+export function clientStatusTone(status: ClientBookingStatus): StatusTone {
 	switch (status) {
 		case "Paid":
-			return "default"
+			return "success"
 		case "Pending":
-			return "secondary"
+			return "warning"
 		case "Cancelled":
 			return "destructive"
 	}
@@ -49,23 +48,21 @@ export function itemStatusLabel(status: BookingItemStatus): string {
 	}
 }
 
-export function itemStatusBadgeVariant(
-	status: BookingItemStatus
-): "default" | "secondary" | "destructive" | "outline" {
+export function itemStatusTone(status: BookingItemStatus): StatusTone {
 	switch (status) {
 		case "issued":
 		case "cleared":
-			return "default"
+			return "success"
 		case "booked":
 		case "checked_in":
 		case "in_assessment":
 		case "pending_head_approval":
-			return "secondary"
+			return "info"
 		case "rejected":
 		case "no_show":
 			return "destructive"
 		case "returned":
-			return "outline"
+			return "warning"
 	}
 }
 
