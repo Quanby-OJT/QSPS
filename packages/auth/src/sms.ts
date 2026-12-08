@@ -4,7 +4,9 @@ import { eq } from "drizzle-orm"
 import type { DBClient } from "@repo/db/client"
 import { smsCodeLimits } from "@repo/db/schema"
 
+import { createTransport } from "./mailer/transport-factory.js"
 import { HttpSmsSender, type SmsSender } from "./sms/adapters/http-sms.sender.js"
+import { MailpitSmsSender } from "./sms/adapters/mailpit-sms.sender.js"
 
 export type { SmsSender }
 export const SMS_CODE_TTL_MS = 5 * 60_000
@@ -96,6 +98,18 @@ export async function reserveSmsCode(
 
 /** No production sender is assumed. Only the adapter imports provider details. */
 export function createSmsSender(environment: NodeJS.ProcessEnv = process.env): SmsSender {
+	if (environment.SMS_PROVIDER === "mailpit") {
+		if (environment.NODE_ENV === "production")
+			throw new Error("SMS_PROVIDER=mailpit is for local development only")
+		if (!environment.SMTP_HOST) throw new Error("SMS_PROVIDER=mailpit requires SMTP_HOST")
+		const transporter = createTransport({
+			smtpHost: environment.SMTP_HOST,
+			smtpPort: environment.SMTP_PORT ? Number(environment.SMTP_PORT) : undefined,
+			smtpSecure: environment.SMTP_SECURE === "true",
+			nodeEnv: environment.NODE_ENV,
+		})
+		return new MailpitSmsSender(transporter, environment.MAIL_FROM ?? "SMS <sms@localhost>")
+	}
 	if (environment.SMS_PROVIDER !== "http") throw new Error("SMS provider is not configured")
 	const endpoint = new URL(environment.SMS_API_URL ?? "")
 	const loopback = ["127.0.0.1", "localhost", "[::1]"].includes(endpoint.hostname)

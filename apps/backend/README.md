@@ -264,6 +264,36 @@ that marks a Payment `succeeded`. Receipts are never stored as files:
 `PdfService` (`src/common/pdf/`) renders PDFs with `pdfkit` and QR codes with
 `qrcode`; the certificates epic reuses it.
 
+### Local email and SMS (Windows, no Docker)
+
+Run [Mailpit](https://mailpit.axllent.org) natively. It catches both email and
+SMS; nothing leaves your machine.
+
+```powershell
+mailpit            # SMTP 127.0.0.1:1025, inbox http://localhost:8025
+```
+
+Set these in `apps/backend/.env`, then restart the backend:
+
+```env
+SMTP_HOST=127.0.0.1
+SMTP_PORT=1025
+SMTP_SECURE=false
+MAIL_FROM="Dev Mailer <no-reply@localhost>"
+SMS_PROVIDER=mailpit
+```
+
+`SMS_PROVIDER=mailpit` sends each SMS as an email through the same SMTP settings:
+subject `SMS to <number>`, recipient `<digits>@sms.local`, body = the SMS text.
+It is refused when `NODE_ENV=production`. Rebuild `packages/auth` after pulling.
+
+Verify:
+
+1. Sign up in the web app. Open `http://localhost:8025` and click the
+   verification link in the email.
+2. Account page → verify a mobile number. The code appears in Mailpit as
+   `SMS to +63…`; search `to:639170000001@sms.local` to filter by number.
+
 ### Local SMS testing (NTF-2)
 
 Run `node --env-file=.env scripts/dev-sms-catcher.mjs` from `apps/backend`
