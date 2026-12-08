@@ -114,3 +114,17 @@ flutter:
   # arrives via --dart-define instead (see ApiConstants).
   assets:
     - assets/brand/
+
+  # IBM Plex (SIL Open Font License, see assets/fonts/OFL.txt) for the Harbor
+  # Ledger redesign prototypes in lib/dev/redesign.
+  fonts:
+    - family: IBMPlexSans
+      fonts:
+        - asset: assets/fonts/IBMPlexSans-Regular.ttf
+        - asset: assets/fonts/IBMPlexSans-Medium.ttf
+          weight: 500
+    - family: IBMPlexMono
+      fonts:
+        - asset: assets/fonts/IBMPlexMono-Regular.ttf
+        - asset: assets/fonts/IBMPlexMono-Medium.ttf
+          weight: 500

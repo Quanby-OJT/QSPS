@@ -1,0 +1,149 @@
+/*
+ * Harbor Ledger, second pass: the one place for the redesign tokens and classes.
+ * Scoped to .hl, so nothing outside app/dev/redesign changes. Dark mode follows the
+ * existing next-themes `.dark` class on <html>.
+ *
+ * One cool neutral ramp tinted toward the BOQ navy. Navy is ink and the footer band.
+ * BOQ blue is the action colour. Gold lives only on the seal and the endorsement stamp.
+ * Spacing is on the 4px grid (Tailwind steps 1, 2, 3, 4, 5, 6, 8 ...; no half steps).
+ * Radius: controls 8px, cards 12px. Type: IBM Plex Sans 400/500, IBM Plex Mono for codes.
+ */
+.hl {
+	--h-bg: oklch(0.982 0.004 255);
+	--h-surface: oklch(1 0 0);
+	--h-sunken: oklch(0.96 0.006 255);
+	--h-line: oklch(0.26 0.06 251.3 / 11%);
+	--h-line-strong: oklch(0.26 0.06 251.3 / 28%);
+	--h-text: oklch(0.24 0.045 255);
+	--h-text-2: oklch(0.44 0.035 255);
+	--h-text-3: oklch(0.52 0.03 255);
+	--h-blue: oklch(0.47 0.156 257.9);
+	--h-navy: oklch(0.26 0.06 251.3);
+	--h-navy-fg: oklch(0.96 0.006 255);
+	--h-gold: oklch(0.844 0.151 87.9);
+	--h-bar: oklch(0.8 0.02 255);
+	--h-desc: oklch(0.45 0.004 255);
+
+	--font-sans: var(--font-plex-sans);
+	--font-geist-mono: var(--font-plex-mono);
+	background: var(--h-bg);
+	color: var(--h-text);
+	font-family: var(--font-plex-sans), system-ui, sans-serif;
+	min-height: 100svh;
+}
+
+.dark .hl {
+	--h-bg: oklch(0.17 0.022 255);
+	--h-surface: oklch(0.215 0.025 255);
+	--h-sunken: oklch(0.245 0.028 255);
+	--h-line: oklch(1 0 0 / 10%);
+	--h-line-strong: oklch(1 0 0 / 28%);
+	--h-text: oklch(0.955 0.005 255);
+	--h-text-2: oklch(0.78 0.02 255);
+	--h-text-3: oklch(0.7 0.02 255);
+	--h-blue: oklch(0.72 0.12 258);
+	--h-navy: oklch(0.14 0.03 254);
+	--h-bar: oklch(0.42 0.03 255);
+	--h-desc: oklch(0.76 0.004 255);
+}
+
+/* In the components layer so Tailwind utilities such as max-md:hidden still win. */
+@layer components {
+.hl-mono {
+	font-family: var(--font-plex-mono), ui-monospace, monospace;
+	font-variant-numeric: tabular-nums;
+}
+.hl-tnum { font-variant-numeric: tabular-nums; }
+
+/* Three text roles. */
+.hl-t2 { color: var(--h-text-2); }
+.hl-t3 { color: var(--h-text-3); }
+/* Page descriptions under titles: neutral grey, not the navy-tinted roles. */
+.hl-desc { color: var(--h-desc); }
+
+/* Surfaces: a hairline, no shadow. */
+.hl-surface { background: var(--h-surface); border: 1px solid var(--h-line); border-radius: 12px; }
+.hl-sunken { background: var(--h-sunken); }
+.hl-band { background: var(--h-navy); color: var(--h-navy-fg); }
+.hl-line-t { border-top: 1px solid var(--h-line); }
+.hl-line-b { border-bottom: 1px solid var(--h-line); }
+.hl-line-l { border-left: 1px solid var(--h-line); }
+.hl-line-r { border-right: 1px solid var(--h-line); }
+
+.hl-link { color: var(--h-blue); text-underline-offset: 4px; }
+.hl-link:hover { text-decoration: underline; }
+
+/* Interactive rows and quiet buttons: one surface step on hover, a visible focus ring. */
+.hl-row { transition: background-color 0.12s ease-out; }
+.hl-row:hover { background: var(--h-sunken); }
+.hl-quiet {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 44px;
+	padding: 0 12px;
+	border-radius: 8px;
+	font-weight: 500;
+	transition: background-color 0.12s ease-out;
+}
+.hl-quiet:hover { background: var(--h-sunken); }
+.hl-quiet:focus-visible, .hl-row:focus-visible {
+	outline: 2px solid var(--h-blue);
+	outline-offset: 2px;
+}
+
+/* Navigation item: the active one is a surface step with a hairline. */
+.hl-nav {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-height: 36px;
+	padding: 0 12px;
+	border-radius: 8px;
+	color: var(--h-text-2);
+	transition: background-color 0.12s ease-out;
+}
+.hl-nav:hover { background: var(--h-sunken); }
+.hl-nav[aria-current="page"] {
+	background: var(--h-sunken);
+	color: var(--h-text);
+	font-weight: 500;
+	box-shadow: inset 0 0 0 1px var(--h-line);
+}
+
+.hl-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+.hl-table th {
+	text-align: left;
+	font-weight: 500;
+	color: var(--h-text-3);
+	padding: 8px 12px;
+	border-bottom: 1px solid var(--h-line-strong);
+	white-space: nowrap;
+}
+.hl-table td { height: 40px; padding: 0 12px; border-bottom: 1px solid var(--h-line); white-space: nowrap; }
+.hl-table tbody tr { transition: background-color 0.12s ease-out; }
+.hl-table tbody tr:hover { background: var(--h-sunken); }
+.hl-table tr[aria-selected="true"] { background: var(--h-sunken); box-shadow: inset 2px 0 0 var(--h-blue); }
+
+.hl-scroll { overflow-x: auto; overscroll-behavior-x: contain; }
+
+/* The certificate is a printed object: it stays light in dark mode. Security-paper hatch, no gradient. */
+.hl-paper {
+	background-color: oklch(0.985 0.012 95);
+	background-image: repeating-linear-gradient(135deg, oklch(0.26 0.06 251.3 / 4%) 0 1px, transparent 1px 6px);
+	color: oklch(0.24 0.045 255);
+	border: 1px solid oklch(0.26 0.06 251.3 / 22%);
+	border-radius: 12px;
+	box-shadow: 0 1px 2px oklch(0.26 0.06 251.3 / 12%), 0 8px 24px oklch(0.26 0.06 251.3 / 10%);
+}
+
+/* The one entrance: the endorsement stamp lands on the certificate. */
+@media (prefers-reduced-motion: no-preference) {
+	.hl-stamp { animation: hl-stamp 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) 0.3s both; }
+	@keyframes hl-stamp {
+		from { opacity: 0; transform: scale(1.4) rotate(-10deg); }
+		to { opacity: 1; transform: rotate(-8deg); }
+	}
+}
+.hl-stamp { transform: rotate(-8deg); }
+}

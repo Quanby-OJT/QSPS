@@ -1,3 +1,4 @@
+import nodemailer from "nodemailer"
 import { describe, expect, it, vi } from "vitest"
 
 import {
@@ -44,6 +45,25 @@ describe("SMS code and adapter", () => {
 			)
 		} finally {
 			mock.mockRestore()
+		}
+	})
+	it("mailpit provider emails the SMS to <digits>@sms.local; refuses production", async () => {
+		const sendMail = vi.fn().mockResolvedValue({})
+		const spy = vi.spyOn(nodemailer, "createTransport").mockReturnValue({ sendMail } as never)
+		try {
+			const env = { SMS_PROVIDER: "mailpit", SMTP_HOST: "127.0.0.1", SMTP_PORT: "1025" }
+			await createSmsSender(env).send("+639170000001", "Code 123456")
+			expect(sendMail).toHaveBeenCalledWith(
+				expect.objectContaining({
+					to: "639170000001@sms.local",
+					subject: "SMS to +639170000001",
+					text: "Code 123456",
+				})
+			)
+			expect(() => createSmsSender({ ...env, NODE_ENV: "production" })).toThrow("local development")
+			expect(() => createSmsSender({ SMS_PROVIDER: "mailpit" })).toThrow("SMTP_HOST")
+		} finally {
+			spy.mockRestore()
 		}
 	})
 	it("requires a configured gateway; blocks insecure production endpoints", () => {
