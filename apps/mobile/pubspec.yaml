@@ -138,3 +138,8 @@ flutter:
     - family: Bricolage
       fonts:
         - asset: assets/fonts/BricolageGrotesque-Variable.ttf
+
+    # Option D "e-Service" prototypes in lib/dev/option_d (SIL OFL, see assets/fonts/OFL-OptionD.txt).
+    - family: PlusJakarta
+      fonts:
+        - asset: assets/fonts/PlusJakartaSans-Variable.ttf
